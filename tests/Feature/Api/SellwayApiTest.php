@@ -13,6 +13,8 @@ use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as ClientRequest;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
@@ -197,6 +199,58 @@ class SellwayApiTest extends TestCase
             ->assertJsonPath('code', 'shop_not_accessible');
 
         $this->assertDatabaseCount('marketplace_connections', 0);
+    }
+
+    public function test_owner_can_test_and_queue_read_only_sync_for_a_connection(): void
+    {
+        Bus::fake();
+
+        $user = User::factory()->create(['email_verified_at' => now()]);
+        $workspace = $this->workspaceFor($user);
+        $connection = MarketplaceConnection::create([
+            'workspace_id' => $workspace->id,
+            'provider' => 'uzum',
+            'name' => 'QA Store',
+            'shop_id' => '888',
+            'api_token' => 'uzum-demo-token-value-that-is-not-real-998877',
+            'status' => 'pending',
+            'is_read_only' => true,
+            'created_by' => $user->id,
+        ]);
+
+        Http::fake([
+            UzumApiClient::BASE_URL.'/v1/shops' => Http::response([
+                ['id' => 888, 'name' => 'QA Store'],
+            ], 200),
+        ]);
+
+        $headers = ['X-Workspace-ID' => (string) $workspace->id];
+
+        $this->actingAs($user, 'sanctum')
+            ->withHeaders($headers)
+            ->postJson('/api/connections/'.$connection->id.'/test')
+            ->assertOk()
+            ->assertJsonPath('connection.status', 'connected')
+            ->assertJsonMissing(['api_token' => $connection->api_token]);
+
+        $this->assertDatabaseHas('audit_events', [
+            'workspace_id' => $workspace->id,
+            'event' => 'marketplace.connection.tested',
+        ]);
+
+        $this->actingAs($user, 'sanctum')
+            ->withHeaders($headers)
+            ->postJson('/api/connections/'.$connection->id.'/sync')
+            ->assertAccepted();
+
+        $this->assertSame(5, SyncRun::where('marketplace_connection_id', $connection->id)->count());
+        Bus::assertDispatchedTimes(SyncUzumResourceJob::class, 5);
+        Bus::assertDispatched(SyncUzumResourceJob::class, fn ($job) => $job->page === 0 && $job->connectionId === $connection->id);
+
+        $this->assertDatabaseHas('audit_events', [
+            'workspace_id' => $workspace->id,
+            'event' => 'marketplace.sync.queued',
+        ]);
     }
 
     public function test_discovery_uses_raw_authorization_header_and_does_not_persist_token(): void
@@ -404,6 +458,83 @@ class SellwayApiTest extends TestCase
 
         $response->assertUnprocessable();
         $this->assertDatabaseMissing('users', ['email' => 'device-name@example.test']);
+    }
+
+    public function test_scheduled_sync_is_idempotent_and_skips_unmapped_resources(): void
+    {
+        Bus::fake();
+        $this->travelTo(now()->startOfMinute());
+
+        $user = User::factory()->create(['email_verified_at' => now()]);
+        $workspace = $this->workspaceFor($user);
+        MarketplaceConnection::create([
+            'workspace_id' => $workspace->id,
+            'provider' => 'uzum',
+            'name' => 'Scheduled QA Store',
+            'shop_id' => '1002',
+            'api_token' => 'uzum-demo-token-value-that-is-not-real-111222',
+            'status' => 'connected',
+            'is_read_only' => true,
+            'sync_cursor' => [
+                'products' => ['state' => 'needs_schema_mapping'],
+                'stocks' => ['state' => 'page_limit_reached'],
+            ],
+            'created_by' => $user->id,
+        ]);
+
+        Artisan::call('sellway:sync-scheduled');
+
+        $this->assertSame(3, SyncRun::count());
+        Bus::assertDispatchedTimes(SyncUzumResourceJob::class, 3);
+
+        Artisan::call('sellway:sync-scheduled');
+
+        $this->assertSame(3, SyncRun::count());
+        Bus::assertDispatchedTimes(SyncUzumResourceJob::class, 3);
+
+        $this->travelBack();
+    }
+
+    public function test_operator_can_sync_but_cannot_test_or_delete_connections(): void
+    {
+        Bus::fake();
+
+        $owner = User::factory()->create(['email_verified_at' => now()]);
+        $operator = User::factory()->create(['email_verified_at' => now()]);
+        $workspace = $this->workspaceFor($owner);
+        $workspace->memberships()->create(['user_id' => $operator->id, 'role' => 'operator']);
+
+        $connection = MarketplaceConnection::create([
+            'workspace_id' => $workspace->id,
+            'provider' => 'uzum',
+            'name' => 'Operator Store',
+            'shop_id' => '999',
+            'api_token' => 'uzum-demo-token-value-that-is-not-real-999999',
+            'status' => 'connected',
+            'is_read_only' => true,
+            'created_by' => $owner->id,
+        ]);
+
+        $headers = ['X-Workspace-ID' => (string) $workspace->id];
+
+        $this->actingAs($operator, 'sanctum')
+            ->withHeaders($headers)
+            ->postJson('/api/connections/'.$connection->id.'/sync')
+            ->assertAccepted();
+
+        $this->actingAs($operator, 'sanctum')
+            ->withHeaders($headers)
+            ->postJson('/api/connections/'.$connection->id.'/test')
+            ->assertForbidden();
+
+        $this->actingAs($operator, 'sanctum')
+            ->withHeaders($headers)
+            ->deleteJson('/api/connections/'.$connection->id)
+            ->assertForbidden();
+
+        $this->assertSame(5, SyncRun::where('marketplace_connection_id', $connection->id)->count());
+        Bus::assertDispatchedTimes(SyncUzumResourceJob::class, 5);
+        $this->assertDatabaseHas('marketplace_connections', ['id' => $connection->id]);
     }
 
     public function test_analyst_cannot_manage_workspace_members_or_create_connections(): void
