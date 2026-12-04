@@ -147,6 +147,45 @@ class SellwayApiTest extends TestCase
             ->assertJsonPath('meta.total', 1);
     }
 
+    public function test_foreign_workspace_cannot_test_sync_or_delete_another_workspace_connection(): void
+    {
+        $ownerA = User::factory()->create(['email_verified_at' => now()]);
+        $ownerB = User::factory()->create(['email_verified_at' => now()]);
+        $workspaceA = $this->workspaceFor($ownerA);
+        $workspaceB = $this->workspaceFor($ownerB);
+
+        $connection = MarketplaceConnection::create([
+            'workspace_id' => $workspaceA->id,
+            'provider' => 'uzum',
+            'name' => 'Private Store A',
+            'shop_id' => '1111',
+            'api_token' => 'uzum-demo-token-value-that-is-not-real-111111',
+            'status' => 'connected',
+            'is_read_only' => true,
+            'created_by' => $ownerA->id,
+        ]);
+
+        $headers = ['X-Workspace-ID' => (string) $workspaceB->id];
+
+        $this->actingAs($ownerB, 'sanctum')
+            ->withHeaders($headers)
+            ->postJson('/api/connections/'.$connection->id.'/test')
+            ->assertNotFound();
+
+        $this->actingAs($ownerB, 'sanctum')
+            ->withHeaders($headers)
+            ->postJson('/api/connections/'.$connection->id.'/sync')
+            ->assertNotFound();
+
+        $this->actingAs($ownerB, 'sanctum')
+            ->withHeaders($headers)
+            ->deleteJson('/api/connections/'.$connection->id)
+            ->assertNotFound();
+
+        $this->assertDatabaseHas('marketplace_connections', ['id' => $connection->id]);
+        $this->assertSame(0, SyncRun::count());
+    }
+
     public function test_connection_token_is_encrypted_at_rest_and_never_returned(): void
     {
         $user = User::factory()->create(['email_verified_at' => now()]);
