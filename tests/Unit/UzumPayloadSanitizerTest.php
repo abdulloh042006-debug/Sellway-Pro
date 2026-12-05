@@ -22,12 +22,19 @@ class UzumPayloadSanitizerTest extends TestCase
                 'deliveryComment' => 'Call me at +998900000000',
             ],
             'customer_email' => 'buyer@example.test',
+            'comment' => 'Buyer phone +998900000000',
+            'returnCause' => 'Please call the buyer +998900000000',
+            'cancelReason' => 'Private cancel note',
             'items' => [[
                 'productId' => 55,
                 'quantity' => 2,
                 'buyerInfo' => ['name' => 'Private name'],
             ]],
         ]);
+
+        $this->assertArrayNotHasKey('comment', $result);
+        $this->assertArrayNotHasKey('returnCause', $result);
+        $this->assertArrayNotHasKey('cancelReason', $result);
 
         $this->assertSame([
             'orderId' => 123,
