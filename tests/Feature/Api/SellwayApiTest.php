@@ -42,6 +42,28 @@ class SellwayApiTest extends TestCase
         return $workspace;
     }
 
+    public function test_local_frontend_preflight_allows_bearer_and_workspace_headers(): void
+    {
+        config([
+            'cors.allowed_origins' => ['http://localhost:4173'],
+            'cors.allowed_headers' => [
+                'Accept',
+                'Authorization',
+                'Content-Type',
+                'X-Workspace-ID',
+                'X-Requested-With',
+            ],
+        ]);
+
+        $this->call('OPTIONS', '/api/auth/register', [], [], [], [
+            'HTTP_ORIGIN' => 'http://localhost:4173',
+            'HTTP_ACCESS_CONTROL_REQUEST_METHOD' => 'POST',
+            'HTTP_ACCESS_CONTROL_REQUEST_HEADERS' => 'authorization,content-type,x-workspace-id',
+        ])
+            ->assertOk()
+            ->assertHeader('access-control-allow-origin', 'http://localhost:4173');
+    }
+
     public function test_registration_creates_owner_workspace_and_sanctum_token(): void
     {
         $response = $this->postJson('/api/auth/register', [
