@@ -36,7 +36,7 @@ Latest verified GitHub Actions commit: `14967315bb6e720b3b01c2f08839b5cb7156ed91
 - Real email verification/password reset cannot be tested with `MAIL_MAILER=log`; an HTTPS API-capable mail provider must be configured.
 - Telegram verification remains disabled until bot token, username and webhook secret are added and a staging webhook test passes.
 - Gemini remains disabled by default. The source audit and authorized staging URL review are a required release gate; see `GEMINI-SECURITY-AUDIT-PLAN.md`.
-- **Billing is not production-ready:** tier definitions, subscription records and plan-feature middleware exist, but payment checkout/callbacks, verified payment activation, cancellation and automatic renewal are not implemented. A test/demo subscription record must not be presented as proof of payment. Complete a provider integration and idempotent webhook tests before charging users or launching paid plans.
+- **Billing is not production-ready:** tier definitions, subscription records and plan-feature middleware exist, but payment checkout/callbacks, verified payment activation, cancellation and automatic renewal are not implemented. Currently, first access to the subscription/feature middleware lazily creates an `active` Start-plan row with no expiry; this is a development/demo default, not proof that 100,000 UZS was paid. Complete a provider integration and idempotent webhook tests, then replace this default with a properly verified trial/payment lifecycle before charging users or launching paid plans.
 - Competitor sales, SEO rank history and market-wide estimates still need a licensed or authorized data provider.
 
 ## Next release blockers
