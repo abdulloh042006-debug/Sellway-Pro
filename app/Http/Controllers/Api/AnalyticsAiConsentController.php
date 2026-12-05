@@ -22,6 +22,7 @@ class AnalyticsAiConsentController extends Controller
             'data' => [
                 'accepted' => $consent !== null && $consent->non_confidential_data_confirmed,
                 'non_confidential_data_confirmed' => (bool) ($consent?->non_confidential_data_confirmed ?? false),
+                'adult_user_confirmed' => (bool) ($consent?->adult_user_confirmed ?? false),
                 'terms_version' => $termsVersion,
                 'accepted_at' => $consent?->accepted_at,
                 'notice' => [
@@ -49,6 +50,7 @@ class AnalyticsAiConsentController extends Controller
         $request->validate([
             'accepted' => ['required', 'accepted'],
             'non_confidential_data_confirmed' => ['required', 'accepted'],
+            'adult_user_confirmed' => ['required', 'accepted'],
         ]);
 
         $workspace = $request->attributes->get('currentWorkspace');
@@ -60,6 +62,7 @@ class AnalyticsAiConsentController extends Controller
                 'accepted_by_user_id' => $request->user()->id,
                 'terms_version' => $termsVersion,
                 'non_confidential_data_confirmed' => true,
+                'adult_user_confirmed' => true,
                 'accepted_at' => now(),
             ],
         );
@@ -68,6 +71,7 @@ class AnalyticsAiConsentController extends Controller
             'provider' => 'google_gemini_api_free_tier',
             'terms_version' => $termsVersion,
             'non_confidential_data_confirmed' => true,
+            'adult_user_confirmed' => true,
         ]);
 
         return response()->json([
@@ -75,6 +79,7 @@ class AnalyticsAiConsentController extends Controller
             'data' => [
                 'accepted' => true,
                 'non_confidential_data_confirmed' => true,
+                'adult_user_confirmed' => true,
                 'terms_version' => $termsVersion,
                 'accepted_at' => $consent->accepted_at,
             ],
