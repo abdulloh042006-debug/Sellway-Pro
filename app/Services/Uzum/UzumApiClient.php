@@ -80,11 +80,19 @@ class UzumApiClient
         }
 
         if (! $response->successful()) {
+            $status = $response->status();
             Log::warning('Uzum API returned an unsuccessful response', [
                 'path' => $path,
-                'status' => $response->status(),
+                'status' => $status,
             ]);
-            throw new UzumApiException('upstream_error', 'Uzum Seller API request failed.', $response->status());
+
+            [$errorCode, $safeMessage] = match ($status) {
+                401 => ['invalid_api_token', 'Uzum rejected this API key. Check that it is active and copied correctly.'],
+                403 => ['insufficient_permissions', 'Uzum denied access. Check the key permissions and selected shop access.'],
+                default => ['upstream_error', 'Uzum Seller API request failed.'],
+            };
+
+            throw new UzumApiException($errorCode, $safeMessage, $status);
         }
 
         $json = $response->json();
