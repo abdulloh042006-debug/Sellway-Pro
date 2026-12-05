@@ -81,7 +81,7 @@ return [
         'api_key' => env('GEMINI_API_KEY'),
         'base_url' => env('GEMINI_API_BASE_URL', 'https://generativelanguage.googleapis.com/v1beta'),
         'model' => env('GEMINI_MODEL', 'gemini-4-hydrogen'),
-        'advanced_model' => env('GEMINI_ADVANCED_MODEL', 'gemini-4-argon'),
+        'advanced_model' => env('GEMINI_ADVANCED_MODEL', 'gemini-4-carbon'),
         'max_output_tokens' => (int) env('GEMINI_MAX_OUTPUT_TOKENS', 1200),
         'timeout_seconds' => (int) env('GEMINI_TIMEOUT_SECONDS', 40),
     ],
