@@ -307,6 +307,15 @@ class AnalyticsApiTest extends TestCase
             ]);
         }
 
+        $this->assertDatabaseCount('analytics_expense_items', 5);
+        $this->assertSame(
+            5,
+            AnalyticsExpenseItem::query()
+                ->where('workspace_id', $workspace->id)
+                ->whereBetween('event_date', [$date, $date])
+                ->count()
+        );
+
         $response = $this->actingAs($user, 'sanctum')
             ->withHeaders($this->workspaceHeaders($workspace))
             ->getJson('/api/analytics/overview?from='.$date.'&to='.$date)
@@ -371,6 +380,24 @@ class AnalyticsApiTest extends TestCase
             'payment_type' => 'OUTCOME',
             'last_seen_at' => now(),
         ]);
+
+        $this->assertDatabaseHas('analytics_expense_items', [
+            'workspace_id' => $workspace->id,
+            'marketplace_connection_id' => $connection->id,
+            'external_payment_id' => 'expense-confirmed-1',
+            'event_date' => $date,
+            'status' => 'CONFIRMED',
+            'payment_type' => 'OUTCOME',
+        ]);
+        $this->assertSame(
+            1,
+            AnalyticsExpenseItem::query()
+                ->where('workspace_id', $workspace->id)
+                ->whereBetween('event_date', [$date, $date])
+                ->where('status', 'CONFIRMED')
+                ->where('payment_type', 'OUTCOME')
+                ->count()
+        );
 
         $this->actingAs($user, 'sanctum')
             ->withHeaders($this->workspaceHeaders($workspace))
