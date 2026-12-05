@@ -11,6 +11,7 @@ class WorkspaceAiConsent extends Model
         'workspace_id',
         'accepted_by_user_id',
         'terms_version',
+        'non_confidential_data_confirmed',
         'accepted_at',
     ];
 
@@ -18,6 +19,7 @@ class WorkspaceAiConsent extends Model
     {
         return [
             'accepted_at' => 'datetime',
+            'non_confidential_data_confirmed' => 'boolean',
         ];
     }
 
