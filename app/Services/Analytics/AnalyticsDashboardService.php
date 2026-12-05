@@ -2,6 +2,7 @@
 
 namespace App\Services\Analytics;
 
+use App\Models\AnalyticsExpenseItem;
 use App\Models\AnalyticsOrderItem;
 use App\Models\AnalyticsProductSnapshot;
 use App\Models\Workspace;
@@ -18,6 +19,23 @@ class AnalyticsDashboardService
         ?int $connectionId = null,
     ): array {
         $orders = $this->ordersQuery($workspace, $from, $to, $connectionId);
+        $expenses = AnalyticsExpenseItem::query()
+            ->where('workspace_id', $workspace->id)
+            ->whereBetween('event_date', [$from->toDateString(), $to->toDateString()])
+            ->when($connectionId, fn (Builder $query) => $query->where('marketplace_connection_id', $connectionId));
+
+        $paymentTotals = (clone $expenses)
+            ->selectRaw("
+                COUNT(*) as total_count,
+                SUM(CASE WHEN status = 'CONFIRMED' AND payment_type = 'OUTCOME' THEN payment_price ELSE 0 END) as confirmed_outcome_uzs,
+                SUM(CASE WHEN status = 'CONFIRMED' AND payment_type = 'INCOME' THEN payment_price ELSE 0 END) as confirmed_income_uzs,
+                SUM(CASE WHEN status = 'CREATED' AND payment_type = 'OUTCOME' THEN payment_price ELSE 0 END) as created_outcome_uzs,
+                SUM(CASE WHEN status = 'REFUNDED' AND payment_type = 'OUTCOME' THEN payment_price ELSE 0 END) as refunded_outcome_uzs,
+                SUM(CASE WHEN status = 'CANCELED' AND payment_type = 'OUTCOME' THEN payment_price ELSE 0 END) as canceled_outcome_uzs,
+                SUM(CASE WHEN status = 'CONFIRMED' THEN 1 ELSE 0 END) as confirmed_count
+            ")
+            ->first();
+
         $soldExpression = $this->soldQuantityExpression();
         $revenueExpression = "seller_price * ({$soldExpression})";
         $purchaseCostExpression = "purchase_price * ({$soldExpression})";
@@ -139,6 +157,18 @@ class AnalyticsDashboardService
                 'products' => (int) ($snapshotSummary->products ?? 0),
                 'active_stock' => (int) ($snapshotSummary->active_stock ?? 0),
                 'fbs_stock' => (int) ($snapshotSummary->fbs_stock ?? 0),
+                'provider_confirmed_outcome_payments_uzs' => (int) ($paymentTotals->confirmed_outcome_uzs ?? 0),
+                'provider_confirmed_income_payments_uzs' => (int) ($paymentTotals->confirmed_income_uzs ?? 0),
+                'provider_created_outcome_payments_uzs' => (int) ($paymentTotals->created_outcome_uzs ?? 0),
+            ],
+            'finance_expenses' => [
+                'payment_count' => (int) ($paymentTotals->total_count ?? 0),
+                'confirmed_count' => (int) ($paymentTotals->confirmed_count ?? 0),
+                'confirmed_outcome_uzs' => (int) ($paymentTotals->confirmed_outcome_uzs ?? 0),
+                'confirmed_income_uzs' => (int) ($paymentTotals->confirmed_income_uzs ?? 0),
+                'created_outcome_uzs' => (int) ($paymentTotals->created_outcome_uzs ?? 0),
+                'refunded_outcome_uzs' => (int) ($paymentTotals->refunded_outcome_uzs ?? 0),
+                'canceled_outcome_uzs' => (int) ($paymentTotals->canceled_outcome_uzs ?? 0),
             ],
             'trend' => $trend,
             'top_products' => $topProducts,
@@ -147,6 +177,7 @@ class AnalyticsDashboardService
             'stock_alerts' => $stockAlerts,
             'data_status' => [
                 'finance_orders' => $orderCount > 0 ? 'available' : 'awaiting_sync',
+                'finance_expenses' => (int) ($paymentTotals->total_count ?? 0) > 0 ? 'available' : 'awaiting_sync',
                 'product_snapshots' => $latestSnapshotDate ? 'available' : 'awaiting_sync',
                 'product_snapshot_date' => $latestSnapshotDate,
                 'market_data' => 'not_connected',
@@ -156,6 +187,7 @@ class AnalyticsDashboardService
                 'seller_profit_uzs' => 'sellerProfit sum returned by Uzum Seller API',
                 'purchase_cost_estimate_uzs' => 'purchasePrice × net item quantity; value supplied by the seller API and may be missing or outdated',
                 'calculated_contribution_profit_uzs' => 'revenue minus purchase cost, commission and logistics; does not include every possible operating expense',
+                'finance_expenses' => 'confirmed seller INCOME and OUTCOME payment totals are shown separately by payment date; they are not folded into contribution profit because provider payment names may overlap commission or logistics already present in finance orders',
                 'abc_xyz' => 'ABC is based on revenue share; XYZ is based on daily sales variability for the selected period',
                 'market_data' => 'Competitor and category-market estimates require a separate market-data provider',
                 'categories' => 'category turnover and sold units are provider-reported SKU totals; Uzum API schema does not specify the reporting period, so do not treat them as selected-period revenue',
