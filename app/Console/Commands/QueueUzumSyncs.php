@@ -23,9 +23,9 @@ class QueueUzumSyncs extends Command
             ->where('provider', 'uzum')
             ->where('status', 'connected')
             ->where('is_read_only', true)
-            ->chunkById(100, function ($connections) {
+            ->chunkById(100, function ($connections) use ($syncWindow) {
                 foreach ($connections as $candidate) {
-                    DB::transaction(function () use ($candidate) {
+                    DB::transaction(function () use ($candidate, $syncWindow) {
                         // Serialize scheduled and manual batches per connection. A slow
                         // free worker must not accumulate new 15-minute sync batches.
                         $connection = MarketplaceConnection::query()
@@ -51,6 +51,8 @@ class QueueUzumSyncs extends Command
                             return;
                         }
 
+                        $window = $syncWindow->forConnection($connection);
+
                         foreach (self::RESOURCES as $resource) {
                             $resourceState = data_get($connection->sync_cursor, $resource.'.state');
                             if (in_array($resourceState, ['needs_schema_mapping', 'page_limit_reached'], true)) {
@@ -71,7 +73,6 @@ class QueueUzumSyncs extends Command
                             );
 
                             if ($run->wasRecentlyCreated) {
-                                $window = $syncWindow->forConnection($connection);
                                 SyncUzumResourceJob::dispatch(
                                     $run->id,
                                     $connection->id,
