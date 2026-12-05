@@ -45,6 +45,8 @@ projects:
                 value: http://localhost:4173
               - key: FRONTEND_ORIGINS
                 value: http://localhost:4173
+              - key: GEMINI_ENABLED
+                value: "false"
               - key: GEMINI_API_KEY
                 sync: false
               - key: GEMINI_MODEL
