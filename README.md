@@ -130,6 +130,27 @@ Feature tests cover registration, login/logout (including another device's token
 
 No real Uzum API key, seller account data, customer data or order export is included in this repository. API token values are not included in queue payloads, logs, resources or this ZIP. Do not commit `.env`, SQLite production databases, backups or secrets.
 
+## Gemini AI Analyst privacy and consent
+
+Gemini AI is **disabled by default**: `GEMINI_ENABLED=false`. Setting a server-side API key alone does not enable data transfer.
+
+The Free Gemini API tier is an Unpaid Service under Google's Additional Terms. Google may use prompts and responses to improve products and may have human reviewers process that content. Google explicitly says not to submit sensitive, confidential, or personal information to Unpaid Services. The terms also require users to be at least 18. See the [Gemini API Additional Terms](https://ai.google.dev/gemini-api/terms) and [pricing/data-use page](https://ai.google.dev/gemini-api/docs/pricing).
+
+For that reason, Sellway requires all of the following before an AI request can leave the server:
+
+1. A server operator explicitly enables `GEMINI_ENABLED=true`.
+2. The current workspace owner reads the disclosure and accepts the current `GEMINI_TERMS_VERSION`.
+3. The owner explicitly confirms that the data is demo or otherwise non-confidential.
+4. The workspace has an AI-enabled plan and remaining monthly usage.
+
+Consent API (owner only for writes):
+
+- `GET /api/analytics/ai-consent` — read the disclosure and current consent state
+- `POST /api/analytics/ai-consent` — accept, with `accepted=true` and `non_confidential_data_confirmed=true`
+- `DELETE /api/analytics/ai-consent` — revoke consent immediately
+
+Consent is scoped to one workspace, versioned, timestamped, and recorded in the audit log. A future terms-version change invalidates the old consent automatically. The customer-data sanitizer strips delivery information from persisted raw Uzum records and API record responses, and the AI prompt excludes buyer personal data. The workspace's sales and stock metrics are still sent to Google when AI is enabled and consented, so the free API tier must only be used with demo or non-confidential data. Do not enable it for confidential seller reports. A Google consumer/Gemini subscription does not by itself establish that the API is on a paid API tier.
+
 ## Telegram account verification bot
 
 The Telegram bot is part of the Laravel API and uses an **incoming Telegram webhook**. It is not a separate polling daemon and does not send unsolicited messages.
