@@ -46,12 +46,12 @@ Set these environment secrets on the backend service only:
 
 - GEMINI_API_KEY
 - GEMINI_MODEL=gemini-4-hydrogen
-- GEMINI_ADVANCED_MODEL=gemini-4-carbon
+- GEMINI_ADVANCED_MODEL=gemini-4-argon
 - GEMINI_API_BASE_URL=https://generativelanguage.googleapis.com/v1beta
 - GEMINI_MAX_OUTPUT_TOKENS=1200
 - GEMINI_TIMEOUT_SECONDS=40
 
-Hydrogen is the lower-cost default; Carbon is selected only for Business advanced analysis. Gemini consumer Pro subscription and Gemini API access/billing are separate. The application reads the API key only on the backend.
+Hydrogen is the lower-cost default for normal analysis. Business advanced analysis uses Gemini 4 Argon, Google's flagship reasoning model. Argon requires the paid Gemini Developer API tier and is not included in a Google AI Pro consumer subscription. API usage is billed separately; keep output limits and workspace quotas enabled. The application reads the API key only on the backend.
 
 ## What remains for full market intelligence
 
