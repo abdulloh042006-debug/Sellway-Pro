@@ -47,6 +47,8 @@ projects:
                 value: http://localhost:4173
               - key: GEMINI_ENABLED
                 value: "false"
+              - key: GEMINI_TERMS_VERSION
+                value: 2026-12-05-v2
               - key: GEMINI_API_KEY
                 sync: false
               - key: GEMINI_MODEL
