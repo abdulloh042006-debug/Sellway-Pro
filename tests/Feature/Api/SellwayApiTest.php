@@ -282,6 +282,12 @@ class SellwayApiTest extends TestCase
             ->postJson('/api/connections/'.$connection->id.'/sync')
             ->assertAccepted();
 
+        $this->actingAs($user, 'sanctum')
+            ->withHeaders($headers)
+            ->postJson('/api/connections/'.$connection->id.'/sync')
+            ->assertConflict()
+            ->assertJsonPath('code', 'sync_already_running');
+
         $this->assertSame(5, SyncRun::where('marketplace_connection_id', $connection->id)->count());
         Bus::assertDispatchedTimes(SyncUzumResourceJob::class, 5);
         Bus::assertDispatched(SyncUzumResourceJob::class, fn ($job) => $job->page === 0 && $job->connectionId === $connection->id);
