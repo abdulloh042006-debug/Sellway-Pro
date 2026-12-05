@@ -8,6 +8,7 @@ use App\Models\AnalyticsProductSnapshot;
 use App\Models\WorkspaceSubscription;
 use App\Services\Analytics\AnalyticsDashboardService;
 use App\Services\Analytics\GeminiAnalyticsService;
+use App\Services\Exports\CsvFormulaGuard;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -89,7 +90,7 @@ class AnalyticsController extends Controller
         ]);
     }
 
-    public function export(Request $request, AnalyticsDashboardService $analytics)
+    public function export(Request $request, AnalyticsDashboardService $analytics, CsvFormulaGuard $csvGuard)
     {
         $validated = $request->validate([
             'type' => ['required', 'in:products,orders,stock'],
@@ -112,7 +113,7 @@ class AnalyticsController extends Controller
             now($workspace->timezone ?: 'Asia/Tashkent')->format('Y-m-d')
         );
 
-        return response()->streamDownload(function () use ($query, $type): void {
+        return response()->streamDownload(function () use ($query, $type, $csvGuard): void {
             $output = fopen('php://output', 'w');
             if ($output === false) {
                 return;
@@ -130,7 +131,7 @@ class AnalyticsController extends Controller
 
                 $query->chunkById(500, function ($items) use ($output): void {
                     foreach ($items as $item) {
-                        fputcsv($output, [
+                        fputcsv($output, $csvGuard->sanitizeRow([
                             $item->event_date?->toDateString(),
                             $item->order_id,
                             $item->product_title,
@@ -145,7 +146,7 @@ class AnalyticsController extends Controller
                             $item->purchase_price,
                             $item->seller_profit,
                             $item->withdrawn_profit,
-                        ], ';', '"', '\\');
+                        ]), ';', '"', '\\');
                     }
                 });
             } else {
@@ -212,7 +213,7 @@ class AnalyticsController extends Controller
                             ];
                         }
 
-                        fputcsv($output, $row, ';', '"', '\\');
+                        fputcsv($output, $csvGuard->sanitizeRow($row), ';', '"', '\\\\');
                     }
                 });
             }
