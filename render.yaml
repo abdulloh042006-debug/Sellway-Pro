@@ -12,7 +12,6 @@ projects:
             dockerContext: .
             healthCheckPath: /up
             autoDeployTrigger: off
-            maxShutdownDelaySeconds: 300
             envVars:
               - key: APP_ENV
                 value: production
