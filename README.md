@@ -77,7 +77,9 @@ Current read-only endpoints and documented response envelopes:
 
 The FBS/DBS order endpoint defaults to status `CREATED`; the current automated sync intentionally fetches that status only. Fetching the full order lifecycle requires scheduling separate status-specific read requests; it is not silently assumed.
 
-The sync worker stores the complete response envelope as opaque JSON page snapshots with deterministic `page:N` keys. The pagination inspector uses the documented arrays/counts above. Finance expenses and stocks do not expose total counts in their response schema, so a full page triggers one further request; an empty/short page ends the scan. A page cap prevents unbounded loops; reaching the cap marks the run partial (`page_limit_reached`), while an unrecognized response shape is separately marked `needs_mapping`.
+The sync worker stores the complete response envelope as opaque JSON page snapshots with deterministic `page:N` keys. The pagination inspector uses the documented arrays/counts above. Finance expenses do not expose a total count in their response schema, so a full page triggers one further request; an empty/short page ends the scan. A page cap prevents unbounded loops; reaching the cap marks the run partial (`page_limit_reached`), while an unrecognized response shape is separately marked `needs_mapping`.
+
+The stock endpoint is documented separately because it accepts only `page` and `size` and its SKU response does not include a shop ID. Sellway deliberately does **not** run it once per shop connection: doing so could attribute account-wide stock rows to the wrong shop or duplicate them in multi-shop analytics. Current per-shop stock figures come from the shop-scoped product endpoint's `quantityActive` and `quantityFbs` values until Uzum documents a reliable shop-level stock mapping.
 
 Routes:
 
