@@ -89,6 +89,8 @@ class AnalyticsApiTest extends TestCase
             'status' => 'active',
         ]);
 
+        $analyticsDate = now('Asia/Tashkent')->toDateString();
+
         AnalyticsOrderItem::create([
             'workspace_id' => $workspace->id,
             'marketplace_connection_id' => $connection->id,
@@ -100,7 +102,7 @@ class AnalyticsApiTest extends TestCase
             'sku_title' => 'Blue / M',
             'status' => 'TO_WITHDRAW',
             'event_at' => now(),
-            'event_date' => now()->toDateString(),
+            'event_date' => $analyticsDate,
             'quantity' => 3,
             'returned_quantity' => 1,
             'cancelled_quantity' => 0,
@@ -116,7 +118,7 @@ class AnalyticsApiTest extends TestCase
         AnalyticsProductSnapshot::create([
             'workspace_id' => $workspace->id,
             'marketplace_connection_id' => $connection->id,
-            'snapshot_date' => now()->toDateString(),
+            'snapshot_date' => $analyticsDate,
             'product_id' => 'product-1',
             'sku_id' => 'sku-1',
             'product_title' => 'Test product',
@@ -139,7 +141,7 @@ class AnalyticsApiTest extends TestCase
 
         $this->actingAs($user, 'sanctum')
             ->withHeaders($this->workspaceHeaders($workspace))
-            ->getJson('/api/analytics/overview?from='.now()->toDateString().'&to='.now()->toDateString())
+            ->getJson('/api/analytics/overview?from='.$analyticsDate.'&to='.$analyticsDate)
             ->assertOk()
             ->assertJsonPath('data.summary.orders', 1)
             ->assertJsonPath('data.summary.sold_units', 2)

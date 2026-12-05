@@ -250,7 +250,8 @@ class AnalyticsDashboardService
     ): Builder {
         return AnalyticsOrderItem::query()
             ->where('workspace_id', $workspace->id)
-            ->whereBetween('event_date', [$from->toDateString(), $to->toDateString()])
+            ->whereDate('event_date', '>=', $from->toDateString())
+            ->whereDate('event_date', '<=', $to->toDateString())
             ->when($connectionId, fn (Builder $query) => $query->where('marketplace_connection_id', $connectionId));
     }
 
