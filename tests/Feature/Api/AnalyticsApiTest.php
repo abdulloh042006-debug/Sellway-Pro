@@ -8,8 +8,10 @@ use App\Models\AnalyticsProductSnapshot;
 use App\Models\MarketplaceConnection;
 use App\Models\User;
 use App\Models\Workspace;
+use App\Models\WorkspaceAiConsent;
 use App\Models\WorkspaceSubscription;
 use App\Services\Analytics\UzumAnalyticsNormalizer;
+use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -215,6 +217,99 @@ class AnalyticsApiTest extends TestCase
             ->assertNotFound();
     }
 
+    public function test_workspace_owner_can_accept_and_revoke_gemini_data_consent(): void
+    {
+        $owner = User::factory()->create(['email_verified_at' => now()]);
+        $member = User::factory()->create(['email_verified_at' => now()]);
+        $workspace = $this->workspaceFor($owner);
+        $workspace->memberships()->create(['user_id' => $member->id, 'role' => 'analyst']);
+        WorkspaceSubscription::create([
+            'workspace_id' => $workspace->id,
+            'plan_code' => 'growth',
+            'analytics_addon' => false,
+            'status' => 'active',
+        ]);
+
+        $headers = $this->workspaceHeaders($workspace);
+
+        $this->actingAs($owner, 'sanctum')
+            ->withHeaders($headers)
+            ->getJson('/api/analytics/ai-consent')
+            ->assertOk()
+            ->assertJsonPath('data.accepted', false)
+            ->assertJsonPath('data.terms_version', config('sellway.ai.terms_version'));
+
+        $this->actingAs($member, 'sanctum')
+            ->withHeaders($headers)
+            ->postJson('/api/analytics/ai-consent', ['accepted' => true])
+            ->assertForbidden();
+
+        $this->actingAs($owner, 'sanctum')
+            ->withHeaders($headers)
+            ->postJson('/api/analytics/ai-consent', ['accepted' => true])
+            ->assertCreated()
+            ->assertJsonPath('data.accepted', true);
+
+        $this->assertDatabaseHas('workspace_ai_consents', [
+            'workspace_id' => $workspace->id,
+            'accepted_by_user_id' => $owner->id,
+            'terms_version' => config('sellway.ai.terms_version'),
+        ]);
+        $this->assertDatabaseHas('audit_events', [
+            'workspace_id' => $workspace->id,
+            'event' => 'workspace.ai_data_consent.accepted',
+        ]);
+
+        $this->actingAs($owner, 'sanctum')
+            ->withHeaders($headers)
+            ->getJson('/api/analytics/ai-consent')
+            ->assertOk()
+            ->assertJsonPath('data.accepted', true);
+
+        $this->actingAs($owner, 'sanctum')
+            ->withHeaders($headers)
+            ->deleteJson('/api/analytics/ai-consent')
+            ->assertOk()
+            ->assertJsonPath('data.accepted', false);
+
+        $this->assertDatabaseMissing('workspace_ai_consents', [
+            'workspace_id' => $workspace->id,
+        ]);
+        $this->assertDatabaseHas('audit_events', [
+            'workspace_id' => $workspace->id,
+            'event' => 'workspace.ai_data_consent.revoked',
+        ]);
+    }
+
+    public function test_ai_analyst_refuses_to_send_data_without_workspace_consent(): void
+    {
+        Http::preventStrayRequests();
+        config([
+            'sellway.ai.enabled' => true,
+            'sellway.ai.api_key' => 'test-gemini-key',
+        ]);
+
+        $user = User::factory()->create(['email_verified_at' => now()]);
+        $workspace = $this->workspaceFor($user);
+        $this->connectionFor($workspace, $user);
+        WorkspaceSubscription::create([
+            'workspace_id' => $workspace->id,
+            'plan_code' => 'growth',
+            'analytics_addon' => false,
+            'status' => 'active',
+        ]);
+
+        $this->actingAs($user, 'sanctum')
+            ->withHeaders($this->workspaceHeaders($workspace))
+            ->postJson('/api/analytics/ai', [
+                'question' => 'Savdolarimni tahlil qil.',
+            ])
+            ->assertForbidden()
+            ->assertJsonPath('code', 'ai_data_consent_required');
+
+        $this->assertDatabaseCount('analytics_ai_usages', 0);
+    }
+
     public function test_gemini_is_disabled_by_default_until_data_use_consent(): void
     {
         Http::preventStrayRequests();
@@ -231,6 +326,13 @@ class AnalyticsApiTest extends TestCase
             'plan_code' => 'growth',
             'analytics_addon' => false,
             'status' => 'active',
+        ]);
+
+        WorkspaceAiConsent::create([
+            'workspace_id' => $workspace->id,
+            'accepted_by_user_id' => $user->id,
+            'terms_version' => config('sellway.ai.terms_version'),
+            'accepted_at' => now(),
         ]);
 
         $this->actingAs($user, 'sanctum')
@@ -268,6 +370,13 @@ class AnalyticsApiTest extends TestCase
             'plan_code' => 'growth',
             'analytics_addon' => false,
             'status' => 'active',
+        ]);
+
+        WorkspaceAiConsent::create([
+            'workspace_id' => $workspace->id,
+            'accepted_by_user_id' => $user->id,
+            'terms_version' => config('sellway.ai.terms_version'),
+            'accepted_at' => now(),
         ]);
 
         $this->actingAs($user, 'sanctum')
