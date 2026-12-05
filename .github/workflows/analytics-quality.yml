@@ -50,4 +50,4 @@ jobs:
         run: php artisan test
 
       - name: Check PHP formatting
-        run: php vendor/bin/pint --test -vvv
+        run: php vendor/bin/pint --test
