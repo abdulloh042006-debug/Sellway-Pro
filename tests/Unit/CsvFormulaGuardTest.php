@@ -9,7 +9,7 @@ class CsvFormulaGuardTest extends TestCase
 {
     public function test_formula_like_text_is_escaped_without_changing_numeric_values(): void
     {
-        $guard = new CsvFormulaGuard();
+        $guard = new CsvFormulaGuard;
 
         $this->assertSame([
             "'=HYPERLINK(\"https://example.test\",\"open\")",
