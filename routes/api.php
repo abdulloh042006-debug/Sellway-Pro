@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AnalyticsController;
+use App\Http\Controllers\Api\AnalyticsAiConsentController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\EmailVerificationController;
 use App\Http\Controllers\Api\MarketplaceConnectionController;
@@ -70,8 +71,15 @@ Route::middleware(['auth:sanctum', 'throttle:120,1'])->group(function () {
             Route::get('/stock', [AnalyticsController::class, 'stock']);
             Route::get('/export', [AnalyticsController::class, 'export'])
                 ->middleware('plan.feature:exports');
-            Route::post('/ai', [AnalyticsController::class, 'ask'])
-                ->middleware(['plan.feature:ai_analyst', 'throttle:12,1']);
+            Route::middleware('plan.feature:ai_analyst')->group(function () {
+                Route::get('/ai-consent', [AnalyticsAiConsentController::class, 'show']);
+                Route::post('/ai-consent', [AnalyticsAiConsentController::class, 'accept'])
+                    ->middleware('workspace.role:owner');
+                Route::delete('/ai-consent', [AnalyticsAiConsentController::class, 'revoke'])
+                    ->middleware('workspace.role:owner');
+                Route::post('/ai', [AnalyticsController::class, 'ask'])
+                    ->middleware('throttle:12,1');
+            });
         });
     });
 });
