@@ -13,7 +13,7 @@ class QueueUzumSyncs extends Command
 
     protected $description = 'Queue read-only syncs for active Uzum Seller connections';
 
-    private const RESOURCES = ['products', 'stocks', 'orders', 'finance_orders', 'finance_expenses'];
+    private const RESOURCES = ['products', 'orders', 'finance_orders', 'finance_expenses'];
 
     public function handle(): int
     {
