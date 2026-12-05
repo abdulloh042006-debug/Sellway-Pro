@@ -41,7 +41,7 @@ class UzumPayloadSanitizerTest extends TestCase
 
     public function test_sanitizer_is_safe_for_empty_and_non_nested_payloads(): void
     {
-        $sanitizer = new UzumPayloadSanitizer();
+        $sanitizer = new UzumPayloadSanitizer;
 
         $this->assertSame([], $sanitizer->sanitize([]));
         $this->assertSame(['productId' => 1], $sanitizer->sanitize(['productId' => 1]));
