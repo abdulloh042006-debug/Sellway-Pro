@@ -22,7 +22,7 @@ use Illuminate\Support\Str;
 
 class MarketplaceConnectionController extends Controller
 {
-    private const RESOURCES = ['products', 'stocks', 'orders', 'finance_orders', 'finance_expenses'];
+    private const RESOURCES = ['products', 'orders', 'finance_orders', 'finance_expenses'];
 
     public function index(Request $request)
     {
