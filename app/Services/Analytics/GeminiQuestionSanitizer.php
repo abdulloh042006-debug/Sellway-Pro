@@ -4,6 +4,19 @@ namespace App\Services\Analytics;
 
 class GeminiQuestionSanitizer
 {
+    public function sanitizeContext(array $context): array
+    {
+        foreach ($context as $key => $value) {
+            if (is_string($value)) {
+                $context[$key] = $this->sanitize($value);
+            } elseif (is_array($value)) {
+                $context[$key] = $this->sanitizeContext($value);
+            }
+        }
+
+        return $context;
+    }
+
     public function sanitize(string $question): string
     {
         return preg_replace([
