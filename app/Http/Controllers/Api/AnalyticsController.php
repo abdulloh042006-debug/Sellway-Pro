@@ -41,6 +41,58 @@ class AnalyticsController extends Controller
         ]);
     }
 
+    public function expenses(Request $request, AnalyticsDashboardService $analytics)
+    {
+        $validated = $request->validate([
+            'from' => ['nullable', 'date'],
+            'to' => ['nullable', 'date'],
+            'connection_id' => ['nullable', 'integer', 'min:1'],
+            'status' => ['nullable', 'string', 'in:CREATED,CONFIRMED,REFUNDED,CANCELED'],
+            'type' => ['nullable', 'string', 'in:INCOME,OUTCOME'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
+        ]);
+
+        $workspace = $request->attributes->get('currentWorkspace');
+        [$from, $to] = $this->period($request);
+        $connectionId = $this->connectionId($request);
+        $payments = $analytics->expenseItemsQuery(
+            $workspace,
+            $from,
+            $to,
+            $connectionId,
+            $validated['status'] ?? null,
+            $validated['type'] ?? null,
+        )->paginate((int) ($validated['per_page'] ?? 50));
+
+        $payments->getCollection()->transform(fn ($payment) => [
+            'id' => $payment->id,
+            'payment_id' => $payment->external_payment_id,
+            'external_id' => $payment->external_id,
+            'code' => $payment->code,
+            'date' => $payment->event_at?->toIso8601String(),
+            'event_date' => $payment->event_date?->toDateString(),
+            'name' => $payment->name,
+            'source' => $payment->source,
+            'shop_id' => $payment->shop_id,
+            'payment_price_uzs' => (int) $payment->payment_price,
+            'amount' => (int) $payment->amount,
+            'status' => $payment->status,
+            'type' => $payment->payment_type,
+        ]);
+
+        return response()->json([
+            'data' => $payments->items(),
+            'meta' => [
+                'current_page' => $payments->currentPage(),
+                'last_page' => $payments->lastPage(),
+                'per_page' => $payments->perPage(),
+                'total' => $payments->total(),
+                'from' => $from->toDateString(),
+                'to' => $to->toDateString(),
+            ],
+        ]);
+    }
+
     public function stock(Request $request)
     {
         $workspace = $request->attributes->get('currentWorkspace');
