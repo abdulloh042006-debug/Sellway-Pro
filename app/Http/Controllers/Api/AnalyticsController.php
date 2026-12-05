@@ -74,7 +74,7 @@ class AnalyticsController extends Controller
             'name' => $payment->name,
             'source' => $payment->source,
             'shop_id' => $payment->shop_id,
-            'payment_price_uzs' => (int) $payment->payment_price,
+            'payment_price' => (int) $payment->payment_price,
             'amount' => (int) $payment->amount,
             'status' => $payment->status,
             'type' => $payment->payment_type,
@@ -179,7 +179,7 @@ class AnalyticsController extends Controller
             if ($type === 'expenses') {
                 fputcsv($output, [
                     'Sana', 'To‘lov ID', 'Turi', 'Holat', 'Nomi', 'Manba',
-                    'Do‘kon ID', 'Summa UZS', 'Miqdor', 'Tashqi ID', 'Kod',
+                    'Do‘kon ID', 'Summa (API birligi)', 'Miqdor', 'Tashqi ID', 'Kod',
                 ], ';', '"', '\\');
 
                 $query->chunkById(500, function ($items) use ($output, $csvGuard): void {
