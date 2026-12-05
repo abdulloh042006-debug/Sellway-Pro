@@ -16,6 +16,7 @@ use App\Models\WorkspaceSubscription;
 use App\Services\AuditLogger;
 use App\Services\Uzum\UzumApiClient;
 use App\Services\Uzum\UzumPayloadSanitizer;
+use App\Services\Uzum\UzumSyncWindow;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -199,7 +200,7 @@ class MarketplaceConnectionController extends Controller
         }
     }
 
-    public function sync(Request $request, int $connection, AuditLogger $audit)
+    public function sync(Request $request, int $connection, AuditLogger $audit, UzumSyncWindow $syncWindow)
     {
         $workspace = $request->attributes->get('currentWorkspace');
         $model = $workspace->connections()->whereKey($connection)->firstOrFail();
@@ -232,9 +233,15 @@ class MarketplaceConnectionController extends Controller
                     'status' => 'queued',
                     'idempotency_key' => 'manual:'.$resource.':'.Str::uuid(),
                 ]);
-                SyncUzumResourceJob::dispatch($run->id, $connection->id, $resource, 0)
-                    ->onQueue('integrations')
-                    ->afterCommit();
+                $window = $syncWindow->forConnection($connection);
+                SyncUzumResourceJob::dispatch(
+                    $run->id,
+                    $connection->id,
+                    $resource,
+                    0,
+                    $window['dateFromMs'],
+                    $window['dateToMs']
+                )->onQueue('integrations')->afterCommit();
                 $runs[] = $run;
             }
 
