@@ -43,6 +43,40 @@ class UzumApiClientTest extends TestCase
         }
     }
 
+    public function test_date_filters_are_sent_as_unix_milliseconds_to_shop_scoped_resources(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake([
+            UzumApiClient::BASE_URL.'/*' => Http::response([], 200),
+        ]);
+
+        $client = new UzumApiClient('read-only-uzum-api-token-123456789');
+        $dateFrom = 1796428800000;
+        $dateTo = 1796515200000;
+
+        foreach (['orders', 'finance_orders', 'finance_expenses'] as $resource) {
+            $client->page($resource, '12345', 0, 50, $dateFrom, $dateTo);
+        }
+
+        Http::assertSentCount(3);
+
+        foreach ([
+            '/v2/fbs/orders',
+            '/v1/finance/orders',
+            '/v1/finance/expenses',
+        ] as $expectedPath) {
+            Http::assertSent(function (ClientRequest $request) use ($expectedPath, $dateFrom, $dateTo): bool {
+                $parts = parse_url($request->url());
+                parse_str($parts['query'] ?? '', $query);
+
+                return str_ends_with($parts['path'] ?? '', $expectedPath)
+                    && ($query['dateFrom'] ?? null) === (string) $dateFrom
+                    && ($query['dateTo'] ?? null) === (string) $dateTo
+                    && ($query['shopIds'] ?? null) === '12345';
+            });
+        }
+    }
+
     public function test_stocks_endpoint_uses_only_documented_pagination_parameters(): void
     {
         Http::preventStrayRequests();
