@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\AnalyticsAiUsage;
 use App\Models\AnalyticsProductSnapshot;
+use App\Models\WorkspaceAiConsent;
 use App\Models\WorkspaceSubscription;
 use App\Services\Analytics\AnalyticsDashboardService;
 use App\Services\Analytics\GeminiAnalyticsService;
@@ -238,6 +239,21 @@ class AnalyticsController extends Controller
         ]);
 
         $workspace = $request->attributes->get('currentWorkspace');
+        $requiredTermsVersion = config('sellway.ai.terms_version');
+        $hasCurrentConsent = WorkspaceAiConsent::query()
+            ->where('workspace_id', $workspace->id)
+            ->where('terms_version', $requiredTermsVersion)
+            ->exists();
+
+        if (! $hasCurrentConsent) {
+            return response()->json([
+                'message' => 'AI tahlilga ulanishdan oldin workspace egasi Google Gemini bepul API ma’lumot siyosatiga rozilik berishi kerak.',
+                'code' => 'ai_data_consent_required',
+                'consent_endpoint' => '/api/analytics/ai-consent',
+                'terms_version' => $requiredTermsVersion,
+            ], 403);
+        }
+
         [$from, $to] = $this->period($request);
         $connectionId = $this->connectionId($request);
         $entitlements = $request->attributes->get('planEntitlements', []);
