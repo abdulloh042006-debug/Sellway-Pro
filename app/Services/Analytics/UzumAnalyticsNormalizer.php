@@ -2,6 +2,7 @@
 
 namespace App\Services\Analytics;
 
+use App\Models\AnalyticsExpenseItem;
 use App\Models\AnalyticsOrderItem;
 use App\Models\AnalyticsProductSnapshot;
 use App\Models\MarketplaceConnection;
@@ -13,6 +14,7 @@ class UzumAnalyticsNormalizer
     {
         match ($resource) {
             'finance_orders' => $this->normalizeFinanceOrders($connection, $body),
+            'finance_expenses' => $this->normalizeFinanceExpenses($connection, $body),
             'products' => $this->normalizeProducts($connection, $body),
             default => null,
         };
@@ -65,6 +67,65 @@ class UzumAnalyticsNormalizer
                     'purchase_price' => $this->integer($item['purchasePrice'] ?? 0),
                     'logistic_delivery_fee' => $this->integer($item['logisticDeliveryFee'] ?? 0),
                     'withdrawn_profit' => $this->integer($item['withdrawnProfit'] ?? 0),
+                    'last_seen_at' => now(),
+                ],
+            );
+        }
+    }
+
+    private function normalizeFinanceExpenses(MarketplaceConnection $connection, array $body): void
+    {
+        $payments = data_get($body, 'payload.payments');
+
+        if (! is_array($payments) || ! array_is_list($payments)) {
+            return;
+        }
+
+        $timezone = $connection->workspace?->timezone ?: 'Asia/Tashkent';
+        $textSanitizer = app(GeminiQuestionSanitizer::class);
+
+        foreach ($payments as $payment) {
+            if (! is_array($payment) || ! isset($payment['id'])) {
+                continue;
+            }
+
+            $createdAt = $this->eventDate($payment['dateCreated'] ?? null);
+            $updatedAt = $this->eventDate($payment['dateUpdated'] ?? null);
+            $serviceAt = $this->eventDate($payment['dateService'] ?? null);
+            $eventAt = $serviceAt ?? $createdAt ?? $updatedAt;
+
+            if (! $eventAt) {
+                continue;
+            }
+
+            $name = isset($payment['name']) && is_string($payment['name'])
+                ? $textSanitizer->sanitize($payment['name'])
+                : null;
+            $source = isset($payment['source']) && is_string($payment['source'])
+                ? $textSanitizer->sanitize($payment['source'])
+                : null;
+
+            AnalyticsExpenseItem::query()->updateOrCreate(
+                [
+                    'marketplace_connection_id' => $connection->id,
+                    'external_payment_id' => (string) $payment['id'],
+                ],
+                [
+                    'workspace_id' => $connection->workspace_id,
+                    'external_id' => isset($payment['externalId']) ? (string) $payment['externalId'] : null,
+                    'code' => isset($payment['code']) ? (string) $payment['code'] : null,
+                    'event_at' => $eventAt,
+                    'event_date' => $eventAt->copy()->timezone($timezone)->toDateString(),
+                    'date_created_at' => $createdAt,
+                    'date_updated_at' => $updatedAt,
+                    'name' => $name,
+                    'source' => $source,
+                    'shop_id' => isset($payment['shopId']) ? (string) $payment['shopId'] : $connection->shop_id,
+                    'seller_id' => isset($payment['sellerId']) ? (string) $payment['sellerId'] : null,
+                    'payment_price' => $this->integer($payment['paymentPrice'] ?? 0),
+                    'amount' => $this->integer($payment['amount'] ?? 0),
+                    'status' => $payment['status'] ?? null,
+                    'payment_type' => $payment['type'] ?? null,
                     'last_seen_at' => now(),
                 ],
             );
