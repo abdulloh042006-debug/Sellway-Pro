@@ -19,7 +19,9 @@ class GeminiAnalyticsService
             throw new RuntimeException('Gemini API key is not configured.');
         }
 
-        $question = app(GeminiQuestionSanitizer::class)->sanitize($question);
+        $inputSanitizer = app(GeminiQuestionSanitizer::class);
+        $question = $inputSanitizer->sanitize($question);
+        $analyticsContext = $inputSanitizer->sanitizeContext($analyticsContext);
 
         $model = $advanced
             ? config('sellway.ai.advanced_model')
