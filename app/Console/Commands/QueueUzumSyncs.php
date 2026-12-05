@@ -36,6 +36,11 @@ class QueueUzumSyncs extends Command
                             return;
                         }
 
+                        $minimumInterval = max(1, (int) config('services.uzum.sync_min_interval_minutes', 60));
+                        if ($connection->last_successful_sync_at?->greaterThan(now()->subMinutes($minimumInterval))) {
+                            return;
+                        }
+
                         $hasActiveRuns = SyncRun::query()
                             ->where('marketplace_connection_id', $connection->id)
                             ->whereIn('status', ['queued', 'running'])
