@@ -220,15 +220,23 @@ Never put the Telegram token in Git, frontend variables, chat messages, or sourc
 
 `Dockerfile`, `docker/` and `render.yaml` define one Render Docker Web Service containing Nginx/PHP-FPM, Laravel's Telegram webhook, the database queue worker, and Laravel scheduler under Supervisor. No separate Telegram polling process is required.
 
-Before applying the Blueprint, provide:
+## Staging Blueprint
 
-- `APP_KEY`: generate locally with `php artisan key:generate --show` and add the output as a Render secret.
-- `DB_URL`: a persistent PostgreSQL connection string. Render Free service filesystems are ephemeral; do not use SQLite for deployed production data. A Free Render Postgres database also expires after its 30-day trial window, so use an appropriate persistent database.
-- `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET`.
-- `FRONTEND_URL` and `FRONTEND_ORIGINS`: the real separately hosted React frontend URL(s).
-- SMTP mail settings for real email verification and password-reset delivery.
+The current `render.yaml` defines an isolated `sellway/staging` environment with a Free Docker web service and a Free PostgreSQL database in Singapore. The database's private connection string is wired to Laravel's `DB_URL`; it is not necessary to copy a database URL manually.
+
+**Free Postgres is temporary test storage only:** it is limited to 1 GB, has no backups, and expires 30 days after creation (followed by a 14-day grace period before deletion). Free web services spin down after 15 minutes of inactivity. Do not store real seller/customer or production business data in this staging database. Production requires a persistent database with backups and an always-on web service.
+
+Before creating the staging Blueprint, provide:
+
+- `APP_KEY`: generate with `php artisan key:generate --show`; enter the complete `base64:` value as a Render secret. The Blueprint intentionally asks for this value rather than guessing its Laravel-compatible encoding.
+- `FRONTEND_URL` and `FRONTEND_ORIGINS`: the exact Vercel preview/staging origin(s), added only after the React frontend is committed and deployed.
+- `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, and `TELEGRAM_WEBHOOK_SECRET`; enable `TELEGRAM_REQUIRE_VERIFICATION` only after webhook verification succeeds.
+- A real email provider before testing verification and password reset. The staging Blueprint currently sets `MAIL_MAILER=log`, which does not deliver email. Render Free web services block outbound SMTP on ports 25, 465, and 587, so use an appropriate HTTPS API mail integration or a supported hosting/provider arrangement.
+- Keep `GEMINI_ENABLED=false` until the owner intentionally configures the API key and reviews the data-processing consent.
 
 The existing repository currently contains the Laravel backend and Laravel's default welcome page, **not the separate React/Vite Sellway dashboard**. The Docker image compiles the included Laravel Vite assets, but does not claim to deploy the missing React frontend.
+
+See [docs/STAGING-DEPLOYMENT-CHECKLIST.md](docs/STAGING-DEPLOYMENT-CHECKLIST.md) for the end-to-end staging and production release gates.
 
 ### Render Free sleep behavior
 
