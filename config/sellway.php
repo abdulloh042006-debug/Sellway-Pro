@@ -81,6 +81,7 @@ return [
         // The free Gemini API tier may use submitted content to improve Google products.
         // Keep AI off until a workspace explicitly accepts the data-processing terms.
         'enabled' => (bool) env('GEMINI_ENABLED', false),
+        'terms_version' => env('GEMINI_TERMS_VERSION', '2026-12-05-v1'),
         'api_key' => env('GEMINI_API_KEY'),
         'base_url' => env('GEMINI_API_BASE_URL', 'https://generativelanguage.googleapis.com/v1beta'),
         'model' => env('GEMINI_MODEL', 'gemini-4-hydrogen'),
