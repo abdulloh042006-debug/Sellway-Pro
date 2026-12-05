@@ -26,6 +26,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && docker-php-ext-install -j"$(nproc)" \
         pdo_pgsql mbstring bcmath pcntl opcache intl zip curl \
     && sed -i 's/^;*clear_env = .*/clear_env = no/' /usr/local/etc/php-fpm.d/www.conf \
+    && sed -i 's/^pm = dynamic/pm = ondemand/' /usr/local/etc/php-fpm.d/www.conf \
+    && sed -i 's/^pm.max_children = 5/pm.max_children = 2/' /usr/local/etc/php-fpm.d/www.conf \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /var/www/html
