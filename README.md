@@ -70,7 +70,7 @@ Current read-only endpoints and documented response envelopes:
 |---|---|---|
 | Shop discovery | `GET /v1/shops` | Root array of `{ id, name }` objects |
 | Products | `GET /v1/product/shop/{shopId}` | Required `page` (0-based), `size`; response `productList[]`, `totalProductsAmount` |
-| FBS/DBS stocks | `GET /v3/fbs/sku/stocks` | `page` (0-based), `size` 1–100; response `payload.skuAmountList[]`; no shopIds parameter |
+| FBS/DBS stocks (documented; not polled per shop) | `GET /v3/fbs/sku/stocks` | `page` (0-based), `size` 1–100; response `payload.skuAmountList[]`; no shopIds parameter or shop ID in SKU rows |
 | FBS/DBS orders | `GET /v2/fbs/orders` | Required `shopIds` as comma-separated values, `page` (0-based), `size` (max 50); response `payload.orders[]`, `payload.totalAmount` |
 | Finance orders | `GET /v1/finance/orders` | Required comma-separated `shopIds`, `page` (0-based), `size`; response `orderItems[]`, `totalElements` |
 | Finance expenses | `GET /v1/finance/expenses` | Required comma-separated `shopIds`, `page` (0-based), `size`; response `payload.payments[]` |
