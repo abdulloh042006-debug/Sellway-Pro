@@ -13,7 +13,7 @@ projects:
             dockerfilePath: ./Dockerfile
             dockerContext: .
             healthCheckPath: /up
-            autoDeployTrigger: off
+            autoDeployTrigger: "off"
             envVars:
               - key: APP_ENV
                 value: production
