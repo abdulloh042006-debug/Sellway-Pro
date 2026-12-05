@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
@@ -242,6 +243,9 @@ class SellwayApiTest extends TestCase
 
     public function test_owner_can_test_and_queue_read_only_sync_for_a_connection(): void
     {
+        // Other tests reuse SQLite user IDs; isolate this business-logic test from
+        // the route throttle bucket so it can assert the duplicate-sync 409 path.
+        $this->withoutMiddleware(ThrottleRequests::class);
         Bus::fake();
 
         $user = User::factory()->create(['email_verified_at' => now()]);
