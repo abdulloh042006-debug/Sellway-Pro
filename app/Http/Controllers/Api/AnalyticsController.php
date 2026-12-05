@@ -146,7 +146,7 @@ class AnalyticsController extends Controller
     public function export(Request $request, AnalyticsDashboardService $analytics, CsvFormulaGuard $csvGuard)
     {
         $validated = $request->validate([
-            'type' => ['required', 'in:products,orders,stock'],
+            'type' => ['required', 'in:products,orders,stock,expenses'],
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date'],
             'connection_id' => ['nullable', 'integer', 'min:1'],
@@ -156,9 +156,11 @@ class AnalyticsController extends Controller
         $connectionId = $this->connectionId($request);
         [$from, $to] = $this->period($request);
         $type = $validated['type'];
-        $query = $type === 'orders'
-            ? $analytics->orderExportQuery($workspace, $from, $to, $connectionId)
-            : $analytics->productExportQuery($workspace, $connectionId);
+        $query = match ($type) {
+            'orders' => $analytics->orderExportQuery($workspace, $from, $to, $connectionId),
+            'expenses' => $analytics->expenseExportQuery($workspace, $from, $to, $connectionId),
+            default => $analytics->productExportQuery($workspace, $connectionId),
+        };
 
         $filename = sprintf(
             'sellway-%s-%s.csv',
@@ -174,7 +176,30 @@ class AnalyticsController extends Controller
 
             fwrite($output, "\xEF\xBB\xBF");
 
-            if ($type === 'orders') {
+            if ($type === 'expenses') {
+                fputcsv($output, [
+                    'Sana', 'To‘lov ID', 'Turi', 'Holat', 'Nomi', 'Manba',
+                    'Do‘kon ID', 'Summa UZS', 'Miqdor', 'Tashqi ID', 'Kod',
+                ], ';', '"', '\\');
+
+                $query->chunkById(500, function ($items) use ($output, $csvGuard): void {
+                    foreach ($items as $item) {
+                        fputcsv($output, $csvGuard->sanitizeRow([
+                            $item->event_at?->toDateString(),
+                            $item->external_payment_id,
+                            $item->payment_type,
+                            $item->status,
+                            $item->name,
+                            $item->source,
+                            $item->shop_id,
+                            $item->payment_price,
+                            $item->amount,
+                            $item->external_id,
+                            $item->code,
+                        ]), ';', '"', '\\');
+                    }
+                });
+            } elseif ($type === 'orders') {
                 fputcsv($output, [
                     'Sana', 'Buyurtma ID', 'Mahsulot', 'SKU', 'Holat',
                     'Soni', 'Qaytgan', 'Bekor qilingan', 'Sotuvchi narxi UZS',
