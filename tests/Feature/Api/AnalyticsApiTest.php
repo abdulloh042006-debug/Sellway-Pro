@@ -425,6 +425,74 @@ class AnalyticsApiTest extends TestCase
         $this->assertStringContainsString("'=HYPERLINK", $csv->streamedContent());
     }
 
+    public function test_expense_api_isolated_between_workspaces_and_connections(): void
+    {
+        $ownerOne = User::factory()->create(['email_verified_at' => now()]);
+        $ownerTwo = User::factory()->create(['email_verified_at' => now()]);
+        $workspaceOne = $this->workspaceFor($ownerOne);
+        $workspaceTwo = $this->workspaceFor($ownerTwo);
+        $connectionOne = $this->connectionFor($workspaceOne, $ownerOne);
+        $connectionTwo = $this->connectionFor($workspaceTwo, $ownerTwo);
+
+        foreach ([$workspaceOne, $workspaceTwo] as $workspace) {
+            WorkspaceSubscription::create([
+                'workspace_id' => $workspace->id,
+                'plan_code' => 'growth',
+                'analytics_addon' => false,
+                'status' => 'active',
+            ]);
+        }
+
+        $date = now('Asia/Tashkent')->toDateString();
+
+        foreach ([
+            [$workspaceOne, $connectionOne, 'private-expense-one'],
+            [$workspaceTwo, $connectionTwo, 'private-expense-two'],
+        ] as [$workspace, $connection, $paymentId]) {
+            AnalyticsExpenseItem::create([
+                'workspace_id' => $workspace->id,
+                'marketplace_connection_id' => $connection->id,
+                'external_payment_id' => $paymentId,
+                'event_at' => now(),
+                'event_date' => $date,
+                'name' => $paymentId,
+                'shop_id' => $connection->shop_id,
+                'payment_price' => 1000,
+                'amount' => 1,
+                'status' => 'CONFIRMED',
+                'payment_type' => 'OUTCOME',
+                'last_seen_at' => now(),
+            ]);
+        }
+
+        $responseOne = $this->actingAs($ownerOne, 'sanctum')
+            ->withHeaders($this->workspaceHeaders($workspaceOne))
+            ->getJson('/api/analytics/expenses?from='.$date.'&to='.$date)
+            ->assertOk()
+            ->assertJsonPath('meta.total', 1);
+
+        $this->assertSame(
+            'private-expense-one',
+            $responseOne->json('data.0.payment_id')
+        );
+
+        $this->actingAs($ownerOne, 'sanctum')
+            ->withHeaders($this->workspaceHeaders($workspaceOne))
+            ->getJson('/api/analytics/expenses?connection_id='.$connectionTwo->id)
+            ->assertNotFound();
+
+        $responseTwo = $this->actingAs($ownerTwo, 'sanctum')
+            ->withHeaders($this->workspaceHeaders($workspaceTwo))
+            ->getJson('/api/analytics/expenses?from='.$date.'&to='.$date)
+            ->assertOk()
+            ->assertJsonPath('meta.total', 1);
+
+        $this->assertSame(
+            'private-expense-two',
+            $responseTwo->json('data.0.payment_id')
+        );
+    }
+
     public function test_analytics_endpoints_do_not_allow_another_workspace_to_be_selected(): void
     {
         $owner = User::factory()->create(['email_verified_at' => now()]);
