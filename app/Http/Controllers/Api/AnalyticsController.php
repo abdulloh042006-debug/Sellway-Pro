@@ -5,11 +5,13 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\AnalyticsAiUsage;
 use App\Models\AnalyticsProductSnapshot;
+use App\Models\WorkspaceSubscription;
 use App\Services\Analytics\AnalyticsDashboardService;
 use App\Services\Analytics\GeminiAnalyticsService;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 class AnalyticsController extends Controller
@@ -36,7 +38,7 @@ class AnalyticsController extends Controller
         ]);
     }
 
-    public function stock(Request $request, AnalyticsDashboardService $analytics)
+    public function stock(Request $request)
     {
         $workspace = $request->attributes->get('currentWorkspace');
         $connectionId = $this->connectionId($request);
@@ -47,7 +49,8 @@ class AnalyticsController extends Controller
 
         $products = AnalyticsProductSnapshot::query()
             ->where('workspace_id', $workspace->id)
-            ->whereDate('snapshot_date', $latestSnapshotDate)
+            ->when($latestSnapshotDate, fn (Builder $query) => $query->whereDate('snapshot_date', $latestSnapshotDate))
+            ->when(! $latestSnapshotDate, fn (Builder $query) => $query->whereRaw('1 = 0'))
             ->when($connectionId, fn (Builder $query) => $query->where('marketplace_connection_id', $connectionId))
             ->orderBy('average_daily_sales')
             ->paginate(50);
@@ -96,12 +99,39 @@ class AnalyticsController extends Controller
         $monthlyLimit = (int) ($entitlements['ai_requests_monthly'] ?? 0);
         $periodKey = now($workspace->timezone ?: 'Asia/Tashkent')->format('Y-m');
 
-        $used = AnalyticsAiUsage::query()
+        $subscriptionId = (int) WorkspaceSubscription::query()
             ->where('workspace_id', $workspace->id)
-            ->where('period_key', $periodKey)
-            ->count();
+            ->value('id');
 
-        if ($monthlyLimit < 1 || $used >= $monthlyLimit) {
+        $reservation = DB::transaction(function () use ($subscriptionId, $workspace, $periodKey, $monthlyLimit) {
+            WorkspaceSubscription::query()
+                ->whereKey($subscriptionId)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $used = AnalyticsAiUsage::query()
+                ->where('workspace_id', $workspace->id)
+                ->where('period_key', $periodKey)
+                ->count();
+
+            if ($monthlyLimit < 1 || $used >= $monthlyLimit) {
+                return null;
+            }
+
+            return AnalyticsAiUsage::create([
+                'workspace_id' => $workspace->id,
+                'user_id' => auth()->id(),
+                'model' => 'pending',
+                'period_key' => $periodKey,
+            ]);
+        });
+
+        if (! $reservation) {
+            $used = AnalyticsAiUsage::query()
+                ->where('workspace_id', $workspace->id)
+                ->where('period_key', $periodKey)
+                ->count();
+
             return response()->json([
                 'message' => 'Bu oy uchun AI tahlil limiti tugagan.',
                 'code' => 'ai_monthly_limit_reached',
@@ -116,20 +146,24 @@ class AnalyticsController extends Controller
         try {
             $result = $gemini->answer($validated['question'], $context, $advanced);
         } catch (RuntimeException) {
+            $reservation->delete();
+
             return response()->json([
                 'message' => 'Gemini AI xizmati hozir javob bermadi. Keyinroq qayta urinib ko‘ring.',
                 'code' => 'gemini_unavailable',
             ], 503);
         }
 
-        AnalyticsAiUsage::create([
-            'workspace_id' => $workspace->id,
-            'user_id' => $request->user()->id,
+        $reservation->forceFill([
             'model' => $result['model'],
             'prompt_tokens' => $result['prompt_tokens'],
             'output_tokens' => $result['output_tokens'],
-            'period_key' => $periodKey,
-        ]);
+        ])->save();
+
+        $used = AnalyticsAiUsage::query()
+            ->where('workspace_id', $workspace->id)
+            ->where('period_key', $periodKey)
+            ->count();
 
         return response()->json([
             'data' => [
@@ -139,8 +173,8 @@ class AnalyticsController extends Controller
                     'prompt_tokens' => $result['prompt_tokens'],
                     'output_tokens' => $result['output_tokens'],
                     'monthly_limit' => $monthlyLimit,
-                    'used' => $used + 1,
-                    'remaining' => max(0, $monthlyLimit - $used - 1),
+                    'used' => $used,
+                    'remaining' => max(0, $monthlyLimit - $used),
                 ],
                 'period' => ['from' => $from->toDateString(), 'to' => $to->toDateString()],
             ],

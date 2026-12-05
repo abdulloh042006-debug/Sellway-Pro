@@ -6,7 +6,6 @@ use App\Models\AnalyticsOrderItem;
 use App\Models\AnalyticsProductSnapshot;
 use App\Models\MarketplaceConnection;
 use Carbon\Carbon;
-use Illuminate\Support\Arr;
 
 class UzumAnalyticsNormalizer
 {
@@ -51,8 +50,8 @@ class UzumAnalyticsNormalizer
                     'workspace_id' => $connection->workspace_id,
                     'order_id' => isset($item['orderId']) ? (string) $item['orderId'] : null,
                     'product_id' => isset($item['productId']) ? (string) $item['productId'] : null,
-                    'seller_sku_code' => isset($item['sellerSkuCode']) ? (string) $item['sellerSkuCode'] : null,
-                    'product_title' => Arr::limit([$item['productTitle'] ?? null], 1)[0] ?? null,
+                    'seller_sku_code' => $item['sellerSkuCode'] ?? null,
+                    'product_title' => $item['productTitle'] ?? null,
                     'sku_title' => $item['skuTitle'] ?? null,
                     'status' => $item['status'] ?? null,
                     'event_at' => $eventAt,
@@ -102,8 +101,8 @@ class UzumAnalyticsNormalizer
                 $skuId = isset($sku['skuId']) ? (string) $sku['skuId'] : '';
                 $rank = data_get($sku, 'rankInfo.rank')
                     ?? data_get($product, 'rankInfo.rank');
-
                 $rating = $product['rating'] ?? null;
+
                 AnalyticsProductSnapshot::query()->updateOrCreate(
                     [
                         'marketplace_connection_id' => $connection->id,
@@ -118,7 +117,7 @@ class UzumAnalyticsNormalizer
                         'category' => $product['category'] ?? null,
                         'rating' => is_numeric($rating) ? (float) $rating : null,
                         'product_status' => data_get($product, 'status.value') ?? null,
-                        'abc_rank' => $rank,
+                        'marketplace_rank' => $rank,
                         'price' => $this->nullableInteger($sku['price'] ?? $sku['sellPrice'] ?? null),
                         'purchase_price' => $this->nullableInteger($sku['purchasePrice'] ?? null),
                         'quantity_active' => $this->integer($sku['quantityActive'] ?? $product['quantityActive'] ?? 0),

@@ -6,6 +6,7 @@ use App\Exceptions\UzumApiException;
 use App\Models\MarketplaceConnection;
 use App\Models\MarketplaceRecord;
 use App\Models\SyncRun;
+use App\Services\Analytics\UzumAnalyticsNormalizer;
 use App\Services\Uzum\UzumApiClient;
 use App\Services\Uzum\UzumPageInspector;
 use Illuminate\Bus\Queueable;
@@ -46,8 +47,10 @@ class SyncUzumResourceJob implements ShouldQueue
         ];
     }
 
-    public function handle(UzumPageInspector $inspector): void
-    {
+    public function handle(
+        UzumPageInspector $inspector,
+        UzumAnalyticsNormalizer $normalizer,
+    ): void {
         $run = SyncRun::query()->find($this->syncRunId);
         $connection = MarketplaceConnection::query()->find($this->connectionId);
 
@@ -65,8 +68,6 @@ class SyncUzumResourceJob implements ShouldQueue
 
             $pageInfo = $inspector->inspect($this->resource, $body, $this->page, $size);
 
-            // Store the complete documented response envelope as an opaque JSON snapshot.
-            // The schema-aware inspector only reads collection counts for pagination.
             MarketplaceRecord::query()->updateOrCreate(
                 [
                     'marketplace_connection_id' => $connection->id,
@@ -80,6 +81,8 @@ class SyncUzumResourceJob implements ShouldQueue
                     'fetched_at' => now(),
                 ],
             );
+
+            $normalizer->normalize($connection, $this->resource, $body);
 
             $run->increment('pages_processed');
             if ($pageInfo['item_count'] !== null) {

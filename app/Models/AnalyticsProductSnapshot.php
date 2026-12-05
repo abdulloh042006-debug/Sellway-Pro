@@ -10,7 +10,7 @@ class AnalyticsProductSnapshot extends Model
     protected $fillable = [
         'workspace_id', 'marketplace_connection_id', 'snapshot_date', 'product_id',
         'sku_id', 'product_title', 'sku_title', 'category', 'rating', 'product_status',
-        'abc_rank', 'price', 'purchase_price', 'quantity_active', 'quantity_fbs',
+        'marketplace_rank', 'price', 'purchase_price', 'quantity_active', 'quantity_fbs',
         'quantity_sold', 'quantity_returned', 'quantity_defected', 'turnover',
         'average_daily_sales', 'last_seen_at',
     ];

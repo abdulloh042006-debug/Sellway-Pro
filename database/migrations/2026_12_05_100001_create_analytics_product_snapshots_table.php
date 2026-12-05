@@ -20,7 +20,7 @@ return new class extends Migration
             $table->string('category', 190)->nullable();
             $table->decimal('rating', 3, 2)->nullable();
             $table->string('product_status', 48)->nullable();
-            $table->string('abc_rank', 8)->nullable();
+            $table->string('marketplace_rank', 8)->nullable();
             $table->bigInteger('price')->nullable();
             $table->bigInteger('purchase_price')->nullable();
             $table->integer('quantity_active')->default(0);
@@ -44,10 +44,7 @@ return new class extends Migration
                 ['marketplace_connection_id', 'snapshot_date', 'product_id', 'sku_id'],
                 'analytics_product_snapshot_identity_unique'
             );
-            $table->index(
-                ['workspace_id', 'snapshot_date'],
-                'analytics_product_snapshots_workspace_date_idx'
-            );
+            $table->index(['workspace_id', 'snapshot_date'], 'analytics_product_snapshots_workspace_date_idx');
             $table->index(
                 ['marketplace_connection_id', 'product_id', 'snapshot_date'],
                 'analytics_product_snapshots_product_date_idx'

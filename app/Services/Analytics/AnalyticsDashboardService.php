@@ -171,7 +171,8 @@ class AnalyticsDashboardService
 
         return AnalyticsProductSnapshot::query()
             ->where('workspace_id', $workspace->id)
-            ->whereDate('snapshot_date', $latestSnapshotDate)
+            ->when($latestSnapshotDate, fn (Builder $query) => $query->whereDate('snapshot_date', $latestSnapshotDate))
+            ->when(! $latestSnapshotDate, fn (Builder $query) => $query->whereRaw('1 = 0'))
             ->when($connectionId, fn (Builder $query) => $query->where('marketplace_connection_id', $connectionId))
             ->when($search, fn (Builder $query) => $query->where(function (Builder $nested) use ($search) {
                 $nested->where('product_title', 'like', '%'.$search.'%')
@@ -194,30 +195,26 @@ class AnalyticsDashboardService
             ->groupBy('product_id', 'event_date')
             ->get();
 
-        $periodDays = max(1, $from->copy()->startOfDay()->diffInDays($to->copy()->startOfDay()) + 1);
-        $products = $dailyRows->groupBy('product_id')->map(function ($rows, $productId) use ($periodDays) {
+        $periodDays = max(1, (int) $from->copy()->startOfDay()->diffInDays($to->copy()->startOfDay()) + 1);
+        $products = $dailyRows->groupBy('product_id')->map(function ($rows, $productId) use ($periodDays, $from) {
             $dailyUnits = $rows->keyBy(fn ($row) => Carbon::parse($row->event_date)->toDateString())
                 ->map(fn ($row) => (float) $row->sold_units);
-            $totalUnits = (float) $dailyUnits->sum();
             $dailyValues = [];
 
             for ($offset = 0; $offset < $periodDays; $offset++) {
-                $day = $rows->first()->event_date;
-                $date = Carbon::parse($day)->startOfDay()->addDays($offset)->toDateString();
+                $date = $from->copy()->startOfDay()->addDays($offset)->toDateString();
                 $dailyValues[] = (float) ($dailyUnits[$date] ?? 0);
             }
 
             $mean = array_sum($dailyValues) / $periodDays;
-            $variance = $periodDays > 0
-                ? array_sum(array_map(fn ($value) => ($value - $mean) ** 2, $dailyValues)) / $periodDays
-                : 0;
+            $variance = array_sum(array_map(fn ($value) => ($value - $mean) ** 2, $dailyValues)) / $periodDays;
             $coefficient = $mean > 0 ? sqrt($variance) / $mean : null;
 
             return [
                 'product_id' => (string) $productId,
                 'title' => $rows->first()->product_title,
                 'revenue_uzs' => (int) $rows->sum('revenue_uzs'),
-                'sold_units' => (int) $totalUnits,
+                'sold_units' => (int) $dailyUnits->sum(),
                 'xyz_cv' => $coefficient !== null ? round($coefficient, 3) : null,
                 'xyz' => $coefficient === null ? 'N' : ($coefficient <= 0.5 ? 'X' : ($coefficient <= 1 ? 'Y' : 'Z')),
             ];
@@ -228,9 +225,8 @@ class AnalyticsDashboardService
 
         return $products->take(100)->map(function ($product) use (&$cumulativeRevenue, $totalRevenue) {
             $cumulativeRevenue += $product['revenue_uzs'];
-            $share = $product['revenue_uzs'] / $totalRevenue;
             $cumulativeShare = $cumulativeRevenue / $totalRevenue;
-            $product['revenue_share_percent'] = round($share * 100, 2);
+            $product['revenue_share_percent'] = round(($product['revenue_uzs'] / $totalRevenue) * 100, 2);
             $product['abc'] = $cumulativeShare <= 0.8 ? 'A' : ($cumulativeShare <= 0.95 ? 'B' : 'C');
 
             return $product;
@@ -251,6 +247,6 @@ class AnalyticsDashboardService
 
     private function soldQuantityExpression(): string
     {
-        return "CASE WHEN status = 'CANCELED' THEN 0 WHEN (quantity - returned_quantity - cancelled_quantity) > 0 THEN (quantity - returned_quantity - cancelled_quantity) ELSE 0 END";
+        return 'CASE WHEN (quantity - returned_quantity - cancelled_quantity) > 0 THEN (quantity - returned_quantity - cancelled_quantity) ELSE 0 END';
     }
 }
