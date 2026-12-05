@@ -44,11 +44,11 @@ return new class extends Migration
                 ['marketplace_connection_id', 'snapshot_date', 'product_id', 'sku_id'],
                 'analytics_product_snapshot_identity_unique'
             );
-            $table->index(['workspace_id', 'snapshot_date'], 'analytics_product_snapshots_workspace_date_idx');
             $table->index(
-                ['marketplace_connection_id', 'product_id', 'snapshot_date'],
-                'analytics_product_snapshots_product_date_idx'
+                ['workspace_id', 'marketplace_connection_id', 'product_id', 'sku_id', 'snapshot_date'],
+                'analytics_product_latest_snapshot_idx'
             );
+            $table->index(['workspace_id', 'snapshot_date'], 'analytics_product_snapshots_workspace_date_idx');
         });
     }
 

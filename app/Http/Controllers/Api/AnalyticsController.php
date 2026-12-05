@@ -49,9 +49,17 @@ class AnalyticsController extends Controller
 
         $products = AnalyticsProductSnapshot::query()
             ->where('workspace_id', $workspace->id)
-            ->when($latestSnapshotDate, fn (Builder $query) => $query->whereDate('snapshot_date', $latestSnapshotDate))
-            ->when(! $latestSnapshotDate, fn (Builder $query) => $query->whereRaw('1 = 0'))
             ->when($connectionId, fn (Builder $query) => $query->where('marketplace_connection_id', $connectionId))
+            ->whereRaw(
+                'analytics_product_snapshots.snapshot_date = (
+                    SELECT MAX(latest.snapshot_date)
+                    FROM analytics_product_snapshots AS latest
+                    WHERE latest.workspace_id = analytics_product_snapshots.workspace_id
+                    AND latest.marketplace_connection_id = analytics_product_snapshots.marketplace_connection_id
+                    AND latest.product_id = analytics_product_snapshots.product_id
+                    AND latest.sku_id = analytics_product_snapshots.sku_id
+                )'
+            )
             ->orderBy('average_daily_sales')
             ->paginate(50);
 
@@ -103,7 +111,7 @@ class AnalyticsController extends Controller
             ->where('workspace_id', $workspace->id)
             ->value('id');
 
-        $reservation = DB::transaction(function () use ($subscriptionId, $workspace, $periodKey, $monthlyLimit) {
+        $reservation = DB::transaction(function () use ($subscriptionId, $workspace, $periodKey, $monthlyLimit, $request) {
             WorkspaceSubscription::query()
                 ->whereKey($subscriptionId)
                 ->lockForUpdate()
@@ -120,7 +128,7 @@ class AnalyticsController extends Controller
 
             return AnalyticsAiUsage::create([
                 'workspace_id' => $workspace->id,
-                'user_id' => auth()->id(),
+                'user_id' => $request->user()->id,
                 'model' => 'pending',
                 'period_key' => $periodKey,
             ]);

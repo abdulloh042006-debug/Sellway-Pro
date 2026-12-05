@@ -61,15 +61,8 @@ class AnalyticsDashboardService
 
         $abcXyz = $this->abcXyz($orders, $from, $to, $soldExpression, $revenueExpression);
 
-        $latestSnapshotDate = AnalyticsProductSnapshot::query()
-            ->where('workspace_id', $workspace->id)
-            ->when($connectionId, fn (Builder $query) => $query->where('marketplace_connection_id', $connectionId))
-            ->max('snapshot_date');
-
-        $snapshotQuery = AnalyticsProductSnapshot::query()
-            ->where('workspace_id', $workspace->id)
-            ->when($connectionId, fn (Builder $query) => $query->where('marketplace_connection_id', $connectionId))
-            ->when($latestSnapshotDate, fn (Builder $query) => $query->whereDate('snapshot_date', $latestSnapshotDate));
+        $snapshotQuery = $this->latestSnapshotsQuery($workspace, $connectionId);
+        $latestSnapshotDate = (clone $snapshotQuery)->max('snapshot_date');
 
         $snapshotSummary = (clone $snapshotQuery)
             ->selectRaw('COUNT(DISTINCT product_id) as products, SUM(quantity_active) as active_stock, SUM(quantity_fbs) as fbs_stock')
@@ -164,22 +157,30 @@ class AnalyticsDashboardService
         ?int $connectionId = null,
         ?string $search = null,
     ) {
-        $latestSnapshotDate = AnalyticsProductSnapshot::query()
-            ->where('workspace_id', $workspace->id)
-            ->when($connectionId, fn (Builder $query) => $query->where('marketplace_connection_id', $connectionId))
-            ->max('snapshot_date');
-
-        return AnalyticsProductSnapshot::query()
-            ->where('workspace_id', $workspace->id)
-            ->when($latestSnapshotDate, fn (Builder $query) => $query->whereDate('snapshot_date', $latestSnapshotDate))
-            ->when(! $latestSnapshotDate, fn (Builder $query) => $query->whereRaw('1 = 0'))
-            ->when($connectionId, fn (Builder $query) => $query->where('marketplace_connection_id', $connectionId))
+        return $this->latestSnapshotsQuery($workspace, $connectionId)
             ->when($search, fn (Builder $query) => $query->where(function (Builder $nested) use ($search) {
                 $nested->where('product_title', 'like', '%'.$search.'%')
                     ->orWhere('sku_title', 'like', '%'.$search.'%');
             }))
             ->orderByDesc('turnover')
             ->paginate(25);
+    }
+
+    private function latestSnapshotsQuery(Workspace $workspace, ?int $connectionId): Builder
+    {
+        return AnalyticsProductSnapshot::query()
+            ->where('workspace_id', $workspace->id)
+            ->when($connectionId, fn (Builder $query) => $query->where('marketplace_connection_id', $connectionId))
+            ->whereRaw(
+                'analytics_product_snapshots.snapshot_date = (
+                    SELECT MAX(latest.snapshot_date)
+                    FROM analytics_product_snapshots AS latest
+                    WHERE latest.workspace_id = analytics_product_snapshots.workspace_id
+                    AND latest.marketplace_connection_id = analytics_product_snapshots.marketplace_connection_id
+                    AND latest.product_id = analytics_product_snapshots.product_id
+                    AND latest.sku_id = analytics_product_snapshots.sku_id
+                )'
+            );
     }
 
     private function abcXyz(
