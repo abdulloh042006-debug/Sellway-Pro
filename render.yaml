@@ -45,6 +45,12 @@ projects:
                 value: http://localhost:4173
               - key: FRONTEND_ORIGINS
                 value: http://localhost:4173
+              - key: GEMINI_API_KEY
+                sync: false
+              - key: GEMINI_MODEL
+                value: gemini-4-hydrogen
+              - key: GEMINI_ADVANCED_MODEL
+                value: gemini-4-carbon
               - key: MAIL_MAILER
                 value: log
               - key: MAIL_FROM_ADDRESS
