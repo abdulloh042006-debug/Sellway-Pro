@@ -244,6 +244,7 @@ class AnalyticsApiTest extends TestCase
             ->postJson('/api/analytics/ai-consent', [
                 'accepted' => true,
                 'non_confidential_data_confirmed' => true,
+                'adult_user_confirmed' => true,
             ])
             ->assertForbidden();
 
@@ -252,6 +253,7 @@ class AnalyticsApiTest extends TestCase
             ->postJson('/api/analytics/ai-consent', [
                 'accepted' => true,
                 'non_confidential_data_confirmed' => true,
+                'adult_user_confirmed' => true,
             ])
             ->assertCreated()
             ->assertJsonPath('data.accepted', true);
@@ -339,6 +341,7 @@ class AnalyticsApiTest extends TestCase
             'accepted_by_user_id' => $user->id,
             'terms_version' => config('sellway.ai.terms_version'),
             'non_confidential_data_confirmed' => true,
+            'adult_user_confirmed' => true,
             'accepted_at' => now(),
         ]);
 
@@ -384,6 +387,7 @@ class AnalyticsApiTest extends TestCase
             'accepted_by_user_id' => $user->id,
             'terms_version' => config('sellway.ai.terms_version'),
             'non_confidential_data_confirmed' => true,
+            'adult_user_confirmed' => true,
             'accepted_at' => now(),
         ]);
 
@@ -437,6 +441,7 @@ class AnalyticsApiTest extends TestCase
             'accepted_by_user_id' => $user->id,
             'terms_version' => config('sellway.ai.terms_version'),
             'non_confidential_data_confirmed' => true,
+            'adult_user_confirmed' => true,
             'accepted_at' => now(),
         ]);
 
