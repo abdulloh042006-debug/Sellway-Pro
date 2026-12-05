@@ -37,7 +37,7 @@ class MarketplaceConnectionController extends Controller
         try {
             $shops = (new UzumApiClient($request->validated('api_token')))->shops();
 
-            if (!array_is_list($shops)) {
+            if (! array_is_list($shops)) {
                 return response()->json([
                     'message' => 'Uzum returned an unrecognized shops response; no token was stored.',
                     'code' => 'shops_schema_mismatch',
@@ -77,7 +77,7 @@ class MarketplaceConnectionController extends Controller
             fn ($shop) => is_array($shop) && isset($shop['id']) && (string) $shop['id'] === (string) $data['shop_id']
         );
 
-        if (!$shopIsAccessible) {
+        if (! $shopIsAccessible) {
             return response()->json([
                 'message' => 'The selected shop is not available to this API key.',
                 'code' => 'shop_not_accessible',
@@ -116,7 +116,7 @@ class MarketplaceConnectionController extends Controller
                 fn ($shop) => is_array($shop) && isset($shop['id']) && (string) $shop['id'] === (string) $model->shop_id
             );
 
-            if (!$shopIsAccessible) {
+            if (! $shopIsAccessible) {
                 $model->forceFill(['status' => 'error'])->save();
                 $audit->record($workspace, $request->user(), 'marketplace.connection.test_failed', $model, [
                     'error_code' => 'shop_not_accessible',
