@@ -64,6 +64,26 @@ class SellwayApiTest extends TestCase
             ->assertHeader('access-control-allow-origin', 'http://localhost:4173');
     }
 
+    public function test_subscription_exposes_effective_history_days_for_the_current_plan(): void
+    {
+        $user = User::factory()->create(['email_verified_at' => now()]);
+        $workspace = $this->workspaceFor($user);
+
+        WorkspaceSubscription::create([
+            'workspace_id' => $workspace->id,
+            'plan_code' => 'start',
+            'analytics_addon' => true,
+            'status' => 'active',
+        ]);
+
+        $this->actingAs($user, 'sanctum')
+            ->withHeaders(['X-Workspace-ID' => (string) $workspace->id])
+            ->getJson('/api/subscription')
+            ->assertOk()
+            ->assertJsonPath('data.plan_code', 'start')
+            ->assertJsonPath('data.history_days', 30);
+    }
+
     public function test_registration_creates_owner_workspace_and_sanctum_token(): void
     {
         $response = $this->postJson('/api/auth/register', [
