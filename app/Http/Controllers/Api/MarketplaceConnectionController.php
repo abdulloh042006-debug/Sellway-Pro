@@ -12,6 +12,7 @@ use App\Jobs\SyncUzumResourceJob;
 use App\Models\MarketplaceConnection;
 use App\Models\MarketplaceRecord;
 use App\Models\SyncRun;
+use App\Models\WorkspaceSubscription;
 use App\Services\AuditLogger;
 use App\Services\Uzum\UzumPayloadSanitizer;
 use App\Services\Uzum\UzumApiClient;
@@ -84,16 +85,69 @@ class MarketplaceConnectionController extends Controller
             ], 422);
         }
 
-        $connection = $workspace->connections()->create([
-            'provider' => 'uzum',
-            'name' => $data['name'],
-            'shop_id' => $data['shop_id'],
-            'api_token' => $data['api_token'],
-            'status' => 'pending',
-            'is_read_only' => true,
-            'settings' => ['page_size' => config('services.uzum.page_size', 50)],
-            'created_by' => $request->user()->id,
-        ]);
+        // Lock the subscription row so simultaneous connection requests cannot
+        // exceed the workspace's shop allowance or race into a unique-key error.
+        $result = DB::transaction(function () use ($workspace, $data, $request): array {
+            $subscription = WorkspaceSubscription::query()
+                ->where('workspace_id', $workspace->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $alreadyConnected = $workspace->connections()
+                ->where('provider', 'uzum')
+                ->where('shop_id', $data['shop_id'])
+                ->exists();
+
+            if ($alreadyConnected) {
+                return ['error' => 'shop_already_connected'];
+            }
+
+            $plan = config('sellway.plans.'.$subscription->plan_code)
+                ?? config('sellway.plans.start');
+            $shopLimit = max(1, (int) data_get($plan, 'limits.shops', 1));
+            $shopCount = $workspace->connections()->count();
+
+            if ($shopCount >= $shopLimit) {
+                return [
+                    'error' => 'shop_limit_reached',
+                    'limit' => $shopLimit,
+                    'used' => $shopCount,
+                    'plan_code' => $subscription->plan_code,
+                ];
+            }
+
+            return ['connection' => $workspace->connections()->create([
+                'provider' => 'uzum',
+                'name' => $data['name'],
+                'shop_id' => $data['shop_id'],
+                'api_token' => $data['api_token'],
+                'status' => 'pending',
+                'is_read_only' => true,
+                'settings' => ['page_size' => config('services.uzum.page_size', 50)],
+                'created_by' => $request->user()->id,
+            ])];
+        });
+
+        if (($result['error'] ?? null) === 'shop_already_connected') {
+            return response()->json([
+                'message' => 'This Uzum shop is already connected to this workspace.',
+                'code' => 'shop_already_connected',
+            ], 409);
+        }
+
+        if (($result['error'] ?? null) === 'shop_limit_reached') {
+            return response()->json([
+                'message' => 'This workspace has reached the shop limit for its current plan.',
+                'code' => 'shop_limit_reached',
+                'current_plan' => $result['plan_code'],
+                'shop_limit' => $result['limit'],
+                'shops_used' => $result['used'],
+                'plans_endpoint' => '/api/plans',
+            ], 402);
+        }
+
+        /** @var MarketplaceConnection $connection */
+        $connection = $result['connection'];
 
         $audit->record($workspace, $request->user(), 'marketplace.connection.created', $connection, [
             'provider' => 'uzum',
