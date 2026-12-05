@@ -40,7 +40,7 @@ class UzumApiClient
 
         return match ($resource) {
             'products' => $this->get('/v1/product/shop/'.rawurlencode($shopId), $pagination),
-            'stocks' => $this->get('/v3/fbs/sku/stocks', $pagination),
+            'stocks' => $this->get('/v3/fbs/sku/stocks', $pagination + ['shopIds' => $this->shopIds($shopId)]),
             'orders' => $this->get('/v2/fbs/orders', $pagination + [
                 'shopIds' => $this->shopIds($shopId),
                 'status' => 'CREATED',
