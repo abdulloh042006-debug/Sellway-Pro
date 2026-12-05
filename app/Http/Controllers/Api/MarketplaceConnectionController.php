@@ -53,7 +53,7 @@ class MarketplaceConnectionController extends Controller
 
             return response()->json(['shops' => $safeShops]);
         } catch (UzumApiException $e) {
-            return response()->json(['message' => $e->getMessage(), 'code' => $e->errorCode], $e->httpStatus === 401 ? 422 : 502);
+            return $this->apiErrorResponse($e);
         }
     }
 
@@ -70,7 +70,7 @@ class MarketplaceConnectionController extends Controller
         try {
             $shops = (new UzumApiClient($data['api_token']))->shops();
         } catch (UzumApiException $e) {
-            return response()->json(['message' => $e->getMessage(), 'code' => $e->errorCode], $e->httpStatus === 401 ? 422 : 502);
+            return $this->apiErrorResponse($e);
         }
 
         // Never attach a token to a shop that the token cannot actually access.
@@ -195,7 +195,7 @@ class MarketplaceConnectionController extends Controller
                 'error_code' => $e->errorCode,
             ]);
 
-            return response()->json(['message' => $e->getMessage(), 'code' => $e->errorCode], $e->httpStatus === 401 ? 422 : 502);
+            return $this->apiErrorResponse($e);
         }
     }
 
@@ -295,6 +295,25 @@ class MarketplaceConnectionController extends Controller
                 'total' => $records->total(),
             ],
         ]);
+    }
+
+    private function apiErrorResponse(UzumApiException $exception)
+    {
+        $status = match ($exception->httpStatus) {
+            401 => 422,
+            403 => 403,
+            429 => 429,
+            default => 502,
+        };
+
+        $headers = $status === 429
+            ? ['Retry-After' => (string) max(1, $exception->retryAfterSeconds ?? 60)]
+            : [];
+
+        return response()->json([
+            'message' => $exception->getMessage(),
+            'code' => $exception->errorCode,
+        ], $status, $headers);
     }
 
     public function destroy(Request $request, int $connection, AuditLogger $audit)
