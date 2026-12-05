@@ -50,6 +50,7 @@ class SyncUzumResourceJob implements ShouldQueue
     public function handle(
         UzumPageInspector $inspector,
         UzumAnalyticsNormalizer $normalizer,
+        UzumPayloadSanitizer $payloadSanitizer,
     ): void {
         $run = SyncRun::query()->find($this->syncRunId);
         $connection = MarketplaceConnection::query()->find($this->connectionId);
@@ -77,7 +78,7 @@ class SyncUzumResourceJob implements ShouldQueue
                 [
                     'workspace_id' => $connection->workspace_id,
                     'page_number' => $this->page,
-                    'payload' => $body,
+                    'payload' => $payloadSanitizer->sanitize($body),
                     'fetched_at' => now(),
                 ],
             );
