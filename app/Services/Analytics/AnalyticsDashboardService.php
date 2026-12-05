@@ -59,6 +59,8 @@ class AnalyticsDashboardService
             ])
             ->values();
 
+        $abcXyz = $this->abcXyz($orders, $from, $to, $soldExpression, $revenueExpression);
+
         $latestSnapshotDate = AnalyticsProductSnapshot::query()
             ->where('workspace_id', $workspace->id)
             ->when($connectionId, fn (Builder $query) => $query->where('marketplace_connection_id', $connectionId))
@@ -75,7 +77,6 @@ class AnalyticsDashboardService
 
         $stockAlerts = (clone $snapshotQuery)
             ->where('average_daily_sales', '>', 0)
-            ->orderBy('average_daily_sales')
             ->limit(500)
             ->get([
                 'product_id', 'sku_id', 'product_title', 'sku_title',
@@ -140,6 +141,7 @@ class AnalyticsDashboardService
             ],
             'trend' => $trend,
             'top_products' => $topProducts,
+            'abc_xyz' => $abcXyz,
             'categories' => $revenueByCategory,
             'stock_alerts' => $stockAlerts,
             'data_status' => [
@@ -151,6 +153,7 @@ class AnalyticsDashboardService
             'metric_notes' => [
                 'revenue_uzs' => 'seller_price × net item quantity, calculated from official seller finance item records',
                 'seller_profit_uzs' => 'sellerProfit sum returned by Uzum Seller API',
+                'abc_xyz' => 'ABC is based on revenue share; XYZ is based on daily sales variability for the selected period',
                 'market_data' => 'Competitor and category-market estimates require a separate market-data provider',
             ],
         ];
@@ -176,6 +179,62 @@ class AnalyticsDashboardService
             }))
             ->orderByDesc('turnover')
             ->paginate(25);
+    }
+
+    private function abcXyz(
+        Builder $orders,
+        Carbon $from,
+        Carbon $to,
+        string $soldExpression,
+        string $revenueExpression,
+    ) {
+        $dailyRows = (clone $orders)
+            ->whereNotNull('product_id')
+            ->selectRaw("product_id, MAX(product_title) as product_title, event_date, SUM({$soldExpression}) as sold_units, SUM({$revenueExpression}) as revenue_uzs")
+            ->groupBy('product_id', 'event_date')
+            ->get();
+
+        $periodDays = max(1, $from->copy()->startOfDay()->diffInDays($to->copy()->startOfDay()) + 1);
+        $products = $dailyRows->groupBy('product_id')->map(function ($rows, $productId) use ($periodDays) {
+            $dailyUnits = $rows->keyBy(fn ($row) => Carbon::parse($row->event_date)->toDateString())
+                ->map(fn ($row) => (float) $row->sold_units);
+            $totalUnits = (float) $dailyUnits->sum();
+            $dailyValues = [];
+
+            for ($offset = 0; $offset < $periodDays; $offset++) {
+                $day = $rows->first()->event_date;
+                $date = Carbon::parse($day)->startOfDay()->addDays($offset)->toDateString();
+                $dailyValues[] = (float) ($dailyUnits[$date] ?? 0);
+            }
+
+            $mean = array_sum($dailyValues) / $periodDays;
+            $variance = $periodDays > 0
+                ? array_sum(array_map(fn ($value) => ($value - $mean) ** 2, $dailyValues)) / $periodDays
+                : 0;
+            $coefficient = $mean > 0 ? sqrt($variance) / $mean : null;
+
+            return [
+                'product_id' => (string) $productId,
+                'title' => $rows->first()->product_title,
+                'revenue_uzs' => (int) $rows->sum('revenue_uzs'),
+                'sold_units' => (int) $totalUnits,
+                'xyz_cv' => $coefficient !== null ? round($coefficient, 3) : null,
+                'xyz' => $coefficient === null ? 'N' : ($coefficient <= 0.5 ? 'X' : ($coefficient <= 1 ? 'Y' : 'Z')),
+            ];
+        })->sortByDesc('revenue_uzs')->values();
+
+        $totalRevenue = max(1, (int) $products->sum('revenue_uzs'));
+        $cumulativeRevenue = 0;
+
+        return $products->take(100)->map(function ($product) use (&$cumulativeRevenue, $totalRevenue) {
+            $cumulativeRevenue += $product['revenue_uzs'];
+            $share = $product['revenue_uzs'] / $totalRevenue;
+            $cumulativeShare = $cumulativeRevenue / $totalRevenue;
+            $product['revenue_share_percent'] = round($share * 100, 2);
+            $product['abc'] = $cumulativeShare <= 0.8 ? 'A' : ($cumulativeShare <= 0.95 ? 'B' : 'C');
+
+            return $product;
+        })->values();
     }
 
     private function ordersQuery(
