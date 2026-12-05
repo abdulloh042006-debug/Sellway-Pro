@@ -10,6 +10,9 @@ Sellway analytics is a paid module inside the existing Sellway workspace. It reu
 - GET /api/analytics/products?q=... — latest normalized SKU snapshots.
 - GET /api/analytics/stock — low-stock and stock-cover view.
 - GET /api/analytics/export?type=products|orders|stock — UTF-8 CSV exports (Excel compatible).
+- GET /api/analytics/ai-consent — current workspace's Gemini data-use consent and notice.
+- POST /api/analytics/ai-consent — workspace owner explicitly accepts the current notice.
+- DELETE /api/analytics/ai-consent — workspace owner revokes AI data-use consent.
 - POST /api/analytics/ai with {"question":"..."} — Gemini analysis of current workspace metrics.
 
 All analytics routes use Sanctum, X-Workspace-ID, verified account, Telegram verification policy and workspace feature entitlement. The current workspace is resolved before every analytics query; client-supplied workspace IDs are never used as query filters.
@@ -20,8 +23,8 @@ All analytics routes use Sanctum, X-Workspace-ID, verified account, Telegram ver
 2. The new UzumAnalyticsNormalizer maps finance order rows into analytics_order_items and product/SKU rows into analytics_product_snapshots.
 3. AnalyticsDashboardService aggregates trends, unit/revenue totals, commissions, seller profit, stock cover and ABC/XYZ.
 4. CSV exports stream in batches, so large stores do not need to load the full export into PHP memory.
-4. GeminiAnalyticsService receives only the current workspace's aggregated metrics and the user's question.
-5. Analytics AI calls are counted against a workspace-month quota; pending calls reserve quota before invoking Gemini.
+5. GeminiAnalyticsService receives only the current workspace's aggregated metrics and the user's question.
+6. Analytics AI calls are counted against a workspace-month quota; pending calls reserve quota before invoking Gemini.
 
 Historical raw pages can be normalized after deployment:
 
@@ -46,14 +49,18 @@ Feature gates and the plan catalog are implemented. Payment provider checkout, s
 
 Set these environment secrets on the backend service only:
 
+- GEMINI_ENABLED=false until a production model, billing tier and privacy notice are confirmed
 - GEMINI_API_KEY
 - GEMINI_MODEL=gemini-4-hydrogen
-- GEMINI_ADVANCED_MODEL=gemini-4-argon
+- GEMINI_ADVANCED_MODEL=gemini-4-carbon
 - GEMINI_API_BASE_URL=https://generativelanguage.googleapis.com/v1beta
 - GEMINI_MAX_OUTPUT_TOKENS=1200
 - GEMINI_TIMEOUT_SECONDS=40
+- GEMINI_TERMS_VERSION=<versioned notice identifier>
 
-Hydrogen is the lower-cost default for normal analysis. Business advanced analysis uses Gemini 4 Argon, Google's flagship reasoning model. Argon requires the paid Gemini Developer API tier and is not included in a Google AI Pro consumer subscription. API usage is billed separately; keep output limits and workspace quotas enabled. The application reads the API key only on the backend.
+Hydrogen is the default model for normal analysis. Business advanced analysis uses Gemini 4 Carbon. Google marks Gemini 4 Argon as deprecated and says API calls will route to Carbon rates from December 15, 2026; use Carbon directly to avoid a pricing surprise. Confirm current model availability and pricing before enabling production calls.
+
+**Data-use warning:** Google's unpaid Gemini API quota may use submitted prompts and responses to improve Google products, and human reviewers may process them. Do not send sensitive, confidential, or personal information through unpaid quota. For production seller analytics, prefer a Cloud project with active billing: Google's terms say paid Gemini API prompts and responses are not used to improve its products. Paid API usage is billed separately. Keep AI disabled until the backend's billing mode and workspace consent notice match the actual account configuration.
 
 ## What remains for full market intelligence
 
