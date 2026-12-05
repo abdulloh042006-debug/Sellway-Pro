@@ -44,23 +44,25 @@ Route::middleware(['auth:sanctum', 'throttle:120,1'])->group(function () {
         Route::get('/workspace/members', [WorkspaceController::class, 'members']);
         Route::get('/subscription', [SubscriptionController::class, 'show']);
 
-        Route::prefix('marketplaces/uzum')->group(function () {
-            Route::post('/discover', [MarketplaceConnectionController::class, 'discover'])
+        Route::middleware('plan.feature:own_shop')->group(function () {
+            Route::prefix('marketplaces/uzum')->group(function () {
+                Route::post('/discover', [MarketplaceConnectionController::class, 'discover'])
+                    ->middleware(['workspace.role:owner,admin', 'throttle:5,1']);
+            });
+
+            Route::get('/connections', [MarketplaceConnectionController::class, 'index']);
+            Route::post('/connections', [MarketplaceConnectionController::class, 'store'])
                 ->middleware(['workspace.role:owner,admin', 'throttle:5,1']);
+            Route::post('/connections/{connection}/test', [MarketplaceConnectionController::class, 'test'])
+                ->middleware('workspace.role:owner,admin');
+            Route::post('/connections/{connection}/sync', [MarketplaceConnectionController::class, 'sync'])
+                ->middleware(['workspace.role:owner,admin,operator', 'throttle:3,1']);
+            Route::delete('/connections/{connection}', [MarketplaceConnectionController::class, 'destroy'])
+                ->middleware('workspace.role:owner,admin');
+
+            Route::get('/sync-runs', [MarketplaceConnectionController::class, 'runs']);
+            Route::get('/records/{resource}', [MarketplaceConnectionController::class, 'records']);
         });
-
-        Route::get('/connections', [MarketplaceConnectionController::class, 'index']);
-        Route::post('/connections', [MarketplaceConnectionController::class, 'store'])
-            ->middleware(['workspace.role:owner,admin', 'throttle:5,1']);
-        Route::post('/connections/{connection}/test', [MarketplaceConnectionController::class, 'test'])
-            ->middleware('workspace.role:owner,admin');
-        Route::post('/connections/{connection}/sync', [MarketplaceConnectionController::class, 'sync'])
-            ->middleware(['workspace.role:owner,admin,operator', 'throttle:3,1']);
-        Route::delete('/connections/{connection}', [MarketplaceConnectionController::class, 'destroy'])
-            ->middleware('workspace.role:owner,admin');
-
-        Route::get('/sync-runs', [MarketplaceConnectionController::class, 'runs']);
-        Route::get('/records/{resource}', [MarketplaceConnectionController::class, 'records']);
 
         Route::prefix('analytics')->middleware('plan.feature:analytics')->group(function () {
             Route::get('/overview', [AnalyticsController::class, 'overview']);
