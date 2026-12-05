@@ -10,10 +10,13 @@ use App\Http\Resources\ConnectionResource;
 use App\Http\Resources\SyncRunResource;
 use App\Jobs\SyncUzumResourceJob;
 use App\Models\MarketplaceConnection;
+use App\Models\MarketplaceRecord;
 use App\Models\SyncRun;
 use App\Services\AuditLogger;
+use App\Services\Uzum\UzumPayloadSanitizer;
 use App\Services\Uzum\UzumApiClient;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class MarketplaceConnectionController extends Controller
@@ -149,20 +152,46 @@ class MarketplaceConnectionController extends Controller
         $this->authorize('sync', $model);
         abort_unless($model->is_read_only, 409, 'This application only supports read-only sync.');
 
-        $created = [];
-        foreach (self::RESOURCES as $resource) {
-            $idempotencyKey = 'manual:'.$resource.':'.Str::uuid();
-            $run = SyncRun::create([
-                'workspace_id' => $workspace->id,
-                'marketplace_connection_id' => $model->id,
-                'resource' => $resource,
-                'status' => 'queued',
-                'idempotency_key' => $idempotencyKey,
-            ]);
-            SyncUzumResourceJob::dispatch($run->id, $model->id, $resource, 0)
-                ->onQueue('integrations')
-                ->afterCommit();
-            $created[] = $run;
+        // Serialize manual sync requests for this connection and refuse duplicate
+        // queued/running batches before placing more work on the free queue worker.
+        $created = DB::transaction(function () use ($workspace, $model): ?array {
+            $connection = MarketplaceConnection::query()
+                ->whereKey($model->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $hasActiveRuns = SyncRun::query()
+                ->where('marketplace_connection_id', $connection->id)
+                ->whereIn('status', ['queued', 'running'])
+                ->exists();
+
+            if ($hasActiveRuns) {
+                return null;
+            }
+
+            $runs = [];
+            foreach (self::RESOURCES as $resource) {
+                $run = SyncRun::create([
+                    'workspace_id' => $workspace->id,
+                    'marketplace_connection_id' => $connection->id,
+                    'resource' => $resource,
+                    'status' => 'queued',
+                    'idempotency_key' => 'manual:'.$resource.':'.Str::uuid(),
+                ]);
+                SyncUzumResourceJob::dispatch($run->id, $connection->id, $resource, 0)
+                    ->onQueue('integrations')
+                    ->afterCommit();
+                $runs[] = $run;
+            }
+
+            return $runs;
+        });
+
+        if ($created === null) {
+            return response()->json([
+                'message' => 'A synchronization batch is already queued or running for this shop.',
+                'code' => 'sync_already_running',
+            ], 409);
         }
 
         $audit->record($workspace, $request->user(), 'marketplace.sync.queued', $model, ['resources' => self::RESOURCES]);
@@ -178,7 +207,7 @@ class MarketplaceConnectionController extends Controller
         return SyncRunResource::collection($runs);
     }
 
-    public function records(Request $request, string $resource)
+    public function records(Request $request, string $resource, UzumPayloadSanitizer $sanitizer)
     {
         abort_unless(in_array($resource, self::RESOURCES, true), 404);
         $workspace = $request->attributes->get('currentWorkspace');
@@ -187,6 +216,21 @@ class MarketplaceConnectionController extends Controller
             ->when($request->integer('connection_id'), fn ($q, $id) => $q->where('marketplace_connection_id', $id))
             ->orderBy('page_number')
             ->paginate(min(max($request->integer('per_page', 20), 1), 100));
+
+        $records->getCollection()->transform(function (MarketplaceRecord $record) use ($sanitizer): array {
+            return [
+                'id' => $record->id,
+                'workspace_id' => $record->workspace_id,
+                'marketplace_connection_id' => $record->marketplace_connection_id,
+                'record_type' => $record->record_type,
+                'external_key' => $record->external_key,
+                'page_number' => $record->page_number,
+                'payload' => $sanitizer->sanitize($record->payload ?? []),
+                'fetched_at' => $record->fetched_at,
+                'created_at' => $record->created_at,
+                'updated_at' => $record->updated_at,
+            ];
+        });
 
         return response()->json([
             'data' => $records->items(),
