@@ -55,7 +55,7 @@ Route::middleware(['auth:sanctum', 'throttle:120,1'])->group(function () {
         Route::post('/connections/{connection}/test', [MarketplaceConnectionController::class, 'test'])
             ->middleware('workspace.role:owner,admin');
         Route::post('/connections/{connection}/sync', [MarketplaceConnectionController::class, 'sync'])
-            ->middleware('workspace.role:owner,admin,operator');
+            ->middleware(['workspace.role:owner,admin,operator', 'throttle:3,1']);
         Route::delete('/connections/{connection}', [MarketplaceConnectionController::class, 'destroy'])
             ->middleware('workspace.role:owner,admin');
 
