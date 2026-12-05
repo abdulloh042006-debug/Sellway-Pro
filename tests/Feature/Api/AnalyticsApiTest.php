@@ -3,6 +3,7 @@
 namespace Tests\Feature\Api;
 
 use App\Models\AnalyticsAiUsage;
+use App\Models\AnalyticsExpenseItem;
 use App\Models\AnalyticsOrderItem;
 use App\Models\AnalyticsProductSnapshot;
 use App\Models\MarketplaceConnection;
@@ -206,6 +207,123 @@ class AnalyticsApiTest extends TestCase
             ->assertJsonPath('data.stock_alerts.0.stock', 6)
             ->assertJsonPath('data.data_status.market_data', 'not_connected');
         $this->assertStringContainsString('does not specify the reporting period', $response->json('data.metric_notes.categories'));
+    }
+
+    public function test_finance_expense_payments_are_normalized_idempotently_and_redacted(): void
+    {
+        $user = User::factory()->create(['email_verified_at' => now()]);
+        $workspace = $this->workspaceFor($user);
+        $connection = $this->connectionFor($workspace, $user);
+        $normalizer = app(UzumAnalyticsNormalizer::class);
+
+        $normalizer->normalize($connection, 'finance_expenses', [
+            'payload' => [
+                'payments' => [[
+                    'id' => 991,
+                    'dateCreated' => '2026-12-05T08:00:00Z',
+                    'dateUpdated' => '2026-12-05T08:30:00Z',
+                    'dateService' => '2026-12-05T08:15:00Z',
+                    'name' => 'Cloud service buyer@example.test +998901234567',
+                    'source' => 'Seller cabinet',
+                    'shopId' => 12345,
+                    'sellerId' => 777,
+                    'paymentPrice' => 35000,
+                    'amount' => 1,
+                    'status' => 'CONFIRMED',
+                    'externalId' => 'provider-payment-991',
+                    'code' => 'HOSTING',
+                    'type' => 'OUTCOME',
+                ], [
+                    'dateCreated' => '2026-12-05T08:00:00Z',
+                    'paymentPrice' => 1000,
+                    'status' => 'CONFIRMED',
+                    'type' => 'OUTCOME',
+                ]],
+            ],
+        ]);
+
+        $this->assertDatabaseCount('analytics_expense_items', 1);
+        $payment = AnalyticsExpenseItem::query()->firstOrFail();
+
+        $this->assertSame('991', $payment->external_payment_id);
+        $this->assertSame('OUTCOME', $payment->payment_type);
+        $this->assertSame('CONFIRMED', $payment->status);
+        $this->assertSame(35000, $payment->payment_price);
+        $this->assertSame('12345', $payment->shop_id);
+        $this->assertSame('2026-12-05', $payment->event_date->toDateString());
+        $this->assertStringNotContainsString('buyer@example.test', $payment->name);
+        $this->assertStringNotContainsString('+998901234567', $payment->name);
+
+        $normalizer->normalize($connection, 'finance_expenses', [
+            'payload' => [
+                'payments' => [[
+                    'id' => 991,
+                    'dateCreated' => '2026-12-05T08:00:00Z',
+                    'dateService' => '2026-12-05T08:15:00Z',
+                    'name' => 'Cloud service',
+                    'paymentPrice' => 36000,
+                    'status' => 'CONFIRMED',
+                    'type' => 'OUTCOME',
+                ]],
+            ],
+        ]);
+
+        $this->assertDatabaseCount('analytics_expense_items', 1);
+        $this->assertSame(36000, $payment->fresh()->payment_price);
+    }
+
+    public function test_overview_separates_confirmed_income_and_expense_payments_from_contribution_profit(): void
+    {
+        $user = User::factory()->create(['email_verified_at' => now()]);
+        $workspace = $this->workspaceFor($user);
+        $connection = $this->connectionFor($workspace, $user);
+        WorkspaceSubscription::create([
+            'workspace_id' => $workspace->id,
+            'plan_code' => 'start',
+            'analytics_addon' => true,
+            'status' => 'active',
+        ]);
+
+        $date = now('Asia/Tashkent')->toDateString();
+        foreach ([
+            ['id' => '1', 'type' => 'OUTCOME', 'status' => 'CONFIRMED', 'price' => 35000],
+            ['id' => '2', 'type' => 'INCOME', 'status' => 'CONFIRMED', 'price' => 5000],
+            ['id' => '3', 'type' => 'OUTCOME', 'status' => 'CREATED', 'price' => 12000],
+            ['id' => '4', 'type' => 'OUTCOME', 'status' => 'REFUNDED', 'price' => 4000],
+            ['id' => '5', 'type' => 'OUTCOME', 'status' => 'CANCELED', 'price' => 1500],
+        ] as $entry) {
+            AnalyticsExpenseItem::create([
+                'workspace_id' => $workspace->id,
+                'marketplace_connection_id' => $connection->id,
+                'external_payment_id' => $entry['id'],
+                'event_at' => now(),
+                'event_date' => $date,
+                'shop_id' => $connection->shop_id,
+                'payment_price' => $entry['price'],
+                'amount' => 1,
+                'status' => $entry['status'],
+                'payment_type' => $entry['type'],
+                'last_seen_at' => now(),
+            ]);
+        }
+
+        $response = $this->actingAs($user, 'sanctum')
+            ->withHeaders($this->workspaceHeaders($workspace))
+            ->getJson('/api/analytics/overview?from='.$date.'&to='.$date)
+            ->assertOk()
+            ->assertJsonPath('data.summary.provider_confirmed_outcome_payments_uzs', 35000)
+            ->assertJsonPath('data.summary.provider_confirmed_income_payments_uzs', 5000)
+            ->assertJsonPath('data.summary.provider_created_outcome_payments_uzs', 12000)
+            ->assertJsonPath('data.finance_expenses.payment_count', 5)
+            ->assertJsonPath('data.finance_expenses.confirmed_count', 2)
+            ->assertJsonPath('data.finance_expenses.refunded_outcome_uzs', 4000)
+            ->assertJsonPath('data.finance_expenses.canceled_outcome_uzs', 1500)
+            ->assertJsonPath('data.data_status.finance_expenses', 'available');
+
+        $this->assertStringContainsString(
+            'not folded into contribution profit',
+            $response->json('data.metric_notes.finance_expenses')
+        );
     }
 
     public function test_analytics_endpoints_do_not_allow_another_workspace_to_be_selected(): void
