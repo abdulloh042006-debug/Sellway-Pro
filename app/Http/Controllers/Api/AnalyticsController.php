@@ -89,6 +89,141 @@ class AnalyticsController extends Controller
         ]);
     }
 
+    public function export(Request $request, AnalyticsDashboardService $analytics)
+    {
+        $validated = $request->validate([
+            'type' => ['required', 'in:products,orders,stock'],
+            'from' => ['nullable', 'date'],
+            'to' => ['nullable', 'date'],
+            'connection_id' => ['nullable', 'integer', 'min:1'],
+        ]);
+
+        $workspace = $request->attributes->get('currentWorkspace');
+        $connectionId = $this->connectionId($request);
+        [$from, $to] = $this->period($request);
+        $type = $validated['type'];
+        $query = $type === 'orders'
+            ? $analytics->orderExportQuery($workspace, $from, $to, $connectionId)
+            : $analytics->productExportQuery($workspace, $connectionId);
+
+        $filename = sprintf(
+            'sellway-%s-%s.csv',
+            $type,
+            now($workspace->timezone ?: 'Asia/Tashkent')->format('Y-m-d')
+        );
+
+        return response()->streamDownload(function () use ($query, $type): void {
+            $output = fopen('php://output', 'w');
+            if ($output === false) {
+                return;
+            }
+
+            fwrite($output, "\xEF\xBB\xBF");
+
+            if ($type === 'orders') {
+                fputcsv($output, [
+                    'Sana', 'Buyurtma ID', 'Mahsulot', 'SKU', 'Holat',
+                    'Soni', 'Qaytgan', 'Bekor qilingan', 'Sotuvchi narxi UZS',
+                    'Komissiya UZS', 'Logistika UZS', 'Xarid narxi UZS',
+                    'Sotuvchi foydasi UZS', 'Yechilgan foyda UZS',
+                ], ';', '"', '\\');
+
+                $query->chunkById(500, function ($items) use ($output): void {
+                    foreach ($items as $item) {
+                        fputcsv($output, [
+                            $item->event_date?->toDateString(),
+                            $item->order_id,
+                            $item->product_title,
+                            $item->seller_sku_code,
+                            $item->status,
+                            $item->quantity,
+                            $item->returned_quantity,
+                            $item->cancelled_quantity,
+                            $item->seller_price,
+                            $item->commission,
+                            $item->logistic_delivery_fee,
+                            $item->purchase_price,
+                            $item->seller_profit,
+                            $item->withdrawn_profit,
+                        ], ';', '"', '\\');
+                    }
+                });
+            } else {
+                if ($type === 'stock') {
+                    fputcsv($output, [
+                        'Mahsulot ID', 'SKU ID', 'Mahsulot', 'SKU', 'Kategoriya',
+                        'Faol qoldiq', 'FBS qoldiq', 'Jami qoldiq',
+                        'Kunlik o‘rtacha savdo', 'Qoldiq yetadigan kun',
+                        'Narx UZS', 'Holat',
+                    ], ';', '"', '\\');
+                } else {
+                    fputcsv($output, [
+                        'Mahsulot ID', 'SKU ID', 'Mahsulot', 'SKU', 'Kategoriya',
+                        'Reyting', 'Marketplace rank', 'Narx UZS', 'Xarid narxi UZS',
+                        'Faol qoldiq', 'FBS qoldiq', 'Sotilgan', 'Qaytgan',
+                        'Nuqsonli', 'Aylanma UZS', 'Kunlik o‘rtacha savdo', 'Sana',
+                    ], ';', '"', '\\');
+                }
+
+                $query->chunkById(500, function ($items) use ($output, $type): void {
+                    foreach ($items as $item) {
+                        $stock = (int) $item->quantity_active + (int) $item->quantity_fbs;
+                        $dailySales = (float) $item->average_daily_sales;
+                        $daysCover = $dailySales > 0 ? round($stock / $dailySales, 1) : null;
+
+                        if ($type === 'stock') {
+                            $status = $stock === 0
+                                ? 'out_of_stock'
+                                : ($daysCover !== null && $daysCover <= 7 ? 'low_stock' : 'healthy');
+
+                            $row = [
+                                $item->product_id,
+                                $item->sku_id,
+                                $item->product_title,
+                                $item->sku_title,
+                                $item->category,
+                                $item->quantity_active,
+                                $item->quantity_fbs,
+                                $stock,
+                                $dailySales,
+                                $daysCover,
+                                $item->price,
+                                $status,
+                            ];
+                        } else {
+                            $row = [
+                                $item->product_id,
+                                $item->sku_id,
+                                $item->product_title,
+                                $item->sku_title,
+                                $item->category,
+                                $item->rating,
+                                $item->marketplace_rank,
+                                $item->price,
+                                $item->purchase_price,
+                                $item->quantity_active,
+                                $item->quantity_fbs,
+                                $item->quantity_sold,
+                                $item->quantity_returned,
+                                $item->quantity_defected,
+                                $item->turnover,
+                                $dailySales,
+                                $item->snapshot_date?->toDateString(),
+                            ];
+                        }
+
+                        fputcsv($output, $row, ';', '"', '\\');
+                    }
+                });
+            }
+
+            fclose($output);
+        }, $filename, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Cache-Control' => 'private, no-store',
+        ]);
+    }
+
     public function ask(
         Request $request,
         AnalyticsDashboardService $analytics,

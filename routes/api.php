@@ -66,6 +66,8 @@ Route::middleware(['auth:sanctum', 'throttle:120,1'])->group(function () {
             Route::get('/overview', [AnalyticsController::class, 'overview']);
             Route::get('/products', [AnalyticsController::class, 'products']);
             Route::get('/stock', [AnalyticsController::class, 'stock']);
+            Route::get('/export', [AnalyticsController::class, 'export'])
+                ->middleware('plan.feature:exports');
             Route::post('/ai', [AnalyticsController::class, 'ask'])
                 ->middleware(['plan.feature:ai_analyst', 'throttle:12,1']);
         });

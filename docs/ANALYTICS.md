@@ -9,6 +9,7 @@ Sellway analytics is a paid module inside the existing Sellway workspace. It reu
 - GET /api/analytics/overview?from=YYYY-MM-DD&to=YYYY-MM-DD — sales, revenue, returns, fees, seller profit, stock summary, trends, top products, ABC/XYZ.
 - GET /api/analytics/products?q=... — latest normalized SKU snapshots.
 - GET /api/analytics/stock — low-stock and stock-cover view.
+- GET /api/analytics/export?type=products|orders|stock — UTF-8 CSV exports (Excel compatible).
 - POST /api/analytics/ai with {"question":"..."} — Gemini analysis of current workspace metrics.
 
 All analytics routes use Sanctum, X-Workspace-ID, verified account, Telegram verification policy and workspace feature entitlement. The current workspace is resolved before every analytics query; client-supplied workspace IDs are never used as query filters.
@@ -18,6 +19,7 @@ All analytics routes use Sanctum, X-Workspace-ID, verified account, Telegram ver
 1. The existing Uzum integration downloads seller pages and saves the original JSON envelope in marketplace_records.
 2. The new UzumAnalyticsNormalizer maps finance order rows into analytics_order_items and product/SKU rows into analytics_product_snapshots.
 3. AnalyticsDashboardService aggregates trends, unit/revenue totals, commissions, seller profit, stock cover and ABC/XYZ.
+4. CSV exports stream in batches, so large stores do not need to load the full export into PHP memory.
 4. GeminiAnalyticsService receives only the current workspace's aggregated metrics and the user's question.
 5. Analytics AI calls are counted against a workspace-month quota; pending calls reserve quota before invoking Gemini.
 

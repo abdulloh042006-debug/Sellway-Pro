@@ -64,6 +64,50 @@ class AnalyticsApiTest extends TestCase
             ->assertJsonPath('plans.business.price_uzs', 400000);
     }
 
+    public function test_analytics_addon_can_download_product_csv_export(): void
+    {
+        $user = User::factory()->create(['email_verified_at' => now()]);
+        $workspace = $this->workspaceFor($user);
+        $connection = $this->connectionFor($workspace, $user);
+
+        WorkspaceSubscription::create([
+            'workspace_id' => $workspace->id,
+            'plan_code' => 'start',
+            'analytics_addon' => true,
+            'status' => 'active',
+        ]);
+
+        AnalyticsProductSnapshot::create([
+            'workspace_id' => $workspace->id,
+            'marketplace_connection_id' => $connection->id,
+            'snapshot_date' => now('Asia/Tashkent')->toDateString(),
+            'product_id' => 'product-export-1',
+            'sku_id' => 'sku-export-1',
+            'product_title' => 'Export test product',
+            'sku_title' => 'Black / M',
+            'category' => 'Clothing',
+            'rating' => 4.8,
+            'product_status' => 'ACTIVE',
+            'marketplace_rank' => 'A',
+            'price' => 99000,
+            'purchase_price' => 42000,
+            'quantity_active' => 5,
+            'quantity_fbs' => 2,
+            'quantity_sold' => 8,
+            'quantity_returned' => 1,
+            'quantity_defected' => 0,
+            'turnover' => 792000,
+            'average_daily_sales' => 1.5,
+            'last_seen_at' => now(),
+        ]);
+
+        $this->actingAs($user, 'sanctum')
+            ->withHeaders($this->workspaceHeaders($workspace))
+            ->get('/api/analytics/export?type=products')
+            ->assertOk()
+            ->assertHeader('content-type', 'text/csv; charset=UTF-8');
+    }
+
     public function test_start_plan_cannot_access_paid_analytics_endpoint(): void
     {
         $user = User::factory()->create(['email_verified_at' => now()]);

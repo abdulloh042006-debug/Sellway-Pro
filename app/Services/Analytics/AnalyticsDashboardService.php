@@ -174,6 +174,20 @@ class AnalyticsDashboardService
             ->paginate(25);
     }
 
+    public function productExportQuery(Workspace $workspace, ?int $connectionId = null): Builder
+    {
+        return $this->latestSnapshotsQuery($workspace, $connectionId)->orderBy('id');
+    }
+
+    public function orderExportQuery(
+        Workspace $workspace,
+        Carbon $from,
+        Carbon $to,
+        ?int $connectionId = null,
+    ): Builder {
+        return $this->ordersQuery($workspace, $from, $to, $connectionId)->orderBy('id');
+    }
+
     private function latestSnapshotsQuery(Workspace $workspace, ?int $connectionId): Builder
     {
         return AnalyticsProductSnapshot::query()
