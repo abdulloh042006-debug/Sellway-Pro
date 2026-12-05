@@ -93,6 +93,20 @@ Routes:
 - `GET /api/sync-runs`
 - `GET /api/records/{resource}`
 
+## Analytics and finance
+
+Analytics routes are workspace-scoped and require a plan with the relevant feature enabled:
+
+- `GET /api/analytics/overview?from=YYYY-MM-DD&to=YYYY-MM-DD` — summary, daily trend, top products, ABC/XYZ, stock alerts and provider data-status flags
+- `GET /api/analytics/products` — latest product/SKU catalog snapshot
+- `GET /api/analytics/stock` — active warehouse stock and FBS stock shown separately, plus days-of-cover alerts
+- `GET /api/analytics/expenses?from=...&to=...&status=CONFIRMED&type=OUTCOME` — paginated seller payment records; status and type are optional filters
+- `GET /api/analytics/export?type=orders|products|stock|expenses` — spreadsheet-friendly CSV with formula-injection protection
+- `POST /api/analytics/ai` — optional Gemini analysis; disabled by default and gated by owner consent described below
+
+Uzum `finance/expenses` payments are normalized by payment ID and event date. Confirmed `INCOME` and `OUTCOME`, pending, refunded and canceled records are shown separately. They are deliberately not folded into contribution profit because the same payment may overlap commission or logistics already present in finance orders. The endpoint schema defines `paymentPrice` but does not state its currency, so Sellway labels it as a provider/API amount and does not assume UZS. Buyer delivery details and free-text personal information are removed before raw payload persistence; names/source text are also scrubbed for email and Uzbek phone patterns.
+
+
 Connection creation re-checks that the selected numeric shop ID is present in the token's `GET /v1/shops` response. Only read-only methods are implemented. There are no price, inventory, order-status, invoice-create, return-create, or other seller mutation endpoints.
 
 
@@ -125,8 +139,8 @@ See `.env.example`. Important values:
 
 - `SANCTUM_TOKEN_EXPIRATION=10080` (7 days)
 - `SANCTUM_TOKEN_PREFIX=swp_`
-- `FRONTEND_URL=http://localhost:5173`
-- `FRONTEND_ORIGINS=http://localhost:5173`
+- `FRONTEND_URL=http://localhost:4173`
+- `FRONTEND_ORIGINS=http://localhost:4173`
 - `UZUM_SELLER_BASE_URL=https://api-seller.uzum.uz/api/seller-openapi`
 
 Never add a real API token to `.env.example`, source files, React/Vite variables (`VITE_*`) or Git. Local `.env` and `.env.local` are ignored.
