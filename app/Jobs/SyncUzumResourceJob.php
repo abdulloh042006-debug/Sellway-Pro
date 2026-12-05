@@ -32,6 +32,8 @@ class SyncUzumResourceJob implements ShouldQueue
         public readonly int $connectionId,
         public readonly string $resource,
         public readonly int $page = 0,
+        public readonly ?int $dateFromMs = null,
+        public readonly ?int $dateToMs = null,
     ) {}
 
     public function backoff(): array
@@ -66,7 +68,7 @@ class SyncUzumResourceJob implements ShouldQueue
         try {
             $size = (int) ($connection->settings['page_size'] ?? config('services.uzum.page_size', 50));
             $body = (new UzumApiClient($connection->api_token))
-                ->page($this->resource, $connection->shop_id, $this->page, $size);
+                ->page($this->resource, $connection->shop_id, $this->page, $size, $this->dateFromMs, $this->dateToMs);
 
             $pageInfo = $inspector->inspect($this->resource, $body, $this->page, $size);
 
@@ -93,8 +95,14 @@ class SyncUzumResourceJob implements ShouldQueue
 
             $maxPages = (int) config('services.uzum.max_pages_per_run', 500);
             if ($pageInfo['has_more'] === true && $this->page + 1 < $maxPages) {
-                self::dispatch($this->syncRunId, $this->connectionId, $this->resource, $this->page + 1)
-                    ->onQueue('integrations');
+                self::dispatch(
+                    $this->syncRunId,
+                    $this->connectionId,
+                    $this->resource,
+                    $this->page + 1,
+                    $this->dateFromMs,
+                    $this->dateToMs
+                )->onQueue('integrations');
 
                 return;
             }
