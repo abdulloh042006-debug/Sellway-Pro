@@ -311,13 +311,13 @@ class AnalyticsApiTest extends TestCase
             ->withHeaders($this->workspaceHeaders($workspace))
             ->getJson('/api/analytics/overview?from='.$date.'&to='.$date)
             ->assertOk()
-            ->assertJsonPath('data.summary.provider_confirmed_outcome_payments_uzs', 35000)
-            ->assertJsonPath('data.summary.provider_confirmed_income_payments_uzs', 5000)
-            ->assertJsonPath('data.summary.provider_created_outcome_payments_uzs', 12000)
+            ->assertJsonPath('data.summary.provider_confirmed_outcome_payments', 35000)
+            ->assertJsonPath('data.summary.provider_confirmed_income_payments', 5000)
+            ->assertJsonPath('data.summary.provider_created_outcome_payments', 12000)
             ->assertJsonPath('data.finance_expenses.payment_count', 5)
             ->assertJsonPath('data.finance_expenses.confirmed_count', 2)
-            ->assertJsonPath('data.finance_expenses.refunded_outcome_uzs', 4000)
-            ->assertJsonPath('data.finance_expenses.canceled_outcome_uzs', 1500)
+            ->assertJsonPath('data.finance_expenses.refunded_outcome_total', 4000)
+            ->assertJsonPath('data.finance_expenses.canceled_outcome_total', 1500)
             ->assertJsonPath('data.data_status.finance_expenses', 'available');
 
         $this->assertStringContainsString(
