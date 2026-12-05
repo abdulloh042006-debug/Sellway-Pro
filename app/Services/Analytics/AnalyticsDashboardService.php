@@ -20,15 +20,18 @@ class AnalyticsDashboardService
         $orders = $this->ordersQuery($workspace, $from, $to, $connectionId);
         $soldExpression = $this->soldQuantityExpression();
         $revenueExpression = "seller_price * ({$soldExpression})";
+        $purchaseCostExpression = "purchase_price * ({$soldExpression})";
 
         $soldUnits = (int) (clone $orders)->sum(DB::raw($soldExpression));
         $returnedUnits = (int) (clone $orders)->sum('returned_quantity');
         $revenue = (int) (clone $orders)->sum(DB::raw($revenueExpression));
+        $purchaseCost = (int) (clone $orders)->sum(DB::raw($purchaseCostExpression));
         $commission = (int) (clone $orders)->sum('commission');
         $logistics = (int) (clone $orders)->sum('logistic_delivery_fee');
         $sellerProfit = (int) (clone $orders)->sum('seller_profit');
         $withdrawnProfit = (int) (clone $orders)->sum('withdrawn_profit');
         $orderCount = (int) (clone $orders)->whereNotNull('order_id')->distinct()->count('order_id');
+        $calculatedContribution = $revenue - $purchaseCost - $commission - $logistics;
 
         $trend = (clone $orders)
             ->selectRaw("event_date as day, SUM({$soldExpression}) as units, SUM({$revenueExpression}) as revenue, SUM(seller_profit) as profit")
@@ -45,7 +48,7 @@ class AnalyticsDashboardService
 
         $topProducts = (clone $orders)
             ->whereNotNull('product_id')
-            ->selectRaw("product_id, MAX(product_title) as product_title, SUM({$soldExpression}) as sold_units, SUM({$revenueExpression}) as revenue_uzs, SUM(seller_profit) as seller_profit_uzs")
+            ->selectRaw("product_id, MAX(product_title) as product_title, SUM({$soldExpression}) as sold_units, SUM({$revenueExpression}) as revenue_uzs, SUM(seller_profit) as seller_profit_uzs, SUM({$purchaseCostExpression}) as purchase_cost_uzs")
             ->groupBy('product_id')
             ->orderByDesc('revenue_uzs')
             ->limit(10)
@@ -55,6 +58,7 @@ class AnalyticsDashboardService
                 'title' => $row->product_title,
                 'sold_units' => (int) $row->sold_units,
                 'revenue_uzs' => (int) $row->revenue_uzs,
+                'purchase_cost_uzs' => (int) $row->purchase_cost_uzs,
                 'seller_profit_uzs' => (int) $row->seller_profit_uzs,
             ])
             ->values();
@@ -123,9 +127,11 @@ class AnalyticsDashboardService
                 'sold_units' => $soldUnits,
                 'returned_units' => $returnedUnits,
                 'revenue_uzs' => $revenue,
+                'purchase_cost_estimate_uzs' => $purchaseCost,
                 'commission_uzs' => $commission,
                 'logistics_uzs' => $logistics,
                 'seller_profit_uzs' => $sellerProfit,
+                'calculated_contribution_profit_uzs' => $calculatedContribution,
                 'withdrawn_profit_uzs' => $withdrawnProfit,
                 'seller_profit_margin_percent' => $margin,
                 'products' => (int) ($snapshotSummary->products ?? 0),
@@ -146,6 +152,8 @@ class AnalyticsDashboardService
             'metric_notes' => [
                 'revenue_uzs' => 'seller_price × net item quantity, calculated from official seller finance item records',
                 'seller_profit_uzs' => 'sellerProfit sum returned by Uzum Seller API',
+                'purchase_cost_estimate_uzs' => 'purchasePrice × net item quantity; value supplied by the seller API and may be missing or outdated',
+                'calculated_contribution_profit_uzs' => 'revenue minus purchase cost, commission and logistics; does not include every possible operating expense',
                 'abc_xyz' => 'ABC is based on revenue share; XYZ is based on daily sales variability for the selected period',
                 'market_data' => 'Competitor and category-market estimates require a separate market-data provider',
             ],

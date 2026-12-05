@@ -71,6 +71,12 @@ return [
         ],
     ],
 
+    'marketing' => [
+        'trial_days' => 3,
+        'annual_billing_months_charged' => 10,
+        'referral_discount_percent' => 10,
+    ],
+
     'ai' => [
         'api_key' => env('GEMINI_API_KEY'),
         'base_url' => env('GEMINI_API_BASE_URL', 'https://generativelanguage.googleapis.com/v1beta'),

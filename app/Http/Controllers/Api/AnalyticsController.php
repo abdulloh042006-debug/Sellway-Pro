@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
+use Throwable;
 
 class AnalyticsController extends Controller
 {
@@ -148,18 +149,21 @@ class AnalyticsController extends Controller
             ], 429);
         }
 
-        $context = $analytics->overview($workspace, $from, $to, $connectionId);
-        $advanced = (bool) data_get($entitlements, 'features.advanced_ai', false);
-
         try {
+            $context = $analytics->overview($workspace, $from, $to, $connectionId);
+            $advanced = (bool) data_get($entitlements, 'features.advanced_ai', false);
             $result = $gemini->answer($validated['question'], $context, $advanced);
-        } catch (RuntimeException) {
+        } catch (Throwable $exception) {
             $reservation->delete();
 
-            return response()->json([
-                'message' => 'Gemini AI xizmati hozir javob bermadi. Keyinroq qayta urinib ko‘ring.',
-                'code' => 'gemini_unavailable',
-            ], 503);
+            if ($exception instanceof RuntimeException) {
+                return response()->json([
+                    'message' => 'Gemini AI xizmati hozir javob bermadi. Keyinroq qayta urinib ko‘ring.',
+                    'code' => 'gemini_unavailable',
+                ], 503);
+            }
+
+            throw $exception;
         }
 
         $reservation->forceFill([
@@ -201,9 +205,9 @@ class AnalyticsController extends Controller
             'to' => ['nullable', 'date'],
         ]);
 
-        $to = Carbon::parse($request->query('to', now($timezone)->toDateString()), $timezone)->startOfDay();
+        $to = Carbon::parse($request->input('to', now($timezone)->toDateString()), $timezone)->startOfDay();
         $from = Carbon::parse(
-            $request->query('from', $to->copy()->subDays($maxDays - 1)->toDateString()),
+            $request->input('from', $to->copy()->subDays($maxDays - 1)->toDateString()),
             $timezone
         )->startOfDay();
 
