@@ -20,7 +20,7 @@ class AnalyticsAiConsentController extends Controller
 
         return response()->json([
             'data' => [
-                'accepted' => $consent !== null && $consent->non_confidential_data_confirmed,
+                'accepted' => $consent !== null && $consent->non_confidential_data_confirmed && $consent->adult_user_confirmed,
                 'non_confidential_data_confirmed' => (bool) ($consent?->non_confidential_data_confirmed ?? false),
                 'adult_user_confirmed' => (bool) ($consent?->adult_user_confirmed ?? false),
                 'terms_version' => $termsVersion,
