@@ -89,6 +89,8 @@ class AnalyticsDashboardService
                     'sku_id' => (string) $item->sku_id,
                     'product_title' => $item->product_title,
                     'sku_title' => $item->sku_title,
+                    'quantity_active' => (int) $item->quantity_active,
+                    'quantity_fbs' => (int) $item->quantity_fbs,
                     'stock' => $stock,
                     'average_daily_sales' => $dailySales,
                     'days_cover' => $daysCover,
