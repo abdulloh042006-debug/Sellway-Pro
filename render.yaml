@@ -50,7 +50,7 @@ projects:
               - key: GEMINI_MODEL
                 value: gemini-4-hydrogen
               - key: GEMINI_ADVANCED_MODEL
-                value: gemini-4-carbon
+                value: gemini-4-hydrogen
               - key: MAIL_MAILER
                 value: log
               - key: MAIL_FROM_ADDRESS
