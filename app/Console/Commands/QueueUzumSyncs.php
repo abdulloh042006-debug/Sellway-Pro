@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Jobs\SyncUzumResourceJob;
 use App\Models\MarketplaceConnection;
 use App\Models\SyncRun;
+use App\Services\Uzum\UzumSyncWindow;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
@@ -16,7 +17,7 @@ class QueueUzumSyncs extends Command
 
     private const RESOURCES = ['products', 'orders', 'finance_orders', 'finance_expenses'];
 
-    public function handle(): int
+    public function handle(UzumSyncWindow $syncWindow): int
     {
         MarketplaceConnection::query()
             ->where('provider', 'uzum')
@@ -70,9 +71,15 @@ class QueueUzumSyncs extends Command
                             );
 
                             if ($run->wasRecentlyCreated) {
-                                SyncUzumResourceJob::dispatch($run->id, $connection->id, $resource, 0)
-                                    ->onQueue('integrations')
-                                    ->afterCommit();
+                                $window = $syncWindow->forConnection($connection);
+                                SyncUzumResourceJob::dispatch(
+                                    $run->id,
+                                    $connection->id,
+                                    $resource,
+                                    0,
+                                    $window['dateFromMs'],
+                                    $window['dateToMs']
+                                )->onQueue('integrations')->afterCommit();
                             }
                         }
                     });
