@@ -1,0 +1,322 @@
+<?php
+
+namespace Tests\Feature\Api;
+
+use App\Models\AnalyticsAiUsage;
+use App\Models\AnalyticsOrderItem;
+use App\Models\AnalyticsProductSnapshot;
+use App\Models\MarketplaceConnection;
+use App\Models\User;
+use App\Models\Workspace;
+use App\Models\WorkspaceSubscription;
+use App\Services\Analytics\UzumAnalyticsNormalizer;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+class AnalyticsApiTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function workspaceFor(User $user): Workspace
+    {
+        $workspace = Workspace::create([
+            'name' => 'Analytics '.$user->id,
+            'slug' => 'analytics-'.$user->id.'-'.Str::lower(Str::random(5)),
+            'owner_id' => $user->id,
+            'timezone' => 'Asia/Tashkent',
+        ]);
+        $workspace->memberships()->create(['user_id' => $user->id, 'role' => 'owner']);
+
+        return $workspace;
+    }
+
+    private function connectionFor(Workspace $workspace, User $user): MarketplaceConnection
+    {
+        return MarketplaceConnection::create([
+            'workspace_id' => $workspace->id,
+            'provider' => 'uzum',
+            'name' => 'Analytics store',
+            'shop_id' => '12345',
+            'api_token' => 'test-uzum-key-for-analytics-only-12345',
+            'status' => 'connected',
+            'is_read_only' => true,
+            'created_by' => $user->id,
+        ]);
+    }
+
+    private function workspaceHeaders(Workspace $workspace): array
+    {
+        return ['X-Workspace-ID' => (string) $workspace->id];
+    }
+
+    public function test_plan_catalog_is_available_to_an_authenticated_user(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user, 'sanctum')
+            ->getJson('/api/plans')
+            ->assertOk()
+            ->assertJsonPath('plans.start.price_uzs', 100000)
+            ->assertJsonPath('addons.analytics.price_uzs', 50000)
+            ->assertJsonPath('plans.growth.price_uzs', 250000)
+            ->assertJsonPath('plans.business.price_uzs', 400000);
+    }
+
+    public function test_start_plan_cannot_access_paid_analytics_endpoint(): void
+    {
+        $user = User::factory()->create(['email_verified_at' => now()]);
+        $workspace = $this->workspaceFor($user);
+
+        $this->actingAs($user, 'sanctum')
+            ->withHeaders($this->workspaceHeaders($workspace))
+            ->getJson('/api/analytics/overview')
+            ->assertStatus(402)
+            ->assertJsonPath('code', 'plan_upgrade_required');
+    }
+
+    public function test_analytics_overview_returns_workspace_scoped_finance_and_product_data(): void
+    {
+        $user = User::factory()->create(['email_verified_at' => now()]);
+        $workspace = $this->workspaceFor($user);
+        $connection = $this->connectionFor($workspace, $user);
+
+        WorkspaceSubscription::create([
+            'workspace_id' => $workspace->id,
+            'plan_code' => 'start',
+            'analytics_addon' => true,
+            'status' => 'active',
+        ]);
+
+        AnalyticsOrderItem::create([
+            'workspace_id' => $workspace->id,
+            'marketplace_connection_id' => $connection->id,
+            'external_item_id' => 'finance-item-1',
+            'order_id' => 'order-1',
+            'product_id' => 'product-1',
+            'seller_sku_code' => 'sku-1',
+            'product_title' => 'Test product',
+            'sku_title' => 'Blue / M',
+            'status' => 'TO_WITHDRAW',
+            'event_at' => now(),
+            'event_date' => now()->toDateString(),
+            'quantity' => 3,
+            'returned_quantity' => 1,
+            'cancelled_quantity' => 0,
+            'seller_price' => 100000,
+            'commission' => 12000,
+            'seller_profit' => 150000,
+            'purchase_price' => 40000,
+            'logistic_delivery_fee' => 5000,
+            'withdrawn_profit' => 140000,
+            'last_seen_at' => now(),
+        ]);
+
+        AnalyticsProductSnapshot::create([
+            'workspace_id' => $workspace->id,
+            'marketplace_connection_id' => $connection->id,
+            'snapshot_date' => now()->toDateString(),
+            'product_id' => 'product-1',
+            'sku_id' => 'sku-1',
+            'product_title' => 'Test product',
+            'sku_title' => 'Blue / M',
+            'category' => 'Clothing',
+            'rating' => 4.8,
+            'product_status' => 'ACTIVE',
+            'marketplace_rank' => 'A',
+            'price' => 100000,
+            'purchase_price' => 40000,
+            'quantity_active' => 4,
+            'quantity_fbs' => 2,
+            'quantity_sold' => 3,
+            'quantity_returned' => 1,
+            'quantity_defected' => 0,
+            'turnover' => 300000,
+            'average_daily_sales' => 1,
+            'last_seen_at' => now(),
+        ]);
+
+        $this->actingAs($user, 'sanctum')
+            ->withHeaders($this->workspaceHeaders($workspace))
+            ->getJson('/api/analytics/overview?from='.now()->toDateString().'&to='.now()->toDateString())
+            ->assertOk()
+            ->assertJsonPath('data.summary.orders', 1)
+            ->assertJsonPath('data.summary.sold_units', 2)
+            ->assertJsonPath('data.summary.returned_units', 1)
+            ->assertJsonPath('data.summary.revenue_uzs', 200000)
+            ->assertJsonPath('data.summary.commission_uzs', 12000)
+            ->assertJsonPath('data.summary.seller_profit_uzs', 150000)
+            ->assertJsonPath('data.summary.products', 1)
+            ->assertJsonPath('data.summary.active_stock', 4)
+            ->assertJsonPath('data.summary.fbs_stock', 2)
+            ->assertJsonPath('data.data_status.market_data', 'not_connected');
+    }
+
+    public function test_analytics_endpoints_do_not_allow_another_workspace_to_be_selected(): void
+    {
+        $owner = User::factory()->create(['email_verified_at' => now()]);
+        $other = User::factory()->create(['email_verified_at' => now()]);
+        $workspace = $this->workspaceFor($owner);
+        $this->connectionFor($workspace, $owner);
+
+        $this->actingAs($other, 'sanctum')
+            ->withHeaders($this->workspaceHeaders($workspace))
+            ->getJson('/api/analytics/products')
+            ->assertNotFound();
+    }
+
+    public function test_gemini_analyst_uses_configured_api_key_and_records_usage(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://generativelanguage.googleapis.com/*' => Http::response([
+                'candidates' => [[
+                    'content' => ['parts' => [['text' => 'Sotuv yaxshi. Qoldiqni kuzating.']]],
+                ]],
+                'usageMetadata' => [
+                    'promptTokenCount' => 80,
+                    'candidatesTokenCount' => 24,
+                ],
+            ], 200),
+        ]);
+        config(['sellway.ai.api_key' => 'test-gemini-key']);
+
+        $user = User::factory()->create(['email_verified_at' => now()]);
+        $workspace = $this->workspaceFor($user);
+        $this->connectionFor($workspace, $user);
+        WorkspaceSubscription::create([
+            'workspace_id' => $workspace->id,
+            'plan_code' => 'growth',
+            'analytics_addon' => false,
+            'status' => 'active',
+        ]);
+
+        $this->actingAs($user, 'sanctum')
+            ->withHeaders($this->workspaceHeaders($workspace))
+            ->postJson('/api/analytics/ai', [
+                'question' => 'Qaysi mahsulotga e’tibor beray?',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.answer', 'Sotuv yaxshi. Qoldiqni kuzating.')
+            ->assertJsonPath('data.model', config('sellway.ai.model'))
+            ->assertJsonPath('data.usage.prompt_tokens', 80)
+            ->assertJsonPath('data.usage.output_tokens', 24)
+            ->assertJsonPath('data.usage.used', 1);
+
+        $this->assertDatabaseHas('analytics_ai_usages', [
+            'workspace_id' => $workspace->id,
+            'user_id' => $user->id,
+            'model' => config('sellway.ai.model'),
+            'prompt_tokens' => 80,
+            'output_tokens' => 24,
+        ]);
+    }
+
+    public function test_analytics_ai_monthly_quota_is_enforced_without_calling_gemini(): void
+    {
+        Http::preventStrayRequests();
+
+        $user = User::factory()->create(['email_verified_at' => now()]);
+        $workspace = $this->workspaceFor($user);
+        $this->connectionFor($workspace, $user);
+        WorkspaceSubscription::create([
+            'workspace_id' => $workspace->id,
+            'plan_code' => 'start',
+            'analytics_addon' => true,
+            'status' => 'active',
+        ]);
+
+        foreach (range(1, 25) as $index) {
+            AnalyticsAiUsage::create([
+                'workspace_id' => $workspace->id,
+                'user_id' => $user->id,
+                'model' => 'gemini-test',
+                'period_key' => now($workspace->timezone)->format('Y-m'),
+            ]);
+        }
+
+        $this->actingAs($user, 'sanctum')
+            ->withHeaders($this->workspaceHeaders($workspace))
+            ->postJson('/api/analytics/ai', [
+                'question' => 'Savdolarimni tahlil qil.',
+            ])
+            ->assertStatus(429)
+            ->assertJsonPath('code', 'ai_monthly_limit_reached');
+    }
+
+    public function test_normalizer_converts_official_finance_item_and_product_sku_fields(): void
+    {
+        $user = User::factory()->create(['email_verified_at' => now()]);
+        $workspace = $this->workspaceFor($user);
+        $connection = $this->connectionFor($workspace, $user);
+        $timestamp = now('UTC')->getTimestamp() * 1000;
+
+        $normalizer = app(UzumAnalyticsNormalizer::class);
+        $normalizer->normalize($connection, 'finance_orders', [
+            'orderItems' => [[
+                'id' => 991,
+                'status' => 'TO_WITHDRAW',
+                'date' => $timestamp,
+                'orderId' => 501,
+                'productId' => 101,
+                'sellerSkuCode' => 'sku-code',
+                'productTitle' => 'Normalized product',
+                'skuTitle' => 'Black / L',
+                'sellerPrice' => 85000,
+                'amount' => 2,
+                'amountReturns' => 1,
+                'commission' => 10000,
+                'sellerProfit' => 60000,
+                'purchasePrice' => 30000,
+                'logisticDeliveryFee' => 5000,
+                'cancelled' => 0,
+                'withdrawnProfit' => 55000,
+            ]],
+        ]);
+
+        $normalizer->normalize($connection, 'products', [
+            'productList' => [[
+                'productId' => 101,
+                'title' => 'Normalized product',
+                'category' => 'Clothing',
+                'rating' => 4.7,
+                'skuList' => [[
+                    'skuId' => 303,
+                    'skuTitle' => 'Black / L',
+                    'price' => 85000,
+                    'purchasePrice' => 30000,
+                    'quantityActive' => 7,
+                    'quantityFbs' => 2,
+                    'quantitySold' => 12,
+                    'quantityReturned' => 1,
+                    'quantityDefected' => 0,
+                    'turnover' => 1020000,
+                    'avgdsales' => 1.2,
+                    'rankInfo' => ['rank' => 'A'],
+                ]],
+            ]],
+        ]);
+
+        $this->assertDatabaseHas('analytics_order_items', [
+            'marketplace_connection_id' => $connection->id,
+            'external_item_id' => '991',
+            'order_id' => '501',
+            'product_id' => '101',
+            'quantity' => 2,
+            'returned_quantity' => 1,
+            'seller_price' => 85000,
+            'seller_profit' => 60000,
+        ]);
+
+        $this->assertDatabaseHas('analytics_product_snapshots', [
+            'marketplace_connection_id' => $connection->id,
+            'product_id' => '101',
+            'sku_id' => '303',
+            'marketplace_rank' => 'A',
+            'quantity_active' => 7,
+            'quantity_fbs' => 2,
+            'quantity_sold' => 12,
+        ]);
+    }
+}
