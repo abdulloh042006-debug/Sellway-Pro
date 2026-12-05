@@ -253,6 +253,14 @@ class AnalyticsApiTest extends TestCase
             ->postJson('/api/analytics/ai-consent', [
                 'accepted' => true,
                 'non_confidential_data_confirmed' => true,
+            ])
+            ->assertUnprocessable();
+
+        $this->actingAs($owner, 'sanctum')
+            ->withHeaders($headers)
+            ->postJson('/api/analytics/ai-consent', [
+                'accepted' => true,
+                'non_confidential_data_confirmed' => true,
                 'adult_user_confirmed' => true,
             ])
             ->assertCreated()
