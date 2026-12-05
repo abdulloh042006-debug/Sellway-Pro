@@ -8,6 +8,7 @@ use App\Http\Requests\RegisterRequest;
 use App\Http\Resources\WorkspaceResource;
 use App\Models\User;
 use App\Models\Workspace;
+use App\Services\Telegram\TelegramLinkService;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\Request;
@@ -19,7 +20,7 @@ use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
 {
-    public function register(RegisterRequest $request)
+    public function register(RegisterRequest $request, TelegramLinkService $telegramLinks)
     {
         $data = $request->validated();
 
@@ -56,6 +57,7 @@ class AuthController extends Controller
             'token' => $token,
             'token_type' => 'Bearer',
             'email_verified' => false,
+            'telegram' => $telegramLinks->createFor($user),
             'workspaces' => WorkspaceResource::collection(collect([$workspace])),
         ], 201);
     }
@@ -76,6 +78,7 @@ class AuthController extends Controller
             'token' => $token,
             'token_type' => 'Bearer',
             'email_verified' => $user->hasVerifiedEmail(),
+            'telegram_verified' => $user->telegramAccount()->exists(),
             'workspaces' => WorkspaceResource::collection($user->workspaces),
         ]);
     }
@@ -84,6 +87,7 @@ class AuthController extends Controller
     {
         return response()->json([
             'user' => $request->user(),
+            'telegram_verified' => $request->user()->telegramAccount()->exists(),
             'workspaces' => WorkspaceResource::collection($request->user()->workspaces),
         ]);
     }
@@ -100,7 +104,6 @@ class AuthController extends Controller
         $validated = $request->validate(['email' => ['required', 'email', 'max:255']]);
         Password::sendResetLink(['email' => strtolower(trim($validated['email']))]);
 
-        // Return the same status and body for existing and unknown accounts.
         return response()->json([
             'message' => 'If this email is registered, a password reset link has been sent.',
         ]);

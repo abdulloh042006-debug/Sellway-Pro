@@ -81,3 +81,18 @@ Pagination is zero-indexed. The inspector maps only the response collections/cou
 2. Configure email delivery, PostgreSQL, Redis, queue workers, scheduler, monitoring, backup and key rotation.
 3. Add invitation/member CRUD, billing/plan limits, webhook verification only if supported, and end-to-end frontend integration tests.
 4. Run a live connection test with an authorized seller key and record sanitized response fixtures; no real token or seller data is included in this repo.
+
+## Telegram account verification
+
+The bot runs inside the Laravel web service as an incoming webhook (not a separate polling daemon).
+
+- `POST /api/telegram/webhook` is unauthenticated at the Sanctum level but validates `X-Telegram-Bot-Api-Secret-Token` before handling updates.
+- Signup and authenticated `POST /api/auth/telegram/link` can issue 15-minute Telegram deep links. A 32-byte cryptographically random payload is sent to Telegram; only a SHA-256 hash is stored in `telegram_link_tokens`.
+- `telegram_accounts` enforces one Telegram account per Sellway user and globally unique Telegram user/chat IDs.
+- Webhook updates are deduplicated in `telegram_webhook_updates`. The handler only processes private chats and known bot commands; it does not send unsolicited messages.
+- `/start <payload>` links the account, `/status` reports link state, and `/help` describes the commands.
+- `GET/POST/DELETE /api/auth/telegram/status|link` are Sanctum-protected. `TELEGRAM_REQUIRE_VERIFICATION=true` can gate workspace-scoped endpoints; default false prevents an unconfigured bot from blocking users.
+- `php artisan telegram:webhook:set` registers the webhook at `APP_URL/api/telegram/webhook` using HTTPS and a URL-safe secret. The Render container entrypoint runs this once per service start when all bot secrets are present.
+- `telegram:prune-links` deletes expired link tokens and old webhook update IDs daily.
+
+Do not use scheduled random chat messages or synthetic keepalive traffic to bypass Render Free spin-down. A real inbound Telegram webhook wakes the web service; continuous availability requires an always-on plan.

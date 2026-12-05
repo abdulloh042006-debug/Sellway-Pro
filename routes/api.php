@@ -3,8 +3,13 @@
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\EmailVerificationController;
 use App\Http\Controllers\Api\MarketplaceConnectionController;
+use App\Http\Controllers\Api\TelegramLinkController;
+use App\Http\Controllers\Api\TelegramWebhookController;
 use App\Http\Controllers\Api\WorkspaceController;
 use Illuminate\Support\Facades\Route;
+
+Route::post('/telegram/webhook', TelegramWebhookController::class)
+    ->middleware('throttle:120,1');
 
 Route::prefix('auth')->group(function () {
     Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:5,1');
@@ -12,7 +17,6 @@ Route::prefix('auth')->group(function () {
     Route::post('/forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:5,1');
     Route::post('/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:5,1');
 
-    // Signed, expiring email URLs must work without a pre-existing bearer token.
     Route::get('/email/verify/{id}/{hash}', [EmailVerificationController::class, 'verify'])
         ->middleware(['signed', 'throttle:6,1'])
         ->name('verification.verify');
@@ -20,7 +24,12 @@ Route::prefix('auth')->group(function () {
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('/me', [AuthController::class, 'me']);
         Route::post('/logout', [AuthController::class, 'logout']);
-        Route::post('/email/verification-notification', [EmailVerificationController::class, 'resend'])->middleware('throttle:6,1');
+        Route::post('/email/verification-notification', [EmailVerificationController::class, 'resend'])
+            ->middleware('throttle:6,1');
+
+        Route::get('/telegram/status', [TelegramLinkController::class, 'status']);
+        Route::post('/telegram/link', [TelegramLinkController::class, 'store'])->middleware('throttle:3,1');
+        Route::delete('/telegram/link', [TelegramLinkController::class, 'destroy']);
     });
 });
 
@@ -28,7 +37,7 @@ Route::middleware(['auth:sanctum', 'throttle:120,1'])->group(function () {
     Route::get('/workspaces', [WorkspaceController::class, 'index']);
     Route::post('/workspaces', [WorkspaceController::class, 'store'])->middleware(['verified', 'throttle:10,1']);
 
-    Route::middleware(['verified', 'workspace.resolve'])->group(function () {
+    Route::middleware(['verified', 'telegram.verified', 'workspace.resolve'])->group(function () {
         Route::get('/workspace/members', [WorkspaceController::class, 'members']);
 
         Route::prefix('marketplaces/uzum')->group(function () {

@@ -127,3 +127,45 @@ Feature tests cover registration, login/logout (including another device's token
 ## Security boundaries
 
 No real Uzum API key, seller account data, customer data or order export is included in this repository. API token values are not included in queue payloads, logs, resources or this ZIP. Do not commit `.env`, SQLite production databases, backups or secrets.
+
+## Telegram account verification bot
+
+The Telegram bot is part of the Laravel API and uses an **incoming Telegram webhook**. It is not a separate polling daemon and does not send unsolicited messages.
+
+### User flow
+
+1. After registration, the API includes a private Telegram deep link when both the bot token and username are configured.
+2. The user opens the link and presses **Start** in the bot's private chat.
+3. The webhook validates Telegram's secret header, consumes the short-lived one-time token and links the Telegram user ID to the Sellway account.
+4. `/status` checks the link; `/help` lists supported bot commands.
+5. Authenticated API endpoints expose `GET /api/auth/telegram/status`, `POST /api/auth/telegram/link`, and `DELETE /api/auth/telegram/link`.
+
+The deep-link payload is generated from 32 cryptographically random bytes. Only its SHA-256 hash is stored, and the link expires after 15 minutes. A Telegram identity cannot be attached to multiple Sellway users. The webhook route is protected with `X-Telegram-Bot-Api-Secret-Token`; duplicate Telegram update IDs are deduplicated.
+
+### Configure Telegram
+
+1. Create a bot with Telegram's official `@BotFather` and copy its bot token.
+2. On the Render service, set `TELEGRAM_BOT_TOKEN` to that token and `TELEGRAM_BOT_USERNAME` to the bot username without the leading `@`.
+3. Generate a 64-character URL-safe webhook secret, e.g. with `php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"`, and set it as `TELEGRAM_WEBHOOK_SECRET`.
+4. Set `TELEGRAM_REQUIRE_VERIFICATION=true` only after the webhook and bot credentials are configured. It defaults to false so an unconfigured bot cannot lock users out.
+5. Deploy/restart the service. The container startup runs `php artisan telegram:webhook:set` and registers `https://<Render-service>/api/telegram/webhook`.
+
+Never put the Telegram token in Git, frontend variables, chat messages, or source code. Add it only as a secret environment value in Render.
+
+### Render: one container for web + bot + background work
+
+`Dockerfile`, `docker/` and `render.yaml` define one Render Docker Web Service containing Nginx/PHP-FPM, Laravel's Telegram webhook, the database queue worker, and Laravel scheduler under Supervisor. No separate Telegram polling process is required.
+
+Before applying the Blueprint, provide:
+
+- `APP_KEY`: generate locally with `php artisan key:generate --show` and add the output as a Render secret.
+- `DB_URL`: a persistent PostgreSQL connection string. Render Free service filesystems are ephemeral; do not use SQLite for deployed production data. A Free Render Postgres database also expires after its 30-day trial window, so use an appropriate persistent database.
+- `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET`.
+- `FRONTEND_URL` and `FRONTEND_ORIGINS`: the real separately hosted React frontend URL(s).
+- SMTP mail settings for real email verification and password-reset delivery.
+
+The existing repository currently contains the Laravel backend and Laravel's default welcome page, **not the separate React/Vite Sellway dashboard**. The Docker image compiles the included Laravel Vite assets, but does not claim to deploy the missing React frontend.
+
+### Render Free sleep behavior
+
+Render Free Web Services can spin down after 15 minutes without inbound traffic. The first real request/webhook wakes the service and can incur a cold start. This webhook-based bot wakes the API when Telegram actually delivers an update. It deliberately does not send random Telegram messages or artificial network pings to keep a free service awake. Continuous, low-latency bot delivery requires an always-on paid Web Service/worker and a persistent database.

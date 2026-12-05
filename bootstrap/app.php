@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\RequireTelegramVerification;
 use App\Http\Middleware\RequireWorkspaceRole;
 use App\Http\Middleware\ResolveCurrentWorkspace;
 use Illuminate\Foundation\Application;
@@ -15,9 +16,14 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Render terminates TLS before forwarding requests to this container.
+        // Trust the platform proxy so forwarded HTTPS host/scheme are used for signed URLs.
+        $middleware->trustProxies(at: '*');
+
         $middleware->alias([
             'workspace.resolve' => ResolveCurrentWorkspace::class,
             'workspace.role' => RequireWorkspaceRole::class,
+            'telegram.verified' => RequireTelegramVerification::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

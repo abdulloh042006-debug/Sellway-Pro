@@ -16,4 +16,11 @@ return [
         'page_size' => (int) env('UZUM_PAGE_SIZE', 50),
         'max_pages_per_run' => (int) env('UZUM_MAX_PAGES_PER_RUN', 500),
     ],
+    'telegram' => [
+        'bot_token' => env('TELEGRAM_BOT_TOKEN'),
+        'bot_username' => env('TELEGRAM_BOT_USERNAME'),
+        'webhook_secret' => env('TELEGRAM_WEBHOOK_SECRET'),
+        'link_ttl_minutes' => (int) env('TELEGRAM_LINK_TTL_MINUTES', 15),
+        'require_verification' => (bool) env('TELEGRAM_REQUIRE_VERIFICATION', false),
+    ],
 ];

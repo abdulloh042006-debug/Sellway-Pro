@@ -18,3 +18,6 @@ Schedule::command('sanctum:prune-expired --hours=24')
 
 Schedule::command('auth:clear-resets')
     ->everyFifteenMinutes();
+
+Schedule::command('telegram:prune-links')
+    ->dailyAt('03:20');
