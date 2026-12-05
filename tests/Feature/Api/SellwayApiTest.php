@@ -60,7 +60,7 @@ class SellwayApiTest extends TestCase
             'HTTP_ACCESS_CONTROL_REQUEST_METHOD' => 'POST',
             'HTTP_ACCESS_CONTROL_REQUEST_HEADERS' => 'authorization,content-type,x-workspace-id',
         ])
-            ->assertOk()
+            ->assertNoContent()
             ->assertHeader('access-control-allow-origin', 'http://localhost:4173');
     }
 
