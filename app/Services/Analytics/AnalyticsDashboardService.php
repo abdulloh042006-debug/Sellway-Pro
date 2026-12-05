@@ -156,6 +156,8 @@ class AnalyticsDashboardService
                 'calculated_contribution_profit_uzs' => 'revenue minus purchase cost, commission and logistics; does not include every possible operating expense',
                 'abc_xyz' => 'ABC is based on revenue share; XYZ is based on daily sales variability for the selected period',
                 'market_data' => 'Competitor and category-market estimates require a separate market-data provider',
+                'categories' => 'category turnover and sold units are provider-reported SKU totals; Uzum API schema does not specify the reporting period, so do not treat them as selected-period revenue',
+                'stock_alerts' => 'stock is the sum of Uzum quantityActive (active warehouse units) and quantityFbs (seller-fulfilled available units); both source counts are retained separately on the product snapshot',
             ],
         ];
     }
