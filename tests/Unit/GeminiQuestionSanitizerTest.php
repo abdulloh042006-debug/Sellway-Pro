@@ -21,6 +21,31 @@ class GeminiQuestionSanitizerTest extends TestCase
         $this->assertSame(3, substr_count($sanitized, '[REDACTED]'));
     }
 
+    public function test_nested_analytics_context_strings_are_sanitized(): void
+    {
+        $sanitizer = new GeminiQuestionSanitizer;
+
+        $context = $sanitizer->sanitizeContext([
+            'top_products' => [[
+                'title' => 'Special offer buyer@example.test',
+                'sku_title' => 'SKU +998901234567',
+                'units' => 12,
+            ]],
+            'summary' => ['revenue_uzs' => 150000],
+        ]);
+
+        $this->assertStringNotContainsString(
+            'buyer@example.test',
+            $context['top_products'][0]['title']
+        );
+        $this->assertStringNotContainsString(
+            '+998901234567',
+            $context['top_products'][0]['sku_title']
+        );
+        $this->assertSame(12, $context['top_products'][0]['units']);
+        $this->assertSame(150000, $context['summary']['revenue_uzs']);
+    }
+
     public function test_ordinary_business_questions_are_preserved(): void
     {
         $sanitizer = new GeminiQuestionSanitizer;
