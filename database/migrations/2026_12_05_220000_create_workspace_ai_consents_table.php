@@ -14,6 +14,7 @@ return new class extends Migration
             $table->foreignId('accepted_by_user_id')->constrained('users')->cascadeOnDelete();
             $table->string('terms_version', 64);
             $table->boolean('non_confidential_data_confirmed')->default(false);
+            $table->boolean('adult_user_confirmed')->default(false);
             $table->timestamp('accepted_at');
             $table->timestamps();
         });
