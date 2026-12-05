@@ -312,7 +312,7 @@ class AnalyticsApiTest extends TestCase
             5,
             AnalyticsExpenseItem::query()
                 ->where('workspace_id', $workspace->id)
-                ->whereBetween('event_date', [$date, $date])
+                ->whereDate('event_date', $date)
                 ->count()
         );
 
@@ -385,7 +385,6 @@ class AnalyticsApiTest extends TestCase
             'workspace_id' => $workspace->id,
             'marketplace_connection_id' => $connection->id,
             'external_payment_id' => 'expense-confirmed-1',
-            'event_date' => $date,
             'status' => 'CONFIRMED',
             'payment_type' => 'OUTCOME',
         ]);
@@ -393,10 +392,19 @@ class AnalyticsApiTest extends TestCase
             1,
             AnalyticsExpenseItem::query()
                 ->where('workspace_id', $workspace->id)
-                ->whereBetween('event_date', [$date, $date])
+                ->whereDate('event_date', $date)
                 ->where('status', 'CONFIRMED')
                 ->where('payment_type', 'OUTCOME')
                 ->count()
+        );
+
+        $this->assertSame(
+            $date,
+            AnalyticsExpenseItem::query()
+                ->where('external_payment_id', 'expense-confirmed-1')
+                ->firstOrFail()
+                ->event_date
+                ->toDateString()
         );
 
         $this->actingAs($user, 'sanctum')
