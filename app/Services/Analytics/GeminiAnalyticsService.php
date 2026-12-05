@@ -51,7 +51,6 @@ class GeminiAnalyticsService
                 ]],
             ]],
             'generationConfig' => [
-                'temperature' => 0.25,
                 'maxOutputTokens' => (int) config('sellway.ai.max_output_tokens', 1200),
             ],
         ];
