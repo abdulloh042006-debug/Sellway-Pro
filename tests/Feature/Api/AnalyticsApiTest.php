@@ -241,7 +241,10 @@ class AnalyticsApiTest extends TestCase
 
         $this->actingAs($member, 'sanctum')
             ->withHeaders($headers)
-            ->postJson('/api/analytics/ai-consent', ['accepted' => true])
+            ->postJson('/api/analytics/ai-consent', [
+                'accepted' => true,
+                'non_confidential_data_confirmed' => true,
+            ])
             ->assertForbidden();
 
         $this->actingAs($owner, 'sanctum')
@@ -332,6 +335,7 @@ class AnalyticsApiTest extends TestCase
             'workspace_id' => $workspace->id,
             'accepted_by_user_id' => $user->id,
             'terms_version' => config('sellway.ai.terms_version'),
+            'non_confidential_data_confirmed' => true,
             'accepted_at' => now(),
         ]);
 
