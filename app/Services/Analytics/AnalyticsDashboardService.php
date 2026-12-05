@@ -224,6 +224,34 @@ class AnalyticsDashboardService
         return $this->ordersQuery($workspace, $from, $to, $connectionId)->orderBy('id');
     }
 
+    public function expenseItemsQuery(
+        Workspace $workspace,
+        Carbon $from,
+        Carbon $to,
+        ?int $connectionId = null,
+        ?string $status = null,
+        ?string $paymentType = null,
+    ): Builder {
+        return AnalyticsExpenseItem::query()
+            ->where('workspace_id', $workspace->id)
+            ->whereBetween('event_date', [$from->toDateString(), $to->toDateString()])
+            ->when($connectionId, fn (Builder $query) => $query->where('marketplace_connection_id', $connectionId))
+            ->when($status, fn (Builder $query) => $query->where('status', $status))
+            ->when($paymentType, fn (Builder $query) => $query->where('payment_type', $paymentType))
+            ->orderByDesc('event_at')
+            ->orderByDesc('id');
+    }
+
+    public function expenseExportQuery(
+        Workspace $workspace,
+        Carbon $from,
+        Carbon $to,
+        ?int $connectionId = null,
+    ): Builder {
+        return $this->expenseItemsQuery($workspace, $from, $to, $connectionId)
+            ->orderBy('id');
+    }
+
     private function latestSnapshotsQuery(Workspace $workspace, ?int $connectionId): Builder
     {
         return AnalyticsProductSnapshot::query()
