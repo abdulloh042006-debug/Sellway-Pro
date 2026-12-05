@@ -243,6 +243,7 @@ class AnalyticsController extends Controller
         $hasCurrentConsent = WorkspaceAiConsent::query()
             ->where('workspace_id', $workspace->id)
             ->where('terms_version', $requiredTermsVersion)
+            ->where('non_confidential_data_confirmed', true)
             ->exists();
 
         if (! $hasCurrentConsent) {
