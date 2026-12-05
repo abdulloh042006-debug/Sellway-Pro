@@ -251,7 +251,7 @@ class AnalyticsDashboardService
         ?int $connectionId = null,
     ): Builder {
         return $this->expenseItemsQuery($workspace, $from, $to, $connectionId)
-            ->orderBy('id');
+            ->reorder('id');
     }
 
     private function latestSnapshotsQuery(Workspace $workspace, ?int $connectionId): Builder
