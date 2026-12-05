@@ -15,12 +15,13 @@ class UzumPayloadSanitizerTest extends TestCase
             'orderId' => 123,
             'sellerSkuCode' => 'SKU-1',
             'productTitle' => 'Sample product',
-            'recipient' => [
-                'firstName' => 'Buyer',
-                'phoneNumber' => '+998900000000',
+            'deliveryInfo' => [
+                'customerFullname' => 'Private buyer',
+                'customerPhone' => '+998900000000',
+                'deliveryAddress' => 'Private address',
+                'deliveryComment' => 'Call me at +998900000000',
             ],
             'customer_email' => 'buyer@example.test',
-            'deliveryAddress' => 'Private address',
             'items' => [[
                 'productId' => 55,
                 'quantity' => 2,
