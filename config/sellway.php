@@ -1,0 +1,82 @@
+<?php
+
+return [
+    'plans' => [
+        'start' => [
+            'name' => 'Sellway Start',
+            'price_uzs' => 100000,
+            'history_days' => 0,
+            'ai_requests_monthly' => 0,
+            'features' => [
+                'own_shop' => true,
+                'analytics' => false,
+                'ai_analyst' => false,
+                'abc_xyz' => false,
+                'stock_intelligence' => false,
+                'exports' => false,
+                'market_intelligence' => false,
+                'advanced_ai' => false,
+            ],
+            'limits' => ['shops' => 1, 'team_members' => 2],
+        ],
+        'growth' => [
+            'name' => 'Sellway Growth',
+            'price_uzs' => 250000,
+            'history_days' => 90,
+            'ai_requests_monthly' => 100,
+            'features' => [
+                'own_shop' => true,
+                'analytics' => true,
+                'ai_analyst' => true,
+                'abc_xyz' => true,
+                'stock_intelligence' => true,
+                'exports' => true,
+                'market_intelligence' => false,
+                'advanced_ai' => false,
+            ],
+            'limits' => ['shops' => 3, 'team_members' => 5],
+        ],
+        'business' => [
+            'name' => 'Sellway Business',
+            'price_uzs' => 400000,
+            'history_days' => 365,
+            'ai_requests_monthly' => 400,
+            'features' => [
+                'own_shop' => true,
+                'analytics' => true,
+                'ai_analyst' => true,
+                'abc_xyz' => true,
+                'stock_intelligence' => true,
+                'exports' => true,
+                'market_intelligence' => false,
+                'advanced_ai' => true,
+            ],
+            'limits' => ['shops' => 10, 'team_members' => 20],
+        ],
+    ],
+
+    'addons' => [
+        'analytics' => [
+            'name' => 'Analytics qo‘shimchasi',
+            'price_uzs' => 50000,
+            'history_days' => 30,
+            'ai_requests_monthly' => 25,
+            'features' => [
+                'analytics' => true,
+                'ai_analyst' => true,
+                'abc_xyz' => true,
+                'stock_intelligence' => true,
+                'exports' => true,
+            ],
+        ],
+    ],
+
+    'ai' => [
+        'api_key' => env('GEMINI_API_KEY'),
+        'base_url' => env('GEMINI_API_BASE_URL', 'https://generativelanguage.googleapis.com/v1beta'),
+        'model' => env('GEMINI_MODEL', 'gemini-4-hydrogen'),
+        'advanced_model' => env('GEMINI_ADVANCED_MODEL', 'gemini-4-carbon'),
+        'max_output_tokens' => (int) env('GEMINI_MAX_OUTPUT_TOKENS', 1200),
+        'timeout_seconds' => (int) env('GEMINI_TIMEOUT_SECONDS', 40),
+    ],
+];
