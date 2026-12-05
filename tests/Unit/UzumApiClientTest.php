@@ -5,7 +5,7 @@ namespace Tests\Unit;
 use App\Services\Uzum\UzumApiClient;
 use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Support\Facades\Http;
-use PHPUnit\Framework\TestCase;
+use Tests\TestCase;
 
 class UzumApiClientTest extends TestCase
 {
