@@ -29,6 +29,11 @@ class SubscriptionController extends Controller
         $plan = config('sellway.plans.'.$subscription->plan_code)
             ?? config('sellway.plans.start');
         $addon = $subscription->analytics_addon ? config('sellway.addons.analytics') : null;
+        $historyDays = max(
+            1,
+            (int) ($plan['history_days'] ?? 1),
+            (int) ($addon['history_days'] ?? 0),
+        );
 
         return response()->json([
             'data' => [
@@ -38,6 +43,7 @@ class SubscriptionController extends Controller
                 'status' => $subscription->status,
                 'active' => $subscription->isActive(),
                 'price_uzs' => (int) $plan['price_uzs'] + (int) ($addon['price_uzs'] ?? 0),
+                'history_days' => $historyDays,
                 'trial_ends_at' => $subscription->trial_ends_at,
                 'valid_until' => $subscription->valid_until,
                 'features' => array_replace($plan['features'] ?? [], $addon['features'] ?? []),
