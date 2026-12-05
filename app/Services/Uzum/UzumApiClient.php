@@ -30,7 +30,7 @@ class UzumApiClient
      * Uzum pages are zero-indexed. shopIds uses OpenAPI style=form, explode=false,
      * therefore it must be serialized as one comma-separated query value.
      */
-    public function page(string $resource, string $shopId, int $page = 0, int $size = 50): array
+    public function page(string $resource, string $shopId, int $page = 0, int $size = 50, ?int $dateFromMs = null, ?int $dateToMs = null): array
     {
         abort_unless($page >= 0, 422, 'Page must be zero or greater.');
         $maxSize = $resource === 'stocks' ? 100 : ($resource === 'orders' ? 50 : 100);
@@ -44,11 +44,34 @@ class UzumApiClient
             'orders' => $this->get('/v2/fbs/orders', $pagination + [
                 'shopIds' => $this->shopIds($shopId),
                 'status' => 'CREATED',
-            ]),
-            'finance_orders' => $this->get('/v1/finance/orders', $pagination + ['shopIds' => $this->shopIds($shopId)]),
-            'finance_expenses' => $this->get('/v1/finance/expenses', $pagination + ['shopIds' => $this->shopIds($shopId)]),
+            ] + $this->dateRange($dateFromMs, $dateToMs)),
+            'finance_orders' => $this->get('/v1/finance/orders', $pagination + [
+                'shopIds' => $this->shopIds($shopId),
+            ] + $this->dateRange($dateFromMs, $dateToMs)),
+            'finance_expenses' => $this->get('/v1/finance/expenses', $pagination + [
+                'shopIds' => $this->shopIds($shopId),
+            ] + $this->dateRange($dateFromMs, $dateToMs)),
             default => throw new UzumApiException('unsupported_resource', 'Unsupported Uzum read resource.'),
         };
+    }
+
+    /**
+     * Uzum date filters are Unix timestamps in milliseconds.
+     *
+     * @return array{dateFrom?:int,dateTo?:int}
+     */
+    private function dateRange(?int $dateFromMs, ?int $dateToMs): array
+    {
+        if ($dateFromMs === null || $dateToMs === null) {
+            return [];
+        }
+
+        abort_unless($dateFromMs > 0 && $dateToMs >= $dateFromMs, 422, 'Invalid Uzum date range.');
+
+        return [
+            'dateFrom' => $dateFromMs,
+            'dateTo' => $dateToMs,
+        ];
     }
 
     private function shopIds(string $shopId): string
