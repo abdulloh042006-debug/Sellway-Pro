@@ -202,6 +202,7 @@ class AnalyticsApiTest extends TestCase
             ->assertJsonPath('data.summary.active_stock', 4)
             ->assertJsonPath('data.summary.fbs_stock', 2)
             ->assertJsonPath('data.data_status.market_data', 'not_connected');
+        $this->assertStringContainsString('does not specify the reporting period', $response->json('data.metric_notes.categories'));
     }
 
     public function test_analytics_endpoints_do_not_allow_another_workspace_to_be_selected(): void
