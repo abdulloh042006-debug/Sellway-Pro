@@ -497,6 +497,8 @@ class SellwayApiTest extends TestCase
             UzumApiClient::BASE_URL.'/v1/product/shop/42*' => Http::response([
                 'productList' => [['productId' => 42]],
                 'totalProductsAmount' => 1,
+                'recipient' => ['name' => 'Private buyer', 'phoneNumber' => '+998900000000'],
+                'customer_email' => 'private@example.test',
             ], 200),
         ]);
 
@@ -507,6 +509,11 @@ class SellwayApiTest extends TestCase
             'record_type' => 'products',
             'external_key' => 'page:0',
         ]);
+
+        $storedPayload = MarketplaceRecord::query()->firstOrFail()->payload;
+        $this->assertArrayNotHasKey('recipient', $storedPayload);
+        $this->assertArrayNotHasKey('customer_email', $storedPayload);
+        $this->assertStringNotContainsString('+998900000000', json_encode($storedPayload));
         $this->assertSame('succeeded', $run->fresh()->status);
         $this->assertSame(1, MarketplaceRecord::count());
 
