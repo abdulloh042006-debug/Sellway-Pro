@@ -242,6 +242,50 @@ class SellwayApiTest extends TestCase
         $this->assertDatabaseCount('marketplace_connections', 0);
     }
 
+    public function test_uzum_token_permission_and_rate_limit_errors_are_actionable(): void
+    {
+        $this->withoutMiddleware(ThrottleRequests::class);
+        $user = User::factory()->create(['email_verified_at' => now()]);
+        $workspace = $this->workspaceFor($user);
+
+        Http::fake(function (ClientRequest $request) {
+            $token = $request->header('Authorization')[0] ?? '';
+
+            return match ($token) {
+                'uzum-invalid-token-123456789' => Http::response([], 401),
+                'uzum-no-permissions-12345678' => Http::response([], 403),
+                default => Http::response([], 429, ['Retry-After' => '30']),
+            };
+        });
+
+        $headers = ['X-Workspace-ID' => (string) $workspace->id];
+
+        $this->actingAs($user, 'sanctum')
+            ->withHeaders($headers)
+            ->postJson('/api/marketplaces/uzum/discover', [
+                'api_token' => 'uzum-invalid-token-123456789',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonPath('code', 'invalid_api_token');
+
+        $this->actingAs($user, 'sanctum')
+            ->withHeaders($headers)
+            ->postJson('/api/marketplaces/uzum/discover', [
+                'api_token' => 'uzum-no-permissions-12345678',
+            ])
+            ->assertForbidden()
+            ->assertJsonPath('code', 'insufficient_permissions');
+
+        $this->actingAs($user, 'sanctum')
+            ->withHeaders($headers)
+            ->postJson('/api/marketplaces/uzum/discover', [
+                'api_token' => 'uzum-rate-limited-123456789',
+            ])
+            ->assertStatus(429)
+            ->assertHeader('Retry-After', '30')
+            ->assertJsonPath('code', 'rate_limited');
+    }
+
     public function test_start_plan_enforces_shop_limit_and_rejects_duplicate_shop(): void
     {
         $this->withoutMiddleware(ThrottleRequests::class);
