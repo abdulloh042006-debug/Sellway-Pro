@@ -188,7 +188,7 @@ class AnalyticsApiTest extends TestCase
             'last_seen_at' => now(),
         ]);
 
-        $this->actingAs($user, 'sanctum')
+        $response = $this->actingAs($user, 'sanctum')
             ->withHeaders($this->workspaceHeaders($workspace))
             ->getJson('/api/analytics/overview?from='.$analyticsDate.'&to='.$analyticsDate)
             ->assertOk()
