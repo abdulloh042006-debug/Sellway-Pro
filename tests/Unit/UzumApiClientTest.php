@@ -18,14 +18,13 @@ class UzumApiClientTest extends TestCase
 
         $client = new UzumApiClient('read-only-uzum-api-token-123456789');
 
-        foreach (['stocks', 'orders', 'finance_orders', 'finance_expenses'] as $resource) {
+        foreach (['orders', 'finance_orders', 'finance_expenses'] as $resource) {
             $client->page($resource, '12345', 2, 25);
         }
 
-        Http::assertSentCount(4);
+        Http::assertSentCount(3);
 
         foreach ([
-            '/v3/fbs/sku/stocks',
             '/v2/fbs/orders',
             '/v1/finance/orders',
             '/v1/finance/expenses',
@@ -42,6 +41,28 @@ class UzumApiClientTest extends TestCase
                     && ! str_starts_with((string) ($request->header('Authorization')[0] ?? ''), 'Bearer ');
             });
         }
+    }
+
+    public function test_stocks_endpoint_uses_only_documented_pagination_parameters(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake([
+            UzumApiClient::BASE_URL.'/*' => Http::response([], 200),
+        ]);
+
+        (new UzumApiClient('read-only-uzum-api-token-123456789'))
+            ->page('stocks', '12345', 2, 25);
+
+        Http::assertSent(function (ClientRequest $request): bool {
+            $parts = parse_url($request->url());
+            parse_str($parts['query'] ?? '', $query);
+
+            return str_ends_with($parts['path'] ?? '', '/v3/fbs/sku/stocks')
+                && ($query['page'] ?? null) === '2'
+                && ($query['size'] ?? null) === '25'
+                && ! array_key_exists('shopIds', $query)
+                && $request->hasHeader('Authorization', 'read-only-uzum-api-token-123456789');
+        });
     }
 
     public function test_product_endpoint_keeps_shop_id_in_path(): void
