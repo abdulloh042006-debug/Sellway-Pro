@@ -326,6 +326,70 @@ class AnalyticsApiTest extends TestCase
         );
     }
 
+    public function test_expense_endpoint_filters_payments_and_csv_export_escapes_formula_text(): void
+    {
+        $user = User::factory()->create(['email_verified_at' => now()]);
+        $workspace = $this->workspaceFor($user);
+        $connection = $this->connectionFor($workspace, $user);
+        WorkspaceSubscription::create([
+            'workspace_id' => $workspace->id,
+            'plan_code' => 'growth',
+            'analytics_addon' => false,
+            'status' => 'active',
+        ]);
+
+        $date = now('Asia/Tashkent')->toDateString();
+
+        AnalyticsExpenseItem::create([
+            'workspace_id' => $workspace->id,
+            'marketplace_connection_id' => $connection->id,
+            'external_payment_id' => 'expense-confirmed-1',
+            'event_at' => now(),
+            'event_date' => $date,
+            'name' => '=HYPERLINK("https://example.test","open")',
+            'source' => 'Seller cabinet',
+            'shop_id' => $connection->shop_id,
+            'payment_price' => 35000,
+            'amount' => 1,
+            'status' => 'CONFIRMED',
+            'payment_type' => 'OUTCOME',
+            'last_seen_at' => now(),
+        ]);
+
+        AnalyticsExpenseItem::create([
+            'workspace_id' => $workspace->id,
+            'marketplace_connection_id' => $connection->id,
+            'external_payment_id' => 'expense-pending-2',
+            'event_at' => now(),
+            'event_date' => $date,
+            'name' => 'Pending expense',
+            'source' => 'Seller cabinet',
+            'shop_id' => $connection->shop_id,
+            'payment_price' => 12000,
+            'amount' => 1,
+            'status' => 'CREATED',
+            'payment_type' => 'OUTCOME',
+            'last_seen_at' => now(),
+        ]);
+
+        $this->actingAs($user, 'sanctum')
+            ->withHeaders($this->workspaceHeaders($workspace))
+            ->getJson('/api/analytics/expenses?from='.$date.'&to='.$date.'&status=CONFIRMED&type=OUTCOME')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('data.0.payment_id', 'expense-confirmed-1')
+            ->assertJsonPath('data.0.payment_price', 35000)
+            ->assertJsonPath('data.0.status', 'CONFIRMED');
+
+        $csv = $this->actingAs($user, 'sanctum')
+            ->withHeaders($this->workspaceHeaders($workspace))
+            ->get('/api/analytics/export?type=expenses&from='.$date.'&to='.$date)
+            ->assertOk()
+            ->assertHeader('content-type', 'text/csv; charset=UTF-8');
+
+        $this->assertStringContainsString("'=HYPERLINK", $csv->streamedContent());
+    }
+
     public function test_analytics_endpoints_do_not_allow_another_workspace_to_be_selected(): void
     {
         $owner = User::factory()->create(['email_verified_at' => now()]);
