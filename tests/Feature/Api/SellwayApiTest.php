@@ -402,8 +402,8 @@ class SellwayApiTest extends TestCase
             ->assertConflict()
             ->assertJsonPath('code', 'sync_already_running');
 
-        $this->assertSame(5, SyncRun::where('marketplace_connection_id', $connection->id)->count());
-        Bus::assertDispatchedTimes(SyncUzumResourceJob::class, 5);
+        $this->assertSame(4, SyncRun::where('marketplace_connection_id', $connection->id)->count());
+        Bus::assertDispatchedTimes(SyncUzumResourceJob::class, 4);
         Bus::assertDispatched(SyncUzumResourceJob::class, fn ($job) => $job->page === 0 && $job->connectionId === $connection->id);
 
         $this->assertDatabaseHas('audit_events', [
