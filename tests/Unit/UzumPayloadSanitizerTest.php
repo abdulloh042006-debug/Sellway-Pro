@@ -9,7 +9,7 @@ class UzumPayloadSanitizerTest extends TestCase
 {
     public function test_nested_customer_personal_data_is_removed_and_business_data_is_preserved(): void
     {
-        $sanitizer = new UzumPayloadSanitizer();
+        $sanitizer = new UzumPayloadSanitizer;
 
         $result = $sanitizer->sanitize([
             'orderId' => 123,
