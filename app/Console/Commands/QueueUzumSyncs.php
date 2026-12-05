@@ -1,12 +1,12 @@
 <?php
 
-namespace App\\Console\\Commands;
+namespace App\Console\Commands;
 
-use App\\Jobs\\SyncUzumResourceJob;
-use App\\Models\\MarketplaceConnection;
-use App\\Models\\SyncRun;
-use Illuminate\\Console\\Command;
-use Illuminate\\Support\\Facades\\DB;
+use App\Jobs\SyncUzumResourceJob;
+use App\Models\MarketplaceConnection;
+use App\Models\SyncRun;
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
 
 class QueueUzumSyncs extends Command
 {
