@@ -694,6 +694,29 @@ class SellwayApiTest extends TestCase
         $this->travelBack();
     }
 
+    public function test_scheduled_sync_respects_minimum_interval_after_success(): void
+    {
+        Bus::fake();
+        $user = User::factory()->create(['email_verified_at' => now()]);
+        $workspace = $this->workspaceFor($user);
+        $connection = MarketplaceConnection::create([
+            'workspace_id' => $workspace->id,
+            'provider' => 'uzum',
+            'name' => 'Recently Synced Store',
+            'shop_id' => '1003',
+            'api_token' => 'uzum-demo-token-value-that-is-not-real-333444',
+            'status' => 'connected',
+            'is_read_only' => true,
+            'last_successful_sync_at' => now()->subMinutes(20),
+            'created_by' => $user->id,
+        ]);
+
+        Artisan::call('sellway:sync-scheduled');
+
+        $this->assertSame(0, SyncRun::where('marketplace_connection_id', $connection->id)->count());
+        Bus::assertNothingDispatched();
+    }
+
     public function test_operator_can_sync_but_cannot_test_or_delete_connections(): void
     {
         Bus::fake();
