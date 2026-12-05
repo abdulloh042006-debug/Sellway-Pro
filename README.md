@@ -102,7 +102,7 @@ Uzum credentials are **not** an application-wide secret and are never requested 
 
 1. In Sellway, open the current workspace's **Marketplace connections → Uzum Market → Connect shop**.
 2. Open the seller's own [Uzum Seller cabinet](https://seller.uzum.uz/) in a separate tab and sign in as the shop owner or an authorized user.
-3. In the cabinet, open **API keys** (the menu may show «Ключи API»), create a key, and select only the required shop(s). When the cabinet offers permission choices, choose read-only access. Copy the key immediately; the full value may only be shown once.
+3. In the cabinet, open **My Profile / Мой профиль → API keys / Ключи API** (the exact menu placement can change), then choose **Create key / Создать ключ**. Select only the shop(s) this Sellway workspace should access. Choose **read-only / Только чтение** access when the cabinet offers permission choices; Sellway's Uzum integration is read-only and does not need edit permissions. Copy the key immediately; the full value may only be shown once.
 4. Return to the private Sellway connection form, paste the key, and press **Find my shops**. Sellway calls the documented `GET /v1/shops` endpoint and displays only shops that this key can access.
 5. Select the correct shop and save. The token is encrypted at rest, omitted from API responses and logs, and never placed in queued-job payloads. Each permitted shop is connected separately.
 
