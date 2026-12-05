@@ -93,6 +93,30 @@ Routes:
 
 Connection creation re-checks that the selected numeric shop ID is present in the token's `GET /v1/shops` response. Only read-only methods are implemented. There are no price, inventory, order-status, invoice-create, return-create, or other seller mutation endpoints.
 
+
+### Seller onboarding — each user supplies their own Uzum key
+
+Uzum credentials are **not** an application-wide secret and are never requested from the Sellway owner during development. Each seller connects their own shop after registering and signing in:
+
+1. In Sellway, open the current workspace's **Marketplace connections → Uzum Market → Connect shop**.
+2. Open the seller's own [Uzum Seller cabinet](https://seller.uzum.uz/) in a separate tab and sign in as the shop owner or an authorized user.
+3. In the cabinet, open **API keys** (the menu may show «Ключи API»), create a key, and select only the required shop(s). When the cabinet offers permission choices, choose read-only access. Copy the key immediately; the full value may only be shown once.
+4. Return to the private Sellway connection form, paste the key, and press **Find my shops**. Sellway calls the documented `GET /v1/shops` endpoint and displays only shops that this key can access.
+5. Select the correct shop and save. The token is encrypted at rest, omitted from API responses and logs, and never placed in queued-job payloads. Each permitted shop is connected separately.
+
+Official reference: [Uzum Seller OpenAPI Swagger](https://api-seller.uzum.uz/api/seller-openapi/swagger/swagger-ui/swagger-ui/index.html). It documents the `Authorization: API_TOKEN` header (no `Bearer` prefix) and the `GET /v1/shops` discovery call.
+
+Security behavior:
+
+- Discovery validates access but does not persist the submitted token.
+- Saving validates that the selected numeric shop ID appears in the key's own `/v1/shops` response.
+- The app only implements read requests for the seller integration; it does not change prices, listings, order status or stock in Uzum.
+- Do not send the key in email, Telegram, screenshots or ChatGPT messages. Paste it only into the authenticated Sellway connection form.
+- To revoke access, revoke/delete the API key in the Uzum Seller cabinet. Removing the connection in Sellway only removes the local encrypted copy; it does not revoke the Uzum-side key.
+
+If a key fails, the user-facing response distinguishes an invalid key (401), insufficient shop permissions (403) and a temporary upstream rate limit (429).
+
+
 ## Environment variables
 
 See `.env.example`. Important values:
