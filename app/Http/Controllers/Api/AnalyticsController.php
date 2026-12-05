@@ -129,7 +129,7 @@ class AnalyticsController extends Controller
                     'Sotuvchi foydasi UZS', 'Yechilgan foyda UZS',
                 ], ';', '"', '\\');
 
-                $query->chunkById(500, function ($items) use ($output): void {
+                $query->chunkById(500, function ($items) use ($output, $csvGuard): void {
                     foreach ($items as $item) {
                         fputcsv($output, $csvGuard->sanitizeRow([
                             $item->event_date?->toDateString(),
@@ -166,7 +166,7 @@ class AnalyticsController extends Controller
                     ], ';', '"', '\\');
                 }
 
-                $query->chunkById(500, function ($items) use ($output, $type): void {
+                $query->chunkById(500, function ($items) use ($output, $type, $csvGuard): void {
                     foreach ($items as $item) {
                         $stock = (int) $item->quantity_active + (int) $item->quantity_fbs;
                         $dailySales = (float) $item->average_daily_sales;
@@ -213,7 +213,7 @@ class AnalyticsController extends Controller
                             ];
                         }
 
-                        fputcsv($output, $csvGuard->sanitizeRow($row), ';', '"', '\\\\');
+                        fputcsv($output, $csvGuard->sanitizeRow($row), ';', '"', '\\');
                     }
                 });
             }
