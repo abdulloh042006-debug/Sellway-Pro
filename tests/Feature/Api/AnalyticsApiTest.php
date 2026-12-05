@@ -83,7 +83,7 @@ class AnalyticsApiTest extends TestCase
             'snapshot_date' => now('Asia/Tashkent')->toDateString(),
             'product_id' => 'product-export-1',
             'sku_id' => 'sku-export-1',
-            'product_title' => 'Export test product',
+            'product_title' => '=HYPERLINK("https://example.test","open")',
             'sku_title' => 'Black / M',
             'category' => 'Clothing',
             'rating' => 4.8,
@@ -101,11 +101,14 @@ class AnalyticsApiTest extends TestCase
             'last_seen_at' => now(),
         ]);
 
-        $this->actingAs($user, 'sanctum')
+        $response = $this->actingAs($user, 'sanctum')
             ->withHeaders($this->workspaceHeaders($workspace))
-            ->get('/api/analytics/export?type=products')
-            ->assertOk()
+            ->get('/api/analytics/export?type=products');
+
+        $response->assertOk()
             ->assertHeader('content-type', 'text/csv; charset=UTF-8');
+
+        $this->assertStringContainsString("'=HYPERLINK", $response->streamedContent());
     }
 
     public function test_start_plan_cannot_access_paid_analytics_endpoint(): void
