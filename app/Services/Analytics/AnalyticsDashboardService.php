@@ -21,7 +21,8 @@ class AnalyticsDashboardService
         $orders = $this->ordersQuery($workspace, $from, $to, $connectionId);
         $expenses = AnalyticsExpenseItem::query()
             ->where('workspace_id', $workspace->id)
-            ->whereBetween('event_date', [$from->toDateString(), $to->toDateString()])
+            ->whereDate('event_date', '>=', $from->toDateString())
+            ->whereDate('event_date', '<=', $to->toDateString())
             ->when($connectionId, fn (Builder $query) => $query->where('marketplace_connection_id', $connectionId));
 
         $paymentTotals = (clone $expenses)
@@ -234,7 +235,8 @@ class AnalyticsDashboardService
     ): Builder {
         return AnalyticsExpenseItem::query()
             ->where('workspace_id', $workspace->id)
-            ->whereBetween('event_date', [$from->toDateString(), $to->toDateString()])
+            ->whereDate('event_date', '>=', $from->toDateString())
+            ->whereDate('event_date', '<=', $to->toDateString())
             ->when($connectionId, fn (Builder $query) => $query->where('marketplace_connection_id', $connectionId))
             ->when($status, fn (Builder $query) => $query->where('status', $status))
             ->when($paymentType, fn (Builder $query) => $query->where('payment_type', $paymentType))
