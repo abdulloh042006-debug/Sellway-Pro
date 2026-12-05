@@ -140,8 +140,9 @@ For that reason, Sellway requires all of the following before an AI request can 
 
 1. A server operator explicitly enables `GEMINI_ENABLED=true`.
 2. The current workspace owner reads the disclosure and accepts the current `GEMINI_TERMS_VERSION`.
-3. The owner explicitly confirms that the data is demo or otherwise non-confidential.
-4. The workspace has an AI-enabled plan and remaining monthly usage.
+3. The owner explicitly confirms they are at least 18 years old.
+4. The owner explicitly confirms that the data is demo or otherwise non-confidential.
+5. The workspace has an AI-enabled plan and remaining monthly usage.
 
 Consent API (owner only for writes):
 
