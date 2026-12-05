@@ -27,6 +27,34 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Validate Render Blueprint against the official schema
+        run: |
+          python -m pip install --disable-pip-version-check PyYAML jsonschema
+          python - <<'PY'
+          import json
+          import urllib.request
+          import yaml
+          from jsonschema import Draft202012Validator
+
+          schema_url = "https://render.com/schema/render.yaml.json"
+          with urllib.request.urlopen(schema_url, timeout=20) as response:
+              schema = json.load(response)
+          with open("render.yaml", encoding="utf-8") as source:
+              blueprint = yaml.safe_load(source)
+
+          Draft202012Validator.check_schema(schema)
+          errors = sorted(
+              Draft202012Validator(schema).iter_errors(blueprint),
+              key=lambda error: list(map(str, error.absolute_path)),
+          )
+          if errors:
+              for error in errors:
+                  path = ".".join(map(str, error.absolute_path)) or "<root>"
+                  print(f"{path}: {error.message}")
+              raise SystemExit(1)
+          print("Render Blueprint schema validation passed.")
+          PY
+
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
         with:
