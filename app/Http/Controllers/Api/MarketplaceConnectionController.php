@@ -209,7 +209,7 @@ class MarketplaceConnectionController extends Controller
 
         // Serialize manual sync requests for this connection and refuse duplicate
         // queued/running batches before placing more work on the free queue worker.
-        $created = DB::transaction(function () use ($workspace, $model): ?array {
+        $created = DB::transaction(function () use ($workspace, $model, $syncWindow): ?array {
             $connection = MarketplaceConnection::query()
                 ->whereKey($model->id)
                 ->lockForUpdate()
@@ -224,6 +224,7 @@ class MarketplaceConnectionController extends Controller
                 return null;
             }
 
+            $window = $syncWindow->forConnection($connection);
             $runs = [];
             foreach (self::RESOURCES as $resource) {
                 $run = SyncRun::create([
@@ -233,7 +234,6 @@ class MarketplaceConnectionController extends Controller
                     'status' => 'queued',
                     'idempotency_key' => 'manual:'.$resource.':'.Str::uuid(),
                 ]);
-                $window = $syncWindow->forConnection($connection);
                 SyncUzumResourceJob::dispatch(
                     $run->id,
                     $connection->id,
