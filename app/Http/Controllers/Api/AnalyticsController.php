@@ -244,6 +244,7 @@ class AnalyticsController extends Controller
             ->where('workspace_id', $workspace->id)
             ->where('terms_version', $requiredTermsVersion)
             ->where('non_confidential_data_confirmed', true)
+            ->where('adult_user_confirmed', true)
             ->exists();
 
         if (! $hasCurrentConsent) {
