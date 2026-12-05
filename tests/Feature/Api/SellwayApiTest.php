@@ -8,6 +8,7 @@ use App\Models\MarketplaceRecord;
 use App\Models\SyncRun;
 use App\Models\User;
 use App\Models\Workspace;
+use App\Models\WorkspaceSubscription;
 use App\Services\Uzum\UzumApiClient;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Database\QueryException;
@@ -239,6 +240,71 @@ class SellwayApiTest extends TestCase
             ->assertJsonPath('code', 'shop_not_accessible');
 
         $this->assertDatabaseCount('marketplace_connections', 0);
+    }
+
+    public function test_start_plan_enforces_shop_limit_and_rejects_duplicate_shop(): void
+    {
+        $this->withoutMiddleware(ThrottleRequests::class);
+        $user = User::factory()->create(['email_verified_at' => now()]);
+        $workspace = $this->workspaceFor($user);
+        WorkspaceSubscription::create([
+            'workspace_id' => $workspace->id,
+            'plan_code' => 'start',
+            'analytics_addon' => false,
+            'status' => 'active',
+        ]);
+
+        Http::fake(function (ClientRequest $request) {
+            $token = $request->header('Authorization')[0] ?? '';
+            $shopId = match ($token) {
+                'uzum-shop-token-one-123456789' => '555',
+                'uzum-shop-token-duplicate-123456' => '555',
+                default => '666',
+            };
+
+            return Http::response([['id' => (int) $shopId, 'name' => 'Uzum shop '.$shopId]], 200);
+        });
+
+        $headers = ['X-Workspace-ID' => (string) $workspace->id];
+        $makeConnection = fn (string $name, string $shopId, string $token) => [
+            'name' => $name,
+            'shop_id' => $shopId,
+            'api_token' => $token,
+            'read_only' => true,
+        ];
+
+        $this->actingAs($user, 'sanctum')
+            ->withHeaders($headers)
+            ->postJson('/api/connections', $makeConnection(
+                'First shop',
+                '555',
+                'uzum-shop-token-one-123456789'
+            ))
+            ->assertCreated();
+
+        $this->actingAs($user, 'sanctum')
+            ->withHeaders($headers)
+            ->postJson('/api/connections', $makeConnection(
+                'Duplicate shop',
+                '555',
+                'uzum-shop-token-duplicate-123456'
+            ))
+            ->assertConflict()
+            ->assertJsonPath('code', 'shop_already_connected');
+
+        $this->actingAs($user, 'sanctum')
+            ->withHeaders($headers)
+            ->postJson('/api/connections', $makeConnection(
+                'Second shop',
+                '666',
+                'uzum-shop-token-three-123456789'
+            ))
+            ->assertStatus(402)
+            ->assertJsonPath('code', 'shop_limit_reached')
+            ->assertJsonPath('shop_limit', 1)
+            ->assertJsonPath('shops_used', 1);
+
+        $this->assertDatabaseCount('marketplace_connections', 1);
     }
 
     public function test_owner_can_test_and_queue_read_only_sync_for_a_connection(): void
