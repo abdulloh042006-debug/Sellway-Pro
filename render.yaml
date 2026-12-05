@@ -1,10 +1,12 @@
+# Sellway staging only. The free Postgres database is temporary (30 days).
+# Do not use this environment for production seller/customer data.
 projects:
   - name: sellway
     environments:
-      - name: testing
+      - name: staging
         services:
           - type: web
-            name: sellway-pro
+            name: sellway-pro-staging
             runtime: docker
             plan: free
             region: singapore
@@ -17,14 +19,19 @@ projects:
                 value: production
               - key: APP_DEBUG
                 value: "false"
+              # Generate with: php artisan key:generate --show
+              # Render asks for this value during Blueprint creation.
               - key: APP_KEY
-                generateValue: true
+                sync: false
               - key: APP_TIMEZONE
                 value: Asia/Tashkent
               - key: DB_CONNECTION
                 value: pgsql
+              # Use the private connection string for this environment's Postgres.
               - key: DB_URL
-                sync: false
+                fromDatabase:
+                  name: sellway-staging-postgres
+                  property: connectionString
               - key: DB_SSLMODE
                 value: require
               - key: LOG_CHANNEL
@@ -41,10 +48,11 @@ projects:
                 value: "10080"
               - key: SANCTUM_TOKEN_PREFIX
                 value: swp_
+              # Set these to the actual Vercel preview/project URL after frontend deployment.
               - key: FRONTEND_URL
-                value: http://localhost:4173
+                sync: false
               - key: FRONTEND_ORIGINS
-                value: http://localhost:4173
+                sync: false
               - key: GEMINI_ENABLED
                 value: "false"
               - key: GEMINI_TERMS_VERSION
@@ -53,6 +61,7 @@ projects:
                 value: gemini-4-hydrogen
               - key: GEMINI_ADVANCED_MODEL
                 value: gemini-4-hydrogen
+              # Log mailer is intentionally non-delivering until an API mail provider is configured.
               - key: MAIL_MAILER
                 value: log
               - key: MAIL_FROM_ADDRESS
@@ -61,6 +70,7 @@ projects:
                 value: Sellway Pro
               - key: TELEGRAM_LINK_TTL_MINUTES
                 value: "15"
+              # Turn on only after Telegram credentials and webhook are configured.
               - key: TELEGRAM_REQUIRE_VERIFICATION
                 value: "false"
               - key: UZUM_SELLER_BASE_URL
@@ -71,3 +81,8 @@ projects:
                 value: "500"
               - key: UZUM_SYNC_MIN_INTERVAL_MINUTES
                 value: "60"
+        databases:
+          - name: sellway-staging-postgres
+            databaseName: sellway_staging
+            plan: free
+            region: singapore
