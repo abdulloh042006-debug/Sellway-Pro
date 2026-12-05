@@ -30,6 +30,7 @@ class AnalyticsAiConsentController extends Controller
                         'Savolingiz va Sellway hisoblagan umumiy savdo, mahsulot hamda qoldiq ko‘rsatkichlari Google Gemini API xizmatiga yuboriladi.',
                         'Google bepul xizmatlar uchun prompt va javoblarni mahsulotlarini yaxshilash hamda ishlab chiqishda ishlatishi mumkin; sifat nazorati uchun inson tekshiruvchilari ularni ko‘rishi va qayta ishlashi mumkin.',
                         'Google bepul xizmat shartlarida maxfiy, tijoriy sir yoki shaxsiy ma’lumotlarni yubormaslikni aniq talab qiladi. Shu sababli faqat demo yoki maxfiy bo‘lmagan ma’lumotli workspace rozilik berishi kerak; haqiqiy maxfiy savdo hisobotlarini bepul Gemini’ga yubormang.',
+                        'Google Gemini API xizmatidan foydalanadigan foydalanuvchi kamida 18 yoshda bo‘lishi kerak.',
                         'AI savoliga ham telefon, email, parol, API kaliti yoki boshqa maxfiy ma’lumot kiritmang.',
                         'Buyurtmachilarning ismi, telefon raqami va yetkazish manzili AI kontekstiga kiritilmaydi; ammo sotuvchining tijoriy ko‘rsatkichlari yuboriladi.',
                         'Rozilik faqat ushbu workspace uchun amal qiladi. Workspace egasi uni istalgan vaqtda bekor qilishi mumkin.',
