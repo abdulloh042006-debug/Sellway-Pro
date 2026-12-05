@@ -71,3 +71,5 @@ projects:
                 value: "50"
               - key: UZUM_MAX_PAGES_PER_RUN
                 value: "500"
+              - key: UZUM_SYNC_MIN_INTERVAL_MINUTES
+                value: "60"
