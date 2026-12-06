@@ -8,7 +8,14 @@ if [ -n "${RENDER_EXTERNAL_URL:-}" ]; then
     export APP_URL
 fi
 
-: "${APP_KEY:?APP_KEY is required}"
+# Render generates a base64-encoded 256-bit value without Laravel's prefix.
+# Convert it once at container startup so Laravel can decode the 32-byte key.
+if [ -z "${APP_KEY:-}" ] && [ -n "${APP_KEY_GENERATED:-}" ]; then
+    APP_KEY="base64:${APP_KEY_GENERATED}"
+    export APP_KEY
+fi
+
+: "${APP_KEY:?APP_KEY or APP_KEY_GENERATED is required}"
 : "${DB_URL:?DB_URL must point to a persistent PostgreSQL database}"
 : "${DB_CONNECTION:=pgsql}"
 export DB_CONNECTION
