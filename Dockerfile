@@ -23,7 +23,7 @@ ENV APP_ENV=production \
 RUN apt-get update && apt-get install -y --no-install-recommends \
         nginx supervisor curl ca-certificates unzip \
         libpq-dev libzip-dev libicu-dev libonig-dev libcurl4-openssl-dev \
-    && docker-php-ext-install -j"$(nproc)" \
+    && docker-php-ext-install -j2 \
         pdo_pgsql mbstring bcmath pcntl opcache intl zip curl \
     && sed -i 's/^;*clear_env = .*/clear_env = no/' /usr/local/etc/php-fpm.d/www.conf \
     && sed -i 's/^pm = dynamic/pm = ondemand/' /usr/local/etc/php-fpm.d/www.conf \
