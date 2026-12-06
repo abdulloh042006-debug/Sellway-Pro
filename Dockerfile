@@ -20,10 +20,10 @@ ENV APP_ENV=production \
     APP_DEBUG=false \
     COMPOSER_ALLOW_SUPERUSER=1
 
+# PHP 8.5 already includes OPcache in the PHP binary.
 RUN apt-get update && apt-get install -y --no-install-recommends \
         nginx supervisor curl ca-certificates unzip \
         libpq-dev libzip-dev libicu-dev libonig-dev libcurl4-openssl-dev \
-    # PHP 8.5 already includes OPcache in the PHP binary.
     && docker-php-ext-install -j2 \
         pdo_pgsql mbstring bcmath pcntl intl zip curl \
     && sed -i 's/^;*clear_env = .*/clear_env = no/' /usr/local/etc/php-fpm.d/www.conf \
