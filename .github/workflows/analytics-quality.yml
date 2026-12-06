@@ -55,6 +55,9 @@ jobs:
           print("Render Blueprint schema validation passed.")
           PY
 
+      - name: Check Docker entrypoint shell syntax
+        run: sh -n docker/entrypoint.sh
+
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
         with:
