@@ -226,12 +226,12 @@ The current `render.yaml` defines an isolated `sellway/staging` environment with
 
 **Free Postgres is temporary test storage only:** it is limited to 1 GB, has no backups, and expires 30 days after creation (followed by a 14-day grace period before deletion). Free web services spin down after 15 minutes of inactivity. Do not store real seller/customer or production business data in this staging database. Production requires a persistent database with backups and an always-on web service.
 
-Before creating the staging Blueprint, provide:
+The staging Blueprint generates `APP_KEY_GENERATED` as a base64-encoded 256-bit secret in Render; `config/app.php` adds Laravel's required `base64:` prefix at runtime. No app key needs to be copied into Git or chat.
 
-- `APP_KEY`: generate with `php artisan key:generate --show`; enter the complete `base64:` value as a Render secret. The Blueprint intentionally asks for this value rather than guessing its Laravel-compatible encoding.
-- `FRONTEND_URL` and `FRONTEND_ORIGINS`: the exact Vercel preview/staging origin(s), added only after the React frontend is committed and deployed.
-- `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, and `TELEGRAM_WEBHOOK_SECRET`; enable `TELEGRAM_REQUIRE_VERIFICATION` only after webhook verification succeeds.
-- A real email provider before testing verification and password reset. The staging Blueprint currently sets `MAIL_MAILER=log`, which does not deliver email. Render Free web services block outbound SMTP on ports 25, 465, and 587, so use an appropriate HTTPS API mail integration or a supported hosting/provider arrangement.
+Until the React/Vite frontend is committed and deployed, `FRONTEND_URL` and `FRONTEND_ORIGINS` use the temporary local-only origin `http://localhost:4173`. Replace both with the exact Vercel HTTPS origin before browser end-to-end tests. This local-only default intentionally does not open CORS to arbitrary sites.
+
+- `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, and `TELEGRAM_WEBHOOK_SECRET` remain unconfigured; enable `TELEGRAM_REQUIRE_VERIFICATION` only after webhook verification succeeds.
+- A real email provider is required before testing verification and password reset. The staging Blueprint currently sets `MAIL_MAILER=log`, which does not deliver email. Render Free web services block outbound SMTP on ports 25, 465, and 587, so use an appropriate HTTPS API mail integration or a supported hosting/provider arrangement.
 - Keep `GEMINI_ENABLED=false` until the owner intentionally configures the API key and reviews the data-processing consent.
 
 The existing repository currently contains the Laravel backend and Laravel's default welcome page, **not the separate React/Vite Sellway dashboard**. The Docker image compiles the included Laravel Vite assets, but does not claim to deploy the missing React frontend.
