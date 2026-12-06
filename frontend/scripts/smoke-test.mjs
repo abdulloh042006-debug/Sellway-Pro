@@ -83,6 +83,142 @@ const chatWorks = await page.locator(".message-list").getByText("Salom, bu avtom
 results.push({ interaction: "Demo chatga xabar yuborish", ok: chatWorks });
 if (!chatWorks) failures.push("Chat send interaction failed");
 
+await page.goto("http://127.0.0.1:4173/dashboard/settings");
+await page.getByText("Hozir demo rejimdasiz", { exact: false }).waitFor({ state: "visible", timeout: 5000 });
+const demoSettingsBody = await page.locator("body").innerText();
+const fakeSettingsHidden = !demoSettingsBody.includes("demo@example.local") && !demoSettingsBody.includes("7 kun bepul");
+results.push({ interaction: "Demo sozlamalarda soxta profil va tarifni yashirish", ok: fakeSettingsHidden });
+if (!fakeSettingsHidden) failures.push("Demo settings exposed placeholder account or subscription details");
+
+await page.getByRole("button", { name: "Do‘konlar" }).click();
+const workspaceDemoGuard = (await page.locator("body").innerText()).toLowerCase().includes("haqiqiy sellway hisob sessiyasi topilmadi");
+results.push({ interaction: "Workspace sozlamalarida demo holatini oshkor ko‘rsatish", ok: workspaceDemoGuard });
+if (!workspaceDemoGuard) failures.push("Workspace settings did not show demo-session state");
+
+await page.getByRole("button", { name: "Jamoa", exact: true }).click();
+const teamDemoGuard = (await page.locator("body").innerText()).toLowerCase().includes("jamoa va obuna bo‘yicha hech qanday soxta ma’lumot");
+results.push({ interaction: "Jamoa bo‘limida soxta a’zolarni yashirish", ok: teamDemoGuard });
+if (!teamDemoGuard) failures.push("Demo team settings exposed placeholder members");
+
+await page.getByRole("button", { name: "Tarif va obuna", exact: true }).click();
+const planDemoGuard = !(await page.locator("body").innerText()).includes("Sellway Start") && !(await page.locator("body").innerText()).includes("Konfiguratsiyadagi narx");
+results.push({ interaction: "Demo obunada soxta tarif narxlarini yashirish", ok: planDemoGuard });
+if (!planDemoGuard) failures.push("Demo subscription settings exposed placeholder plan prices");
+
+await page.goto("http://127.0.0.1:4173/dashboard/integrations");
+await page.getByRole("heading", { name: "Telegram", exact: true }).waitFor({ state: "visible", timeout: 5000 });
+const telegramDemoGuard = (await page.locator("body").innerText()).includes("Tizimga kirish");
+results.push({ interaction: "Telegram integratsiyasida login talabini ko‘rsatish", ok: telegramDemoGuard });
+if (!telegramDemoGuard) failures.push("Telegram integration did not require an authenticated account");
+
+// Exercise the authenticated UI with synthetic API responses. No seller credentials or
+// real customer data are used by this test.
+console.log("START synthetic authenticated API flow");
+try {
+await page.evaluate(() => {
+  sessionStorage.setItem("sellway_access_token", "smoke-test-token");
+  sessionStorage.setItem("sellway_workspace_id", "701");
+  sessionStorage.setItem("sellway_workspace_name", "Primary workspace");
+  sessionStorage.setItem("sellway_user", JSON.stringify({
+    id: 7001,
+    name: "Smoke Test Seller",
+    email: "smoke.seller@example.test"
+  }));
+});
+
+const json = (body) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+await page.route("**/api/auth/me", (route) => route.fulfill(json({
+  user: {
+    id: 7001,
+    name: "Smoke Test Seller",
+    email: "smoke.seller@example.test",
+    email_verified_at: "2026-01-01T00:00:00Z"
+  },
+  telegram_verified: true,
+  workspaces: [
+    { id: 701, name: "Primary workspace", role: "owner" },
+    { id: 702, name: "Secondary workspace", role: "admin" }
+  ]
+})));
+await page.route("**/api/plans", (route) => route.fulfill(json({
+  currency: "UZS",
+  plans: {
+    start: { name: "Sellway Start", price_uzs: 100000, history_days: 30, features: { own_shop: true, analytics: false }, limits: { shops: 1, team_members: 2 } },
+    growth: { name: "Sellway Growth", price_uzs: 250000, history_days: 90, features: { own_shop: true, analytics: true, ai_analyst: true }, limits: { shops: 3, team_members: 5 } }
+  },
+  addons: { analytics: { name: "Analytics qo‘shimchasi", price_uzs: 50000 } }
+})));
+const subscriptionWorkspaceHeaders = [];
+await page.route("**/api/subscription", (route) => {
+  subscriptionWorkspaceHeaders.push(route.request().headers()["x-workspace-id"] || "");
+  return route.fulfill(json({ data: {
+    plan_code: "growth",
+    plan_name: "Sellway Growth",
+    active: true,
+    status: "active",
+    price_uzs: 250000,
+    history_days: 90,
+    features: { analytics: true, ai_analyst: true }
+  } }));
+});
+await page.route("**/api/workspace/members", (route) => route.fulfill(json({
+  data: [{ user_id: 7002, name: "Synthetic Team Member", email: "member@example.test", role: "member" }]
+})));
+await page.route("**/api/auth/telegram/status", (route) => route.fulfill(json({
+  verified: true,
+  account: { username: "smoke_seller", linked_at: "2026-01-02T10:00:00Z" }
+})));
+await page.route("**/api/connections", (route) => route.fulfill(json({ data: [] })));
+await page.route("**/api/sync-runs", (route) => route.fulfill(json({ data: [] })));
+await page.route("**/api/auth/logout", (route) => route.fulfill(json({ message: "Logged out." })));
+
+await page.goto("http://127.0.0.1:4173/dashboard/settings");
+await page.getByText("Smoke Test Seller", { exact: true }).first().waitFor({ state: "visible", timeout: 5000 });
+const profileFromApi = (await page.locator("body").innerText()).includes("smoke.seller@example.test");
+results.push({ interaction: "Haqiqiy sessiya profilini API’dan ko‘rsatish", ok: profileFromApi });
+if (!profileFromApi) failures.push("Authenticated profile did not render API user data");
+
+await page.getByRole("button", { name: "Do‘konlar" }).click();
+await page.locator("#active-workspace").selectOption("702");
+await page.getByText("Faol ish maydoni Secondary workspace ga almashtirildi.", { exact: false }).waitFor({ state: "visible", timeout: 5000 });
+const selectedWorkspaceId = await page.evaluate(() => sessionStorage.getItem("sellway_workspace_id"));
+const workspaceSwitchWorks = selectedWorkspaceId === "702" && subscriptionWorkspaceHeaders.includes("702");
+results.push({ interaction: "Workspace almashishi va API sarlavhasini yangilash", ok: workspaceSwitchWorks });
+if (!workspaceSwitchWorks) failures.push("Workspace selection did not update the scoped API request");
+
+await page.getByRole("button", { name: "Jamoa", exact: true }).click();
+await page.getByText("Synthetic Team Member", { exact: true }).waitFor({ state: "visible", timeout: 5000 });
+const teamFromApi = (await page.locator("body").innerText()).includes("member@example.test");
+results.push({ interaction: "Ruxsatli workspace jamoasini API’dan ko‘rsatish", ok: teamFromApi });
+if (!teamFromApi) failures.push("Workspace member list did not render API data");
+
+await page.getByRole("button", { name: "Tarif va obuna", exact: true }).click();
+await page.getByText("Sellway Growth", { exact: false }).first().waitFor({ state: "visible", timeout: 5000 });
+const plansText = await page.locator("body").innerText();
+const plansFromApi = plansText.includes("Sellway Growth") && plansText.includes("250") && plansText.includes("Konfiguratsiyadagi narx");
+results.push({ interaction: "Tariflar katalogi va amaldagi tarifni API’dan ko‘rsatish", ok: plansFromApi });
+if (!plansFromApi) failures.push("Configured plan catalogue did not render API plan pricing");
+
+await page.goto("http://127.0.0.1:4173/dashboard/integrations");
+await page.getByText("@smoke_seller", { exact: false }).waitFor({ state: "visible", timeout: 5000 });
+const telegramFromApi = (await page.locator("body").innerText()).includes("Hisob bog‘langan");
+results.push({ interaction: "Telegram ulangan hisob holatini API’dan ko‘rsatish", ok: telegramFromApi });
+if (!telegramFromApi) failures.push("Telegram integration did not show the linked account status");
+
+await page.getByRole("button", { name: "Hisobdan chiqish" }).click();
+await page.waitForURL("**/login", { timeout: 5000 });
+const logoutClearsSession = await page.evaluate(() =>
+  sessionStorage.getItem("sellway_access_token") === null &&
+  sessionStorage.getItem("sellway_workspace_id") === null &&
+  sessionStorage.getItem("sellway_workspace_name") === null
+);
+results.push({ interaction: "Chiqishda token va workspace sessiyasini tozalash", ok: logoutClearsSession });
+if (!logoutClearsSession) failures.push("Logout did not clear the authenticated browser session");
+} catch (error) {
+  failures.push("Authenticated synthetic UI flow: " + String(error));
+  console.log("AUTHENTICATED FLOW ERROR " + String(error).slice(0, 500));
+}
+
 console.log(JSON.stringify({
   tested: results.length,
   passed: results.filter(item => item.ok).length,

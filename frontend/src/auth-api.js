@@ -1,7 +1,7 @@
 const apiBase = () => (import.meta.env.VITE_API_BASE_URL || "").replace(/\/+$/, "");
 const readToken = () => sessionStorage.getItem("sellway_access_token") || "";
 
-async function request(path, { method = "GET", body, authenticated = false } = {}) {
+async function request(path, { method = "GET", body, authenticated = false, signal } = {}) {
   const baseUrl = apiBase();
   if (!baseUrl) {
     const error = new Error("Backend API manzili sozlanmagan.");
@@ -21,7 +21,8 @@ async function request(path, { method = "GET", body, authenticated = false } = {
       ...(body ? { "Content-Type": "application/json" } : {}),
       ...(authenticated ? { Authorization: "Bearer " + token } : {})
     },
-    ...(body ? { body: JSON.stringify(body) } : {})
+    ...(body ? { body: JSON.stringify(body) } : {}),
+    ...(signal ? { signal } : {})
   });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
@@ -38,8 +39,21 @@ async function request(path, { method = "GET", body, authenticated = false } = {
 function saveSession(payload) {
   if (payload.token) sessionStorage.setItem("sellway_access_token", payload.token);
   if (payload.user) sessionStorage.setItem("sellway_user", JSON.stringify(payload.user));
-  const workspaces = payload.workspaces?.data || payload.workspaces || [];
-  if (workspaces[0]?.id) sessionStorage.setItem("sellway_workspace_id", String(workspaces[0].id));
+  if (Object.prototype.hasOwnProperty.call(payload, "workspaces")) {
+    const workspaces = payload.workspaces?.data || payload.workspaces || [];
+    if (Array.isArray(workspaces) && workspaces.length) {
+      const currentId = sessionStorage.getItem("sellway_workspace_id");
+      const selected = workspaces.find((workspace) => String(workspace.id) === currentId) || workspaces[0];
+      if (selected?.id) {
+        sessionStorage.setItem("sellway_workspace_id", String(selected.id));
+        sessionStorage.setItem("sellway_workspace_name", selected.name || "Sellway workspace");
+      }
+      sessionStorage.setItem("sellway_workspaces", JSON.stringify(workspaces));
+    } else if (Array.isArray(workspaces)) {
+      ["sellway_workspace_id", "sellway_workspace_name"].forEach((key) => sessionStorage.removeItem(key));
+      sessionStorage.setItem("sellway_workspaces", "[]");
+    }
+  }
   if (typeof payload.email_verified === "boolean") sessionStorage.setItem("sellway_email_verified", String(payload.email_verified));
   if (typeof payload.telegram_verified === "boolean") sessionStorage.setItem("sellway_telegram_verified", String(payload.telegram_verified));
   if (payload.telegram?.deep_link) sessionStorage.setItem("sellway_telegram_deep_link", payload.telegram.deep_link);
@@ -48,6 +62,27 @@ function saveSession(payload) {
 
 export const authApi = {
   isConfigured: () => Boolean(apiBase()),
+  isAuthenticated: () => Boolean(readToken()),
+  selectWorkspace(id, workspaces = []) {
+    const selected = workspaces.find((workspace) => String(workspace.id) === String(id));
+    if (!selected?.id) throw new Error("Tanlangan ish maydoni hisobingizga tegishli emas.");
+    sessionStorage.setItem("sellway_workspace_id", String(selected.id));
+    sessionStorage.setItem("sellway_workspace_name", selected.name || "Sellway workspace");
+    window.dispatchEvent(new Event("sellway:workspace-changed"));
+    return selected;
+  },
+  async telegramStatus() {
+    return request("/auth/telegram/status", { authenticated: true });
+  },
+  async plans(signal) {
+    return request("/plans", { authenticated: true, signal });
+  },
+  async unlinkTelegram() {
+    const result = await request("/auth/telegram/link", { method: "DELETE", authenticated: true });
+    sessionStorage.setItem("sellway_telegram_verified", "false");
+    sessionStorage.removeItem("sellway_telegram_deep_link");
+    return result;
+  },
   async login(email, password) {
     const payload = await request("/auth/login", { method: "POST", body: { email, password, device_name: "Sellway Web" } });
     saveSession(payload);
@@ -88,7 +123,7 @@ export const authApi = {
   async logout() {
     try { await request("/auth/logout", { method: "POST", authenticated: true }); }
     finally {
-      ["sellway_access_token","sellway_user","sellway_workspace_id","sellway_email_verified","sellway_telegram_verified","sellway_telegram_deep_link"].forEach((key) => sessionStorage.removeItem(key));
+      ["sellway_access_token","sellway_user","sellway_workspace_id","sellway_workspace_name","sellway_workspaces","sellway_email_verified","sellway_telegram_verified","sellway_telegram_deep_link","sellway-demo-session"].forEach((key) => sessionStorage.removeItem(key));
     }
   }
 };

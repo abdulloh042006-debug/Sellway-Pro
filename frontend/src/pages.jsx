@@ -14,6 +14,7 @@ import {
 import { chatThreads, demoStats, pageConfigs } from "./data";
 import { UIContext } from "./context";
 import { marketplaceApi } from "./marketplace-api";
+import { TelegramIntegrationCard } from "./telegram-integration.jsx";
 
 const fmt = (n) => new Intl.NumberFormat("uz-UZ").format(n);
 const money = (n) => fmt(n) + " so‘m";
@@ -435,7 +436,6 @@ export function IntegrationsPage() {
   const statusTone = (value) => value === "connected" ? "green" : value === "error" ? "red" : "amber";
   const otherItems=[
     ["MoySklad","Ombor / ERP","Tovar qoldig‘i va ombor sinxronizatsiyasi.","M","violet"],
-    ["Telegram","Bildirishnoma","Muhim voqealar va hisobotlarni Telegram orqali oling.","✈","sky"],
     ["ChatGPT","AI yordamchi","Matn va analitika bo‘yicha AI tavsiyalari.","AI","green"]
   ];
 
@@ -468,6 +468,7 @@ export function IntegrationsPage() {
       </div>
     </div>)}</div>}
 
+    <div className="integration-grid"><TelegramIntegrationCard/></div>
     {otherItems.length > 0 && <div className="integration-grid">{otherItems.map(([name,type,desc,letter,tone])=><div className="integration-card" key={name}><div className="integration-top"><span className={"integration-logo " + tone}>{letter}</span><span className="connection-state"><i/> Hozircha ulanmagan</span></div><small>{type}</small><h3>{name}</h3><p>{desc}</p><button className="outline-button" onClick={()=>notify(name+" integratsiyasi keyingi bosqichda ulanadi")}>Sozlash <ArrowRight size={15}/></button></div>)}</div>}
 
     {syncRuns.length > 0 && <section className="panel data-panel">

@@ -72,6 +72,8 @@ export const marketplaceApi = {
   },
   connections(signal) { return request("/connections", { signal }); },
   syncRuns(signal) { return request("/sync-runs", { signal }); },
+  subscription(signal) { return request("/subscription", { signal }); },
+  workspaceMembers(signal) { return request("/workspace/members", { signal }); },
   discoverUzum(apiToken, signal) {
     return request("/marketplaces/uzum/discover", { method: "POST", body: { api_token: apiToken }, signal });
   },

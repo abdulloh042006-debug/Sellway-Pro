@@ -8,7 +8,7 @@ Updated: 2026-12-07
 - Active branch: `feature/analytics-gemini`.
 - PR #1 remains open and Draft. Do not merge without separate approval.
 - The Laravel API and React/Vite seller dashboard are both in this repository. Frontend source is under `frontend/`.
-- Last previously verified CI commit: `98eb18e`. New changes must pass CI before they are treated as verified.
+- Last fully verified CI commit before the current UI work: `6b94302`; both its push and pull-request workflows passed backend and frontend jobs. The current settings/Telegram UI changes still need their own fresh CI run.
 
 ## Current staging and preview
 
@@ -28,9 +28,11 @@ The dashboard now uses the Laravel API for:
 - Finance overview, profit analysis, expense payments, cash-flow and Uzum payment listings.
 - Uzum Seller connection discovery, read-only connection setup, connection testing and sync queue status.
 - Email verification and Telegram account-link verification flows are implemented in the authentication journey.
+- Settings read the authenticated profile, available workspaces, configured plan catalogue and active subscription from the API; the owner can switch workspace and request a new verification email. Workspace owners/admins can also view team membership. No fake demo plan or editable placeholder profile is shown.
+- Integrations include a Telegram status card that can create a short-lived account-link URL and unlink an account. End-to-end bot verification still depends on server-side Telegram configuration.
 
 The following modules still contain demo/local-only data or need additional backend APIs before they can be advertised as live:
-- Tasks and team management, invoices, buyer reviews and chats.
+- Task management, team invitations and role changes, invoices, buyer reviews and chats. Team membership listing is read-only.
 - Marketing campaigns, advertising and conversion reporting.
 - Tax reporting, competitor intelligence, shop comparisons and several operational-control views.
 - Paid-plan checkout, payment confirmation, refunds/cancellation and automatic renewals.
@@ -40,10 +42,10 @@ The new finance order list reads normalized Uzum finance order-item records; it 
 ## Verification status
 
 - Frontend production build: passed on 2026-12-07.
-- Frontend browser smoke suite: 32/32 checks passed on 2026-12-07.
+- Frontend browser smoke suite: 43/43 checks passed on 2026-12-07, covering all routes, demo-state guards and synthetic authenticated profile/workspace/team/plan/Telegram/logout flows.
 - Render staging `/up`: HTTP 200 on 2026-12-07.
-- The new `GET /api/analytics/orders` endpoint includes a workspace-isolation feature test. The updated backend suite still needs a fresh CI run.
-- The previous commit `98eb18e` passed its recorded backend and frontend workflows; that result does not replace CI for subsequent changes.
+- The new `GET /api/analytics/orders` endpoint includes a workspace-isolation feature test. GitHub Actions for `6b94302` passed backend feature/unit tests and Pint as well as frontend checks; the current UI-only additions still need a fresh CI run.
+- High-severity dependency audit: zero vulnerabilities on 2026-12-07.
 - A local PHP CLI and active Docker engine were unavailable during the 2026-12-07 local session, so no claim is made that the newly changed PHP tests passed locally.
 - A complete authenticated browser journey and an authorized read-only Uzum test using the shop owner's own seller token are still required.
 

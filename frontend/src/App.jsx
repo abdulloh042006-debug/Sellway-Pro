@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Navigate, NavLink, Outlet, Route, Routes, useLocation } from "react-router-dom";
+import { Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import {
   Activity, Archive, BarChart3, Bell, Boxes, CalendarClock, ChevronDown,
   ChevronLeft, ChevronRight, CircleHelp, ClipboardList, CreditCard, FileBarChart,
@@ -9,12 +9,13 @@ import {
 } from "lucide-react";
 import { pageConfigs } from "./data";
 import { UIContext } from "./context";
+import { authApi } from "./auth-api";
 const LandingPage = React.lazy(() => import("./pages").then((module) => ({ default: module.LandingPage })));
 const DataPage = React.lazy(() => import("./pages").then((module) => ({ default: module.DataPage })));
 const ChatPage = React.lazy(() => import("./pages").then((module) => ({ default: module.ChatPage })));
 const IntegrationsPage = React.lazy(() => import("./pages").then((module) => ({ default: module.IntegrationsPage })));
 const AIPage = React.lazy(() => import("./pages").then((module) => ({ default: module.AIPage })));
-const SettingsPage = React.lazy(() => import("./pages").then((module) => ({ default: module.SettingsPage })));
+const SettingsPage = React.lazy(() => import("./settings-page").then((module) => ({ default: module.SettingsPage })));
 const SupportPage = React.lazy(() => import("./pages").then((module) => ({ default: module.SupportPage })));
 const NotFoundPage = React.lazy(() => import("./pages").then((module) => ({ default: module.NotFoundPage })));
 const LoginPage = React.lazy(() => import("./auth.jsx").then((module) => ({ default: module.LoginPage })));
@@ -65,7 +66,7 @@ const extraItems = [
   { to: "/dashboard/support", label: "Yordam markazi", icon: CircleHelp }
 ];
 
-function Sidebar({ collapsed, mobileOpen, onToggle, onClose }) {
+function Sidebar({ collapsed, mobileOpen, onToggle, onClose, onLogout, accountInfo }) {
   const location = useLocation();
   const initialGroups = navGroups.filter((g) => g.children.some((c) => location.pathname.startsWith(c.to))).map((g) => g.id);
   const [openGroups, setOpenGroups] = useState(["finance", "customers", "marketing", ...initialGroups]);
@@ -90,7 +91,7 @@ function Sidebar({ collapsed, mobileOpen, onToggle, onClose }) {
         </button>
         <button className="icon-button mobile-close" onClick={onClose}><X size={18}/></button>
       </div>
-      {!collapsed && <div className="workspace-switch"><div className="workspace-icon"><Store size={16}/></div><div><strong>Demo do‘kon</strong><small>Uzum Market</small></div><ChevronDown size={15}/></div>}
+      {!collapsed && <div className="workspace-switch"><div className="workspace-icon"><Store size={16}/></div><div><strong>{accountInfo.workspaceName}</strong><small>{accountInfo.isDemo ? "Demo rejim" : "Faol ish maydoni"}</small></div></div>}
       <div className="sidebar-scroll">
         {!collapsed && <div className="nav-caption">ISH MAYDONI</div>}
         <nav className="nav-list">
@@ -111,8 +112,8 @@ function Sidebar({ collapsed, mobileOpen, onToggle, onClose }) {
         </nav>
       </div>
       {!collapsed && <div className="sidebar-bottom">
-        <div className="plan-card"><div className="plan-icon"><ShieldCheck size={17}/></div><div><strong>Sinov rejimi</strong><small>7 kun bepul</small></div><span className="plan-dot"/></div>
-        <div className="sidebar-user"><div className="avatar">SD</div><div><strong>Sellway demo</strong><small>Do‘kon egasi</small></div><button className="icon-button"><LogOut size={16}/></button></div>
+        <div className="plan-card"><div className="plan-icon"><ShieldCheck size={17}/></div><div><strong>{accountInfo.isDemo ? "Demo rejim" : "Hisob holati"}</strong><small>{accountInfo.isDemo ? "Haqiqiy tarif belgilanmagan" : "Tarifni sozlamalarda ko‘ring"}</small></div><span className="plan-dot"/></div>
+        <div className="sidebar-user"><div className="avatar">{accountInfo.initials}</div><div><strong>{accountInfo.userName}</strong><small>{accountInfo.isDemo ? "Demo rejim" : "Sellway hisob"}</small></div><button className="icon-button" onClick={onLogout} title="Hisobdan chiqish" aria-label="Hisobdan chiqish"><LogOut size={16}/></button></div>
       </div>}
     </aside>
   </>;
@@ -146,7 +147,7 @@ const titleMap = {
   "/dashboard/business/control": "Operatsion nazorat"
 };
 
-function Topbar({ onMenu, dark, onTheme }) {
+function Topbar({ onMenu, dark, onTheme, accountInfo }) {
   const location = useLocation();
   const { period, setPeriod, notify } = React.useContext(UIContext);
   const [periodOpen, setPeriodOpen] = useState(false);
@@ -165,12 +166,27 @@ function Topbar({ onMenu, dark, onTheme }) {
       <button className="icon-button top-search" onClick={() => notify("Qidiruv paneli tez orada qo‘shiladi")} title="Qidirish"><span className="search-glyph">⌕</span></button>
       <button className="icon-button" onClick={onTheme} title="Mavzuni almashtirish">{dark ? <Sun size={18}/> : <Moon size={18}/>}</button>
       <button className="icon-button notification-button" onClick={() => notify("Hozircha yangi bildirishnoma yo‘q")} title="Bildirishnomalar"><Bell size={18}/><i/></button>
-      <div className="topbar-user"><div className="avatar">SD</div><div><strong>Sellway demo</strong><small>Egasi</small></div><ChevronDown size={14}/></div>
+      <div className="topbar-user"><div className="avatar">{accountInfo.initials}</div><div><strong>{accountInfo.userName}</strong><small>{accountInfo.isDemo ? "Demo rejim" : "Sellway hisob"}</small></div></div>
     </div>
   </header>;
 }
 
+function readAccountInfo() {
+  let user = {};
+  try { user = JSON.parse(sessionStorage.getItem("sellway_user") || "{}"); } catch { user = {}; }
+  const userName = user.name || "Demo foydalanuvchi";
+  const initials = userName.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase() || "SD";
+  return {
+    userName,
+    initials,
+    workspaceName: sessionStorage.getItem("sellway_workspace_name") || "Demo do‘kon",
+    isDemo: !sessionStorage.getItem("sellway_access_token")
+  };
+}
+
 function DashboardLayout() {
+  const navigate = useNavigate();
+  const [accountInfo, setAccountInfo] = useState(readAccountInfo);
   const [period, setPeriod] = useState("30 kun");
   const [toast, setToast] = useState("");
   const [collapsed, setCollapsed] = useState(false);
@@ -181,11 +197,24 @@ function DashboardLayout() {
     window.clearTimeout(window.__sellwayToast);
     window.__sellwayToast = window.setTimeout(() => setToast(""), 2800);
   };
+  useEffect(() => {
+    const refreshAccount = () => setAccountInfo(readAccountInfo());
+    window.addEventListener("sellway:workspace-changed", refreshAccount);
+    return () => window.removeEventListener("sellway:workspace-changed", refreshAccount);
+  }, []);
+  const logout = async () => {
+    try {
+      if (authApi.isAuthenticated()) await authApi.logout();
+    } catch { /* authApi clears the local session even if the server is unavailable */ }
+    setAccountInfo(readAccountInfo());
+    notify("Sellway sessiyasi yakunlandi.");
+    navigate("/login");
+  };
   return <UIContext.Provider value={{ period, setPeriod, notify, dark }}>
     <div className={`dashboard-shell ${dark ? "dark-mode" : ""}`}>
-      <Sidebar collapsed={collapsed} mobileOpen={mobileOpen} onToggle={() => setCollapsed(!collapsed)} onClose={() => setMobileOpen(false)}/>
+      <Sidebar collapsed={collapsed} mobileOpen={mobileOpen} onToggle={() => setCollapsed(!collapsed)} onClose={() => setMobileOpen(false)} onLogout={logout} accountInfo={accountInfo}/>
       <div className="dashboard-main">
-        <Topbar onMenu={() => setMobileOpen(true)} dark={dark} onTheme={() => setDark(!dark)}/>
+        <Topbar onMenu={() => setMobileOpen(true)} dark={dark} onTheme={() => setDark(!dark)} accountInfo={accountInfo}/>
         <main className="page-content"><Outlet/></main>
       </div>
       {toast && <div className="toast"><span className="toast-check">✓</span>{toast}</div>}

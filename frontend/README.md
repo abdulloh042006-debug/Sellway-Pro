@@ -7,7 +7,8 @@ Independent React/Vite frontend for the Sellway seller dashboard. The interface 
 - Uzbek landing page and responsive dashboard
 - Login and registration forms connected to the Sellway Laravel API when configured
 - Session token and selected workspace held in browser `sessionStorage`
-- Email and Telegram verification screens
+- Email and Telegram verification screens, plus a Telegram integration card for status, one-time link generation and unlinking
+- Authenticated settings for profile, workspace selection, read-only team membership, configured plan catalogue and subscription details
 - Analytics dashboard for Uzum finance, products, stock, exports and optional Gemini analysis
 - Uzum Seller integration flow: discover the shops accessible to an API key, choose a shop, save the read-only connection, test it and queue synchronization
 - Dashboard modules for products, orders, finance, marketing, reviews, reports, tasks, integrations and support
@@ -39,7 +40,7 @@ VITE_API_BASE_URL=https://your-sellway-api.onrender.com
 
 The frontend appends `/api` to this value.
 
-The browser login flow stores the Laravel Sanctum token and the first workspace ID in `sessionStorage`. Workspace-scoped API requests send:
+The browser login flow stores the Laravel Sanctum token and the currently selected workspace ID in `sessionStorage`. The Settings page can switch between workspaces belonging to the authenticated user. Workspace-scoped API requests send:
 
 - `Authorization: Bearer <token>`
 - `X-Workspace-ID: <workspace id>`
@@ -70,9 +71,9 @@ npm.cmd run test:ui
 
 Latest local verification on 2026-12-07:
 - Production build: successful
-- UI smoke tests: 32 passed, 0 failed
+- UI smoke tests: 43 passed, 0 failed (route, demo-state and synthetic authenticated API flows)
 - High-severity dependency audit: 0 vulnerabilities
-- Dashboard routes are lazy-loaded; the main JavaScript entry is approximately 298 kB, with charting code split into a separate chunk.
+- Dashboard routes are lazy-loaded; the main JavaScript entry is approximately 303 kB, with charting code split into a separate chunk.
 
 Vite currently reports no oversized main-entry bundle warning. The separately loaded charting chunk is approximately 414 kB and is only fetched when chart-heavy dashboard views are needed.
 
