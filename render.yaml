@@ -19,10 +19,10 @@ projects:
                 value: production
               - key: APP_DEBUG
                 value: "false"
-              # Generate with: php artisan key:generate --show
-              # Render asks for this value during Blueprint creation.
-              - key: APP_KEY
-                sync: false
+              # Render generates a base64-encoded 256-bit secret.
+              # config/app.php adds Laravel's required base64: prefix.
+              - key: APP_KEY_GENERATED
+                generateValue: true
               - key: APP_TIMEZONE
                 value: Asia/Tashkent
               - key: DB_CONNECTION
@@ -48,11 +48,12 @@ projects:
                 value: "10080"
               - key: SANCTUM_TOKEN_PREFIX
                 value: swp_
-              # Set these to the actual Vercel preview/project URL after frontend deployment.
+              # Temporary local origin until the React/Vite frontend is deployed.
+              # Replace with its exact HTTPS origin before browser end-to-end tests.
               - key: FRONTEND_URL
-                sync: false
+                value: http://localhost:4173
               - key: FRONTEND_ORIGINS
-                sync: false
+                value: http://localhost:4173
               - key: GEMINI_ENABLED
                 value: "false"
               - key: GEMINI_TERMS_VERSION
