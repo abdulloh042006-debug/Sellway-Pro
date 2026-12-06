@@ -87,3 +87,5 @@ projects:
             databaseName: sellway_staging
             plan: free
             region: singapore
+            # Private network only; the API uses the same-region internal connection string.
+            ipAllowList: []
