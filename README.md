@@ -222,7 +222,7 @@ Never put the Telegram token in Git, frontend variables, chat messages, or sourc
 
 ## Staging Blueprint
 
-The current `render.yaml` defines an isolated `sellway/staging` environment with a Free Docker web service and a Free PostgreSQL database in Singapore. The database's private connection string is wired to Laravel's `DB_URL`; it is not necessary to copy a database URL manually.
+The current `render.yaml` defines an isolated `sellway/staging` environment with a Free Docker web service and a Free PostgreSQL database in Singapore. The database's private connection string is wired to Laravel's `DB_URL`; its IP allowlist is empty so it is not directly reachable from public IP addresses. It is not necessary to copy a database URL manually.
 
 **Free Postgres is temporary test storage only:** it is limited to 1 GB, has no backups, and expires 30 days after creation (followed by a 14-day grace period before deletion). Free web services spin down after 15 minutes of inactivity. Do not store real seller/customer or production business data in this staging database. Production requires a persistent database with backups and an always-on web service.
 
