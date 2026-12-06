@@ -58,6 +58,9 @@ jobs:
       - name: Check Docker entrypoint shell syntax
         run: sh -n docker/entrypoint.sh
 
+      - name: Build staging Docker image
+        run: docker build --tag sellway-api:test .
+
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
         with:
