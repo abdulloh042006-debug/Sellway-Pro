@@ -197,6 +197,24 @@ class AnalyticsDashboardService
         ];
     }
 
+    public function orderItemsQuery(
+        Workspace $workspace,
+        Carbon $from,
+        Carbon $to,
+        ?int $connectionId = null,
+        ?string $search = null,
+        ?string $status = null,
+    ): Builder {
+        return $this->ordersQuery($workspace, $from, $to, $connectionId)
+            ->when($search, fn (Builder $query) => $query->where(function (Builder $nested) use ($search) {
+                $nested->where('order_id', 'like', '%'.$search.'%')
+                    ->orWhere('product_title', 'like', '%'.$search.'%')
+                    ->orWhere('seller_sku_code', 'like', '%'.$search.'%')
+                    ->orWhere('sku_title', 'like', '%'.$search.'%');
+            }))
+            ->when($status, fn (Builder $query) => $query->where('status', $status));
+    }
+
     public function products(
         Workspace $workspace,
         ?int $connectionId = null,

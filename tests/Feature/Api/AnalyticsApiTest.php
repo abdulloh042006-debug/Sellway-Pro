@@ -839,4 +839,60 @@ class AnalyticsApiTest extends TestCase
             'quantity_sold' => 12,
         ]);
     }
+
+    public function test_analytics_orders_endpoint_returns_workspace_scoped_finance_items(): void
+    {
+        $user = User::factory()->create(['email_verified_at' => now()]);
+        $otherUser = User::factory()->create(['email_verified_at' => now()]);
+        $workspace = $this->workspaceFor($user);
+        $otherWorkspace = $this->workspaceFor($otherUser);
+        $connection = $this->connectionFor($workspace, $user);
+        $otherConnection = $this->connectionFor($otherWorkspace, $otherUser);
+
+        foreach ([$workspace, $otherWorkspace] as $itemWorkspace) {
+            WorkspaceSubscription::create([
+                'workspace_id' => $itemWorkspace->id,
+                'plan_code' => 'start',
+                'analytics_addon' => true,
+                'status' => 'active',
+            ]);
+        }
+
+        $date = now('Asia/Tashkent')->toDateString();
+        foreach ([[$workspace, $connection, 'visible-order'], [$otherWorkspace, $otherConnection, 'hidden-order']] as [$itemWorkspace, $itemConnection, $orderId]) {
+            AnalyticsOrderItem::create([
+                'workspace_id' => $itemWorkspace->id,
+                'marketplace_connection_id' => $itemConnection->id,
+                'external_item_id' => 'item-'.$orderId,
+                'order_id' => $orderId,
+                'product_id' => 'product-'.$orderId,
+                'seller_sku_code' => 'SKU-'.$orderId,
+                'product_title' => 'Product '.$orderId,
+                'sku_title' => 'Black / M',
+                'status' => 'TO_WITHDRAW',
+                'event_at' => now(),
+                'event_date' => $date,
+                'quantity' => 4,
+                'returned_quantity' => 1,
+                'cancelled_quantity' => 1,
+                'seller_price' => 100000,
+                'commission' => 12000,
+                'seller_profit' => 50000,
+                'purchase_price' => 30000,
+                'logistic_delivery_fee' => 5000,
+                'withdrawn_profit' => 45000,
+                'last_seen_at' => now(),
+            ]);
+        }
+
+        $this->actingAs($user, 'sanctum')
+            ->withHeaders($this->workspaceHeaders($workspace))
+            ->getJson('/api/analytics/orders?from='.$date.'&to='.$date)
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.order_id', 'visible-order')
+            ->assertJsonPath('data.0.sold_quantity', 2)
+            ->assertJsonPath('data.0.seller_profit_uzs', 50000)
+            ->assertJsonPath('meta.total', 1);
+    }
 }

@@ -9,13 +9,23 @@ import {
 } from "lucide-react";
 import { pageConfigs } from "./data";
 import { UIContext } from "./context";
-import {
-  LandingPage, DashboardHome, DataPage, ChatPage,
-  IntegrationsPage, AIPage, SettingsPage, SupportPage, NotFoundPage
-} from "./pages";
-import { LoginPage, RegisterPage } from "./auth.jsx";
-import { VerifyPhonePage } from "./verify.jsx";
-import { AnalyticsPage } from "./analytics.jsx";
+const LandingPage = React.lazy(() => import("./pages").then((module) => ({ default: module.LandingPage })));
+const DataPage = React.lazy(() => import("./pages").then((module) => ({ default: module.DataPage })));
+const ChatPage = React.lazy(() => import("./pages").then((module) => ({ default: module.ChatPage })));
+const IntegrationsPage = React.lazy(() => import("./pages").then((module) => ({ default: module.IntegrationsPage })));
+const AIPage = React.lazy(() => import("./pages").then((module) => ({ default: module.AIPage })));
+const SettingsPage = React.lazy(() => import("./pages").then((module) => ({ default: module.SettingsPage })));
+const SupportPage = React.lazy(() => import("./pages").then((module) => ({ default: module.SupportPage })));
+const NotFoundPage = React.lazy(() => import("./pages").then((module) => ({ default: module.NotFoundPage })));
+const LoginPage = React.lazy(() => import("./auth.jsx").then((module) => ({ default: module.LoginPage })));
+const RegisterPage = React.lazy(() => import("./auth.jsx").then((module) => ({ default: module.RegisterPage })));
+const VerifyPhonePage = React.lazy(() => import("./verify.jsx").then((module) => ({ default: module.VerifyPhonePage })));
+const AnalyticsPage = React.lazy(() => import("./analytics.jsx").then((module) => ({ default: module.AnalyticsPage })));
+const LiveDashboardHome = React.lazy(() => import("./live-pages.jsx").then((module) => ({ default: module.LiveDashboardHome })));
+const LiveProductsPage = React.lazy(() => import("./live-pages.jsx").then((module) => ({ default: module.LiveProductsPage })));
+const LiveOrdersPage = React.lazy(() => import("./live-pages.jsx").then((module) => ({ default: module.LiveOrdersPage })));
+const LiveFinancePage = React.lazy(() => import("./live-pages.jsx").then((module) => ({ default: module.LiveFinancePage })));
+const LiveProfitPage = React.lazy(() => import("./live-pages.jsx").then((module) => ({ default: module.LiveProfitPage })));
 
 const navItems = [
   { to: "/dashboard", label: "Bosh sahifa", icon: Home, end: true },
@@ -184,15 +194,27 @@ function DashboardLayout() {
 }
 
 export default function App() {
-  return <Routes>
+  return <React.Suspense fallback={<div className="empty-state">Sahifa yuklanmoqda...</div>}>
+    <Routes>
     <Route path="/" element={<LandingPage/>}/>
     <Route path="/login" element={<LoginPage/>}/>
     <Route path="/register" element={<RegisterPage/>}/>
     <Route path="/verify-phone" element={<VerifyPhonePage/>}/>
     <Route path="/dashboard" element={<DashboardLayout/>}>
-      <Route index element={<DashboardHome/>}/>
+      <Route index element={<LiveDashboardHome/>}/>
       <Route path="analytics" element={<AnalyticsPage/>}/>
-      {Object.entries(pageConfigs).map(([route, config]) => (
+      <Route path="products" element={<LiveProductsPage/>}/>
+      <Route path="orders" element={<LiveOrdersPage/>}/>
+      <Route path="finance" element={<LiveFinancePage/>}/>
+      <Route path="finance/cash-flow" element={<LiveFinancePage mode="cashflow"/>}/>
+      <Route path="finance/profit" element={<LiveProfitPage/>}/>
+      <Route path="finance/expenses" element={<LiveFinancePage mode="expenses"/>}/>
+      <Route path="finance/payouts" element={<LiveFinancePage mode="payouts"/>}/>
+      {Object.entries(pageConfigs).filter(([route]) => ![
+        "/dashboard/products", "/dashboard/orders", "/dashboard/finance",
+        "/dashboard/finance/cash-flow", "/dashboard/finance/profit",
+        "/dashboard/finance/expenses", "/dashboard/finance/payouts"
+      ].includes(route)).map(([route, config]) => (
         <Route key={route} path={route.replace("/dashboard/", "")} element={<DataPage config={config}/>}/>
       ))}
       <Route path="chats" element={<ChatPage/>}/>
@@ -203,5 +225,6 @@ export default function App() {
       <Route path="*" element={<NotFoundPage/>}/>
     </Route>
     <Route path="*" element={<Navigate to="/" replace/>}/>
-  </Routes>;
+    </Routes>
+  </React.Suspense>;
 }

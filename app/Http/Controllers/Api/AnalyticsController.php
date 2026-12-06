@@ -41,6 +41,64 @@ class AnalyticsController extends Controller
         ]);
     }
 
+    public function orders(Request $request, AnalyticsDashboardService $analytics)
+    {
+        $validated = $request->validate([
+            'from' => ['nullable', 'date'],
+            'to' => ['nullable', 'date'],
+            'connection_id' => ['nullable', 'integer', 'min:1'],
+            'q' => ['nullable', 'string', 'max:100'],
+            'status' => ['nullable', 'string', 'max:40'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
+        ]);
+
+        $workspace = $request->attributes->get('currentWorkspace');
+        [$from, $to] = $this->period($request);
+        $connectionId = $this->connectionId($request);
+        $orders = $analytics->orderItemsQuery(
+            $workspace,
+            $from,
+            $to,
+            $connectionId,
+            $validated['q'] ?? null,
+            $validated['status'] ?? null,
+        )->orderByDesc('event_at')->paginate((int) ($validated['per_page'] ?? 50));
+
+        $orders->getCollection()->transform(fn ($item) => [
+            'id' => $item->id,
+            'order_id' => $item->order_id,
+            'product_id' => $item->product_id,
+            'product_title' => $item->product_title,
+            'sku' => $item->seller_sku_code,
+            'sku_title' => $item->sku_title,
+            'status' => $item->status,
+            'date' => $item->event_at?->toIso8601String(),
+            'event_date' => $item->event_date?->toDateString(),
+            'quantity' => (int) $item->quantity,
+            'returned_quantity' => (int) $item->returned_quantity,
+            'cancelled_quantity' => (int) $item->cancelled_quantity,
+            'sold_quantity' => max(0, (int) $item->quantity - (int) $item->returned_quantity - (int) $item->cancelled_quantity),
+            'seller_price_uzs' => (int) $item->seller_price,
+            'commission_uzs' => (int) $item->commission,
+            'logistics_uzs' => (int) $item->logistic_delivery_fee,
+            'seller_profit_uzs' => (int) $item->seller_profit,
+            'purchase_price_uzs' => (int) $item->purchase_price,
+            'withdrawn_profit_uzs' => (int) $item->withdrawn_profit,
+        ]);
+
+        return response()->json([
+            'data' => $orders->items(),
+            'meta' => [
+                'current_page' => $orders->currentPage(),
+                'last_page' => $orders->lastPage(),
+                'per_page' => $orders->perPage(),
+                'total' => $orders->total(),
+                'from' => $from->toDateString(),
+                'to' => $to->toDateString(),
+            ],
+        ]);
+    }
+
     public function expenses(Request $request, AnalyticsDashboardService $analytics)
     {
         $validated = $request->validate([

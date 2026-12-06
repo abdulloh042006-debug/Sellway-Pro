@@ -7,9 +7,11 @@ Sellway analytics is a paid module inside the existing Sellway workspace. It reu
 - GET /api/plans — plans and add-ons.
 - GET /api/subscription — current workspace tier and entitlements.
 - GET /api/analytics/overview?from=YYYY-MM-DD&to=YYYY-MM-DD — sales, revenue, returns, fees, seller profit, stock summary, trends, top products, ABC/XYZ.
+- GET /api/analytics/orders?from=YYYY-MM-DD&to=YYYY-MM-DD&q=...&status=... — workspace-scoped normalized finance order-item records with pagination; this is read-only finance data, not a shipment-management queue.
+- GET /api/analytics/expenses?from=YYYY-MM-DD&to=YYYY-MM-DD&type=INCOME|OUTCOME — paginated seller payment records; the provider does not specify paymentPrice currency in the endpoint schema.
 - GET /api/analytics/products?q=... — latest normalized SKU snapshots.
 - GET /api/analytics/stock — low-stock and stock-cover view.
-- GET /api/analytics/export?type=products|orders|stock — UTF-8 CSV exports (Excel compatible).
+- GET /api/analytics/export?type=products|orders|stock|expenses — UTF-8 CSV exports (Excel compatible).
 - GET /api/analytics/ai-consent — current workspace's Gemini data-use consent and notice.
 - POST /api/analytics/ai-consent — workspace owner explicitly accepts the current notice.
 - DELETE /api/analytics/ai-consent — workspace owner revokes AI data-use consent.

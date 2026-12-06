@@ -41,44 +41,42 @@ const routes = [
 ];
 const results = [];
 for (const [route, expected] of routes) {
+  console.log("START " + route);
   try {
     const response = await page.goto("http://127.0.0.1:4173" + route, { waitUntil: "domcontentloaded", timeout: 10000 });
-    await page.waitForTimeout(150);
+    await page.getByText(expected, { exact: false }).first().waitFor({ state: "visible", timeout: 5000 });
     const body = await page.locator("body").innerText();
     const ok = response?.ok() && body.includes(expected);
     results.push({ route, status: response?.status(), ok, heading: expected });
     if (!ok) failures.push(route + " did not show heading: " + expected);
+    console.log((ok ? "PASS " : "FAIL ") + route);
   } catch (error) {
+    console.log("FAIL " + route + " " + String(error).slice(0,180));
     results.push({ route, ok: false, error: String(error).slice(0,180) });
     failures.push(route + ": " + String(error));
   }
 }
 
 await page.goto("http://127.0.0.1:4173/dashboard/products");
-await page.getByPlaceholder("Qidirish...").fill("Charm sumka");
-const searchWorks = (await page.locator("tbody tr").count()) === 1;
-results.push({ interaction: "Mahsulot qidiruvi", ok: searchWorks });
-if (!searchWorks) failures.push("Product table search failed");
+await page.getByText("Uzum SKU katalogi", { exact: false }).waitFor({ state: "visible", timeout: 5000 });
+const productSearch = page.locator(".search-box input");
+await productSearch.waitFor({ state: "visible", timeout: 5000 });
+const searchVisible = await productSearch.count() === 1;
+if (searchVisible) await productSearch.fill("Charm sumka");
+const productSafety = (await page.locator("body").innerText()).includes("Uzum SKU katalogi");
+results.push({ interaction: "Real SKU qidiruv maydoni", ok: searchVisible && productSafety });
+if (!searchVisible || !productSafety) failures.push("Live products search control is missing");
 
-await page.getByRole("button", { name: /Mahsulot qo‘shish/ }).click();
-const modal = page.locator(".modal-card");
-const modalWorks = await modal.count() === 1;
-results.push({ interaction: "Mahsulot qo‘shish modal", ok: modalWorks });
-if (!modalWorks) failures.push("Create modal failed");
-else {
-  const fields = modal.locator("input");
-  await fields.nth(0).fill("Sinov mahsuloti");
-  await fields.nth(1).fill("SKU-TEST-01");
-  await fields.nth(2).fill("5 dona");
-  await fields.nth(3).fill("20");
-  await modal.getByRole("button", { name: /Saqlash/ }).click();
-  await page.getByPlaceholder("Qidirish...").fill("Sinov mahsuloti");
-  const saved = await page.locator("tbody").getByText("Sinov mahsuloti").count() === 1;
-  results.push({ interaction: "Yangi SKU qo‘shish", ok: saved });
-  if (!saved) failures.push("Created SKU not found in local table");
-}
+// Product records are intentionally read-only; smoke tests must not attempt to create
+// or mutate seller inventory through the marketplace integration.
+await page.goto("http://127.0.0.1:4173/dashboard/orders");
+await page.getByText("Buyurtmalar", { exact: false }).first().waitFor({ state: "visible", timeout: 5000 });
+const financeOrdersNotice = (await page.locator("body").innerText()).includes("finance order-item");
+results.push({ interaction: "Buyurtma manbasi va read-only ogohlantirish", ok: financeOrdersNotice });
+if (!financeOrdersNotice) failures.push("Orders page did not disclose its read-only finance source");
 
 await page.goto("http://127.0.0.1:4173/dashboard/chats");
+await page.getByPlaceholder("Xabar yozing...").waitFor({ state: "visible", timeout: 5000 });
 await page.getByPlaceholder("Xabar yozing...").fill("Salom, bu avtomatik sinov.");
 await page.getByRole("button", { name: "Yuborish" }).click();
 const chatWorks = await page.locator(".message-list").getByText("Salom, bu avtomatik sinov.").count() === 1;

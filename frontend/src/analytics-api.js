@@ -53,6 +53,8 @@ export const analyticsApi = {
     ].filter(Boolean);
   },
   overview(params, signal) { return request(`/analytics/overview?${buildQuery(params)}`, { signal }); },
+  orders(params, signal) { return request(`/analytics/orders?${buildQuery(params)}`, { signal }); },
+  expenses(params, signal) { return request(`/analytics/expenses?${buildQuery(params)}`, { signal }); },
   products(params, signal) { return request(`/analytics/products?${buildQuery(params)}`, { signal }); },
   stock(params, signal) { return request(`/analytics/stock?${buildQuery(params)}`, { signal }); },
   aiConsent(signal) { return request("/analytics/ai-consent", { signal }); },

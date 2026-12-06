@@ -481,10 +481,18 @@ export function IntegrationsPage() {
 }
 
 export function AIPage() {
-  const {notify}=useContext(UIContext);
-  const [mode,setMode]=useState("approval");
-  const [prompt,setPrompt]=useState("Oxirgi 7 kundagi savdo va foydani tahlil qil.");
-  return <div className="page-stack"><PageTitle title="AI yordamchi" description="Savdo ko‘rsatkichlarini tahlil qilish va javob loyihalarini tayyorlash."/><DemoNotice/><div className="metric-grid"><MetricCard label="Ulangan AI ilovalar" value="0" change="Hozir ulanmagan" icon={Sparkles}/><MetricCard label="Tayyor tavsiyalar" value="4" change="Demo ma’lumot" icon={Activity}/><MetricCard label="Oxirgi so‘rovlar" value="0" change="Yangi sessiya" icon={Clock3}/><MetricCard label="Avtomatik jo‘natish" value="O‘chiq" change="Tasdiq tavsiya etiladi" icon={ShieldAlert}/></div><div className="ai-grid"><section className="panel ai-connect"><div className="panel-heading"><div><h2>AI provayderlar</h2><p>O‘zingiz tanlagan AI xizmatini ulang</p></div><Sparkles size={18}/></div>{["ChatGPT","Gemini","Claude"].map((name,i)=><div className="provider-row" key={name}><span className={`provider-avatar p${i}`}>{name[0]}</span><div><b>{name}</b><small>API kaliti ulanmagan</small></div><button className="outline-button" onClick={()=>notify(name+" ulanishi keyingi bosqichda")}>Ulash</button></div>)}</section><section className="panel ai-workspace"><div className="panel-heading"><div><h2>AI tahlil so‘rovi</h2><p>Demo ko‘rsatkichlaridan foydalanadi</p></div></div><textarea value={prompt} onChange={e=>setPrompt(e.target.value)} rows="4"/><button className="primary-button" onClick={()=>notify("Demo tahlil: daromad o‘smoqda, tannarxsiz SKUlarni to‘ldiring.")}><Sparkles size={16}/>Tahlil qilish</button><div className="ai-mode"><span>Javob rejimi</span><div className="segmented"><button className={mode==="approval"?"active":""} onClick={()=>setMode("approval")}>Tasdiq bilan</button><button className={mode==="auto"?"active":""} onClick={()=>setMode("auto")}>Avtomatik</button></div></div><small>{mode==="approval"?"AI javoblari siz tasdiqlaganingizdan keyin yuboriladi.":"Avtomatik javoblar hozircha demo rejimida o‘chirilgan."}</small></section></div></div>;
+  return <div className="page-stack">
+    <PageTitle title="AI yordamchi" description="Uzum savdo ko‘rsatkichlarini Google Gemini orqali tahlil qiling."/>
+    <section className="panel security-note">
+      <Sparkles size={21}/>
+      <div>
+        <b>Sellway Gemini AI Analyst</b>
+        <p>Haqiqiy AI tahlili Analytics markazida mavjud. U faqat backend orqali ishlaydi, workspace egasining alohida roziligini talab qiladi va Gemini server sozlamalari yoqilmaguncha o‘chiq turadi.</p>
+        <small>Maxfiy yoki tijoriy sir bo‘lgan ma’lumotlarni bepul Gemini API’ga yubormang.</small>
+      </div>
+      <Link className="primary-button" to="/dashboard/analytics"><Sparkles size={16}/>Analytics AI Analyst’ni ochish <ArrowRight size={15}/></Link>
+    </section>
+  </div>;
 }
 
 export function SettingsPage() {

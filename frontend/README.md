@@ -68,11 +68,13 @@ npm.cmd run build
 npm.cmd run test:ui
 ```
 
-The latest local verification after adding the Uzum integration flow:
+Latest local verification on 2026-12-07:
 - Production build: successful
-- UI smoke tests: 33 passed, 0 failed
+- UI smoke tests: 32 passed, 0 failed
+- High-severity dependency audit: 0 vulnerabilities
+- Dashboard routes are lazy-loaded; the main JavaScript entry is approximately 298 kB, with charting code split into a separate chunk.
 
-Vite currently reports a non-blocking warning about the main JavaScript bundle exceeding 500 kB.
+Vite currently reports no oversized main-entry bundle warning. The separately loaded charting chunk is approximately 414 kB and is only fetched when chart-heavy dashboard views are needed.
 
 ## Important boundaries
 

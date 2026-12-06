@@ -67,6 +67,7 @@ Route::middleware(['auth:sanctum', 'throttle:120,1'])->group(function () {
 
         Route::prefix('analytics')->middleware('plan.feature:analytics')->group(function () {
             Route::get('/overview', [AnalyticsController::class, 'overview']);
+            Route::get('/orders', [AnalyticsController::class, 'orders']);
             Route::get('/expenses', [AnalyticsController::class, 'expenses']);
             Route::get('/products', [AnalyticsController::class, 'products']);
             Route::get('/stock', [AnalyticsController::class, 'stock']);
