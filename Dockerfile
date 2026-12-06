@@ -18,7 +18,9 @@ FROM php:8.5-fpm-bookworm AS runtime
 
 ENV APP_ENV=production \
     APP_DEBUG=false \
-    COMPOSER_ALLOW_SUPERUSER=1
+    COMPOSER_ALLOW_SUPERUSER=1 \
+    # Keep libpq's default client-certificate lookup under an app-readable home.
+    HOME=/var/www
 
 # PHP 8.5 already includes OPcache in the PHP binary.
 RUN apt-get update && apt-get install -y --no-install-recommends \
