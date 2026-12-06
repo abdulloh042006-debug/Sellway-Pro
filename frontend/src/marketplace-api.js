@@ -1,0 +1,91 @@
+const apiConfig = () => ({
+  baseUrl: (import.meta.env.VITE_API_BASE_URL || "").replace(/\/+$/, ""),
+  token: sessionStorage.getItem("sellway_access_token") || "",
+  workspaceId: sessionStorage.getItem("sellway_workspace_id") || ""
+});
+
+async function request(path, { method = "GET", body, signal } = {}) {
+  const config = apiConfig();
+  if (!config.baseUrl || !config.token || !config.workspaceId) {
+    const error = new Error("Backend manzili, login sessiyasi yoki workspace tanlanmagan.");
+    error.code = "api_not_configured";
+    error.missing = [
+      !config.baseUrl && "VITE_API_BASE_URL",
+      !config.token && "sellway_access_token",
+      !config.workspaceId && "sellway_workspace_id"
+    ].filter(Boolean);
+    throw error;
+  }
+
+  const localHttp = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(config.baseUrl);
+  if (!/^https:\/\//i.test(config.baseUrl) && !localHttp) {
+    const error = new Error("Uzum API kalitini yuborish uchun backend HTTPS manzilida bo‘lishi kerak.");
+    error.code = "insecure_backend_url";
+    throw error;
+  }
+
+  const response = await fetch(config.baseUrl + "/api" + path, {
+    method,
+    signal,
+    headers: {
+      Accept: "application/json",
+      Authorization: "Bearer " + config.token,
+      "X-Workspace-ID": config.workspaceId,
+      ...(body ? { "Content-Type": "application/json" } : {})
+    },
+    ...(body ? { body: JSON.stringify(body) } : {})
+  });
+  const contentType = response.headers.get("content-type") || "";
+  const payload = contentType.includes("application/json")
+    ? await response.json().catch(() => ({}))
+    : {};
+
+  if (!response.ok) {
+    const validation = payload.errors ? Object.values(payload.errors).flat()[0] : null;
+    const error = new Error(validation || payload.message || ("Server xatosi: " + response.status));
+    error.status = response.status;
+    error.code = payload.code || "api_error";
+    error.payload = payload;
+    throw error;
+  }
+  return payload;
+}
+
+const collection = (payload) => {
+  if (Array.isArray(payload?.data)) return payload.data;
+  if (Array.isArray(payload?.data?.data)) return payload.data.data;
+  return Array.isArray(payload) ? payload : [];
+};
+
+export const marketplaceApi = {
+  isConfigured() {
+    const config = apiConfig();
+    return Boolean(config.baseUrl && config.token && config.workspaceId);
+  },
+  missingSettings() {
+    const config = apiConfig();
+    return [
+      !config.baseUrl && "VITE_API_BASE_URL",
+      !config.token && "Sellway login sessiyasi",
+      !config.workspaceId && "tanlangan workspace"
+    ].filter(Boolean);
+  },
+  connections(signal) { return request("/connections", { signal }); },
+  syncRuns(signal) { return request("/sync-runs", { signal }); },
+  discoverUzum(apiToken, signal) {
+    return request("/marketplaces/uzum/discover", { method: "POST", body: { api_token: apiToken }, signal });
+  },
+  connectUzum({ name, shopId, apiToken }) {
+    return request("/connections", {
+      method: "POST",
+      body: { name, shop_id: String(shopId), api_token: apiToken, read_only: true }
+    });
+  },
+  testConnection(connectionId) {
+    return request("/connections/" + encodeURIComponent(connectionId) + "/test", { method: "POST" });
+  },
+  syncConnection(connectionId) {
+    return request("/connections/" + encodeURIComponent(connectionId) + "/sync", { method: "POST" });
+  },
+  collection
+};

@@ -1,6 +1,6 @@
 # Sellway Pro — Laravel API backend
 
-Laravel 13 / PHP 8.5 JSON API for a separate React/Vite Sellway-style marketplace dashboard.
+Laravel 13 / PHP 8.5 API with the React/Vite Sellway seller dashboard in `frontend/`.
 
 ## Stack
 
@@ -8,8 +8,25 @@ Laravel 13 / PHP 8.5 JSON API for a separate React/Vite Sellway-style marketplac
 - Laravel Sanctum bearer tokens (7-day default expiry)
 - SQLite for local development; PostgreSQL recommended for production
 - Database queue locally; Redis-backed queue/cache/locks in production
-- Separate React/Vite frontend; no marketplace credentials are sent to the browser
+- React/Vite dashboard in `frontend/`; seller credentials are sent only over HTTPS to the Laravel API
 
+## React/Vite dashboard
+
+The seller dashboard is included in `frontend/`; the Laravel API remains at the repository root.
+
+PowerShell:
+
+```powershell
+Set-Location frontend
+npm ci
+Copy-Item .env.example .env.local
+# Set VITE_API_BASE_URL in .env.local to the HTTPS Laravel API base URL (no trailing /api).
+npm run dev
+npm run build
+npm run test:ui
+```
+
+Vercel settings: Root Directory `frontend`, framework `Vite`, build command `npm run build`, output directory `dist`. Set `VITE_API_BASE_URL` to the staging API for Preview/Development. Do not put Uzum seller keys, Gemini keys, or other secrets in `VITE_*` variables.
 ## Local setup
 
 Requirements: PHP 8.5 with `openssl`, `pdo_sqlite`, `mbstring`, `fileinfo`, `curl`, `tokenizer`, and `zip`; Composer 2.8+.
@@ -228,13 +245,13 @@ The current `render.yaml` defines an isolated `sellway/staging` environment with
 
 The staging Blueprint generates `APP_KEY_GENERATED` as a base64-encoded 256-bit secret in Render; `config/app.php` adds Laravel's required `base64:` prefix at runtime. No app key needs to be copied into Git or chat.
 
-Until the React/Vite frontend is committed and deployed, `FRONTEND_URL` and `FRONTEND_ORIGINS` use the temporary local-only origin `http://localhost:4173`. Replace both with the exact Vercel HTTPS origin before browser end-to-end tests. This local-only default intentionally does not open CORS to arbitrary sites.
+For local development, `FRONTEND_URL` and `FRONTEND_ORIGINS` use `http://localhost:4173`. Before browser end-to-end tests against Vercel, add the exact HTTPS preview origin to both Render values. The local-only default intentionally does not open CORS to arbitrary sites.
 
 - `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, and `TELEGRAM_WEBHOOK_SECRET` remain unconfigured; enable `TELEGRAM_REQUIRE_VERIFICATION` only after webhook verification succeeds.
 - A real email provider is required before testing verification and password reset. The staging Blueprint currently sets `MAIL_MAILER=log`, which does not deliver email. Render Free web services block outbound SMTP on ports 25, 465, and 587, so use an appropriate HTTPS API mail integration or a supported hosting/provider arrangement.
 - Keep `GEMINI_ENABLED=false` until the owner intentionally configures the API key and reviews the data-processing consent.
 
-The existing repository currently contains the Laravel backend and Laravel's default welcome page, **not the separate React/Vite Sellway dashboard**. The Docker image compiles the included Laravel Vite assets, but does not claim to deploy the missing React frontend.
+The repository now contains both parts: the Laravel API at the root and the React/Vite dashboard under `frontend/`. The Render Blueprint deploys the Laravel API; Vercel should build the `frontend/` root as a separate static site.
 
 See [docs/STAGING-DEPLOYMENT-CHECKLIST.md](docs/STAGING-DEPLOYMENT-CHECKLIST.md) for the end-to-end staging and production release gates.
 
