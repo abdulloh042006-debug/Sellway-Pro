@@ -6,8 +6,8 @@ Updated: 2026-12-08
 
 - Repository: `abdulloh042006-debug/Sellway-Pro`
 - Active branch: `feature/analytics-gemini`
-- Google/Telegram authentication and legacy-token cutover are on `feature/analytics-gemini`; latest pending-session privacy restriction is in local final verification.
-- Google/Telegram auth code and legacy-token cutover are pushed to `feature/analytics-gemini`; the final pending-session data-visibility hardening is ready for a follow-up commit/CI. No new auth code has been deployed to Render staging.
+- Latest auth commit: `1a2361c` on `feature/analytics-gemini`; Google/Telegram sign-in, legacy-token cutover and pending-session data privacy hardening are pushed.
+- Google/Telegram auth, legacy-token cutover and pending-session data privacy hardening are pushed to `feature/analytics-gemini`; the latest commit's GitHub push and PR workflows (#317/#318) both passed. No new auth code has been deployed to Render staging.
 - PR #1 remains open and Draft. Do not merge it until the release gates below pass.
 - Vercel Production remains intentionally paused. Do not unpause or promote Production before final release approval.
 
@@ -50,8 +50,8 @@ Updated: 2026-12-08
 - Telegram six-digit code is hashed at rest, single-use, expires after five minutes, and is limited to five verification attempts.
 - The Gmail API transport, Gmail-specific config and Gmail transport test have been removed. No Gmail API scope, refresh token or password-reset email is required.
 - Backend migrations added: unique nullable `users.google_id`, `telegram_login_challenges`, and legacy user-token restriction.
-- Auth/OTP local verification: full PHP suite 88 tests / 417 assertions, Pint 121 files, Vite build passed, and UI smoke suite passed (29 routes, 45 interactions). `git diff --check` passed. GitHub workflows #313/#314 and #315/#316 both passed (backend and frontend). The final pending-session workspace-data restriction is under its own final verification.
-- Auth and legacy-session commits have been pushed to `feature/analytics-gemini`; GitHub workflows #313/#314 and #315/#316 all passed. Final pending-session workspace-data restriction is local and not yet pushed. No new Render staging deploy has been triggered.
+- Auth/OTP verification on commit `1a2361c`: full PHP suite 88 tests / 417 assertions, Pint 121 files, Vite build passed, and UI smoke suite passed (29 routes, 45 interactions). `git diff --check` passed. GitHub push workflows #313/#315/#317 and PR workflows #314/#316/#318 all passed, including backend and frontend jobs.
+- Commits `00ad19e`, `f501872` and `1a2361c` are pushed to `feature/analytics-gemini`; GitHub workflows #313/#314, #315/#316 and #317/#318 all passed. No new Render staging deploy has been triggered.
 
 ## External configuration still required
 
