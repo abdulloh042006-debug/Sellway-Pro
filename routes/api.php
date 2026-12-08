@@ -3,7 +3,8 @@
 use App\Http\Controllers\Api\AnalyticsAiConsentController;
 use App\Http\Controllers\Api\AnalyticsController;
 use App\Http\Controllers\Api\AuthController;
-use App\Http\Controllers\Api\EmailVerificationController;
+use App\Http\Controllers\Api\GoogleAuthController;
+use App\Http\Controllers\Api\GoogleAuthNonceController;
 use App\Http\Controllers\Api\MarketplaceConnectionController;
 use App\Http\Controllers\Api\SubscriptionController;
 use App\Http\Controllers\Api\TelegramLinkController;
@@ -15,31 +16,28 @@ Route::post('/telegram/webhook', TelegramWebhookController::class)
     ->middleware('throttle:120,1');
 
 Route::prefix('auth')->group(function () {
-    Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:5,1');
-    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:8,1');
-    Route::post('/forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:5,1');
-    Route::post('/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:5,1');
-
-    Route::get('/email/verify/{id}/{hash}', [EmailVerificationController::class, 'verify'])
-        ->middleware(['signed', 'throttle:6,1'])
-        ->name('verification.verify');
+    Route::get('/google/nonce', GoogleAuthNonceController::class)->middleware('throttle:12,1');
+    Route::post('/google', GoogleAuthController::class)->middleware('throttle:8,1');
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('/me', [AuthController::class, 'me']);
         Route::post('/logout', [AuthController::class, 'logout']);
-        Route::post('/email/verification-notification', [EmailVerificationController::class, 'resend'])
-            ->middleware('throttle:6,1');
 
         Route::get('/telegram/status', [TelegramLinkController::class, 'status']);
         Route::post('/telegram/link', [TelegramLinkController::class, 'store'])->middleware('throttle:3,1');
         Route::delete('/telegram/link', [TelegramLinkController::class, 'destroy']);
+        Route::post('/telegram/send-code', [TelegramLinkController::class, 'sendCode'])->middleware('throttle:3,1');
+        Route::post('/telegram/verify-code', [TelegramLinkController::class, 'verifyCode'])->middleware('throttle:8,1');
     });
 });
 
 Route::middleware(['auth:sanctum', 'throttle:120,1'])->group(function () {
     Route::get('/plans', [SubscriptionController::class, 'plans']);
-    Route::get('/workspaces', [WorkspaceController::class, 'index']);
-    Route::post('/workspaces', [WorkspaceController::class, 'store'])->middleware(['verified', 'throttle:10,1']);
+
+    Route::middleware(['verified', 'telegram.verified'])->group(function () {
+        Route::get('/workspaces', [WorkspaceController::class, 'index']);
+        Route::post('/workspaces', [WorkspaceController::class, 'store'])->middleware('throttle:10,1');
+    });
 
     Route::middleware(['verified', 'telegram.verified', 'workspace.resolve'])->group(function () {
         Route::get('/workspace/members', [WorkspaceController::class, 'members']);

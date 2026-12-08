@@ -42,7 +42,7 @@ php artisan migrate
 php artisan serve
 ```
 
-The API is available at `http://127.0.0.1:8000/api`. Email delivery uses the log mailer in local mode; verification URLs appear in the Laravel log until an SMTP/provider is configured.
+The API is available at `http://127.0.0.1:8000/api`. Google sign-in requires the public `GOOGLE_CLIENT_ID` in the Laravel environment and `VITE_GOOGLE_CLIENT_ID` in the frontend `.env.local`. Telegram login verification uses the existing bot; add its token and username only to the backend environment.
 
 ## Queue and scheduler
 
@@ -57,14 +57,15 @@ Scheduled read-only Uzum sync is queued every 15 minutes. Production needs a per
 
 ## Authentication
 
-- `POST /api/auth/register` — creates a user + owner workspace
-- `POST /api/auth/login`
+- `GET /api/auth/google/nonce` — creates a five-minute one-time nonce for Google Identity Services.
+- `POST /api/auth/google` — verifies the Google ID token signature, issuer, audience, verified email and one-time nonce; creates/links the user and default workspace.
 - `GET /api/auth/me`
-- `POST /api/auth/logout` — revokes only the current Sanctum token
-- `POST /api/auth/forgot-password`
-- `POST /api/auth/reset-password`
-- `POST /api/auth/email/verification-notification`
-- `GET /api/auth/email/verify/{id}/{hash}` — signed, expiring email link; no bearer token needed
+- `POST /api/auth/logout` — revokes only the current Sanctum token.
+- `GET /api/auth/telegram/status`, `POST /api/auth/telegram/link`, `DELETE /api/auth/telegram/link`
+- `POST /api/auth/telegram/send-code` — sends a six-digit, five-minute code to the linked Telegram chat.
+- `POST /api/auth/telegram/verify-code` — verifies the single-use code and upgrades the current pending token.
+
+A Google login receives a limited `telegram:pending` Sanctum token. Workspace APIs remain blocked until the Telegram code is verified. Codes are hashed at rest, expire after five minutes, and allow at most five attempts. No email/password signup, email verification email, password-reset email, or Gmail API mailer is used.
 
 Send the Sellway API's Sanctum access token as `Authorization: Bearer <token>`. Workspace-scoped routes additionally require `X-Workspace-ID`. The workspace must be a membership of the authenticated user.
 
@@ -158,6 +159,8 @@ See `.env.example`. Important values:
 - `SANCTUM_TOKEN_PREFIX=swp_`
 - `FRONTEND_URL=http://localhost:4173`
 - `FRONTEND_ORIGINS=http://localhost:4173`
+- `GOOGLE_CLIENT_ID` — public Google OAuth Web client ID; backend token audience.
+- Frontend `VITE_GOOGLE_CLIENT_ID` — same public client ID; never place a Google client secret in the frontend.
 - `UZUM_SELLER_BASE_URL=https://api-seller.uzum.uz/api/seller-openapi`
 
 Never add a real API token to `.env.example`, source files, React/Vite variables (`VITE_*`) or Git. Local `.env` and `.env.local` are ignored.
@@ -172,14 +175,14 @@ php artisan route:list --path=api
 php artisan schedule:list
 ```
 
-Feature tests cover registration, login/logout (including another device's token remaining valid), signed email verification, generic password-reset responses, reset token revocation, cross-tenant access denial, role enforcement, encrypted token storage/non-exposure, raw Uzum Authorization header, zero-based/comma-separated Uzum query parameters, and idempotent raw page snapshots.
+Feature tests cover Google ID token signature/audience/nonce validation, pending-token authorization, Telegram one-time codes and attempt limits, logout token revocation, cross-tenant access denial, role enforcement, encrypted seller-token storage/non-exposure, raw Uzum Authorization header, zero-based/comma-separated Uzum query parameters, and idempotent raw page snapshots.
 
 ## Production checklist (not yet configured)
 
-1. PostgreSQL, Redis, queue workers, scheduler, HTTPS, SMTP, monitoring, backups and deployment secrets.
-2. Configure frontend CORS origins to the exact production domains.
-3. Configure the canonical `APP_URL` and trusted reverse-proxy ranges so signed verification links use the same host/scheme as the production API.
-4. Set Laravel APP_KEY securely; plan encrypted-token key rotation before changing it.
+1. PostgreSQL, Redis, queue workers, scheduler, HTTPS, monitoring, backups and deployment secrets.
+2. Configure frontend CORS origins to the exact production domains and complete Google OAuth publishing/verification before making sign-in public beyond configured test users.
+3. Configure the canonical `APP_URL` and trusted reverse-proxy ranges so Telegram webhook URLs use the correct public HTTPS API host.
+4. Set Laravel APP_KEY securely; plan encrypted-token key rotation before changing it. Store the existing Telegram bot token and Google Client ID on the backend; never store bot tokens in Vite variables.
 5. Add status-specific order sync if full FBS/DBS order lifecycle coverage is required.
 6. Add invitation/member management, billing/plan limits, retention/export workflows and production end-to-end tests.
 
@@ -215,11 +218,11 @@ The Telegram bot is part of the Laravel API and uses an **incoming Telegram webh
 
 ### User flow
 
-1. After registration, the API includes a private Telegram deep link when both the bot token and username are configured.
+1. After Google sign-in, the API includes a private Telegram deep link when both the bot token and username are configured and the account has not linked Telegram yet.
 2. The user opens the link and presses **Start** in the bot's private chat.
 3. The webhook validates Telegram's secret header, consumes the short-lived one-time token and links the Telegram user ID to the Sellway account.
 4. `/status` checks the link; `/help` lists supported bot commands.
-5. Authenticated API endpoints expose `GET /api/auth/telegram/status`, `POST /api/auth/telegram/link`, and `DELETE /api/auth/telegram/link`.
+5. The user requests a six-digit one-time login code through `POST /api/auth/telegram/send-code` and submits it to `POST /api/auth/telegram/verify-code`. The API exposes `GET /api/auth/telegram/status`, `POST /api/auth/telegram/link`, and `DELETE /api/auth/telegram/link` as well.
 
 The deep-link payload is generated from 32 cryptographically random bytes. Only its SHA-256 hash is stored, and the link expires after 15 minutes. A Telegram identity cannot be attached to multiple Sellway users. The webhook route is protected with `X-Telegram-Bot-Api-Secret-Token`; duplicate Telegram update IDs are deduplicated.
 
@@ -248,7 +251,7 @@ The staging Blueprint generates `APP_KEY_GENERATED` as a base64-encoded 256-bit 
 For local development, `FRONTEND_URL` and `FRONTEND_ORIGINS` use `http://localhost:4173`. Before browser end-to-end tests against Vercel, add the exact HTTPS preview origin to both Render values. The local-only default intentionally does not open CORS to arbitrary sites.
 
 - `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, and `TELEGRAM_WEBHOOK_SECRET` remain unconfigured; enable `TELEGRAM_REQUIRE_VERIFICATION` only after webhook verification succeeds.
-- A real email provider is required before testing verification and password reset. The staging Blueprint currently sets `MAIL_MAILER=log`, which does not deliver email. Render Free web services block outbound SMTP on ports 25, 465, and 587, so use an appropriate HTTPS API mail integration or a supported hosting/provider arrangement.
+- No email delivery is required for authentication. Google verifies the email claim in the signed ID token; the existing Telegram bot sends the six-digit login code.
 - Keep `GEMINI_ENABLED=false` until the owner intentionally configures the API key and reviews the data-processing consent.
 
 The repository now contains both parts: the Laravel API at the root and the React/Vite dashboard under `frontend/`. The Render Blueprint deploys the Laravel API; Vercel should build the `frontend/` root as a separate static site.

@@ -5,9 +5,9 @@ Independent React/Vite frontend for the Sellway seller dashboard. The interface 
 ## Features
 
 - Uzbek landing page and responsive dashboard
-- Login and registration forms connected to the Sellway Laravel API when configured
+- Google Identity Services login and account onboarding connected to the Sellway Laravel API
 - Session token and selected workspace held in browser `sessionStorage`
-- Email and Telegram verification screens, plus a Telegram integration card for status, one-time link generation and unlinking
+- Telegram one-time code verification and Telegram integration card for link status, one-time link generation and unlinking
 - Authenticated settings for profile, workspace selection, read-only team membership, configured plan catalogue, subscription details and manual card-transfer payment requests
 - Analytics dashboard for Uzum finance, products, stock, exports and optional Gemini analysis
 - Uzum Seller integration flow: discover the shops accessible to an API key, choose a shop, save the read-only connection, test it and queue synchronization
@@ -24,7 +24,7 @@ PowerShell:
 ```powershell
 npm.cmd install
 Copy-Item .env.example .env.local
-# Set VITE_API_BASE_URL in .env.local when a backend URL is available.
+# Set VITE_API_BASE_URL and VITE_GOOGLE_CLIENT_ID in .env.local.
 npm.cmd run dev
 ```
 
@@ -47,7 +47,7 @@ The browser login flow stores the Laravel Sanctum token and the currently select
 
 For Uzum integration, the user enters their own seller API key in the Integrations page. The frontend sends it to the backend over HTTPS for shop discovery and connection creation. The frontend does not persist the seller key in localStorage or sessionStorage; the backend is responsible for encrypting it at rest.
 
-The Laravel backend is maintained in the private GitHub repository `abdulloh042006-debug/Sellway-Pro`. Its current analytics, Gmail API mailer and manual-payment work is on `feature/analytics-gemini` / PR #1 (still Draft). Render staging's next deployment is configured to use the existing Neon PostgreSQL database. Real email requires Gmail API OAuth; Telegram requires the existing bot's token, username and webhook secret to be configured server-side.
+The Laravel backend is maintained in the private GitHub repository `abdulloh042006-debug/Sellway-Pro`. Its analytics, Google login, Telegram OTP and manual-payment work is on `feature/analytics-gemini` / PR #1 (still Draft). Render staging uses the existing Neon PostgreSQL database. Google login requires the public OAuth Web Client ID in frontend/backend environments; Telegram OTP requires the existing bot's token, username and webhook secret to be configured server-side. No Gmail API or outbound email setup is required.
 
 Gemini is disabled by default on the backend. Do not enable it until the API billing mode, model availability, and workspace consent notice are confirmed.
 
@@ -58,7 +58,7 @@ This project uses Vite and builds to `dist/`.
 - Framework preset: Vite
 - Build command: `npm run build`
 - Output directory: `dist`
-- Environment variable: `VITE_API_BASE_URL` (set after the backend has a stable HTTPS URL)
+- Environment variables: `VITE_API_BASE_URL`, `VITE_GOOGLE_CLIENT_ID` (public Google Identity Services Web client ID)
 
 The included `vercel.json` rewrites application routes to `index.html`, so React Router paths such as `/dashboard/analytics` work when opened directly.
 

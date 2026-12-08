@@ -522,3 +522,16 @@ input[type=checkbox]{accent-color:#5278ed;width:13px;height:13px;cursor:pointer}
 .dark-mode .settings-payment-selected{background:#202536}
 .dark-mode .settings-payment-manual-tag,.dark-mode .settings-payment-pending{background:#3a321d;color:#f2d38a}
 @media(max-width:640px){.settings-payment-heading{flex-direction:column}.settings-payment-card{max-width:100%}.settings-payment-number{font-size:18px;letter-spacing:.6px}}
+
+
+/* Google sign-in and one-time Telegram login confirmation */
+.auth-google-wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:58px;margin:8px 0 13px}
+#sellway-google-button{display:flex;justify-content:center;max-width:100%;min-height:42px}
+.auth-google-status{font-size:10px;color:#8190a5;margin-top:10px}
+.auth-security-note{display:flex;align-items:flex-start;gap:9px;padding:11px 12px;background:#f5f7fc;border:1px solid #e9edf5;border-radius:9px;color:#748199;font-size:10px;line-height:1.55;margin-top:6px}
+.auth-security-note svg{flex-shrink:0;color:#5278ed}
+.telegram-code-form{display:flex;flex-direction:column;gap:8px;margin-top:13px}
+.telegram-code-form label{font-size:11px;font-weight:700;color:#65738a}
+.telegram-code-form input{height:48px;width:100%;border:1px solid #e2e8f1;border-radius:9px;padding:0 14px;text-align:center;letter-spacing:8px;font-family:Manrope,sans-serif;font-size:22px;font-weight:800;outline:0}
+.telegram-code-form input:focus{border-color:#839cf0;box-shadow:0 0 0 3px #5278ed18}
+.dark-mode .auth-security-note{background:#202536;border-color:var(--border);color:var(--muted)}

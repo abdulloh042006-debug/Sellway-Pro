@@ -10,15 +10,22 @@ class RequireTelegramVerification
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if (! config('services.telegram.require_verification')) {
-            return $next($request);
+        $user = $request->user();
+        $token = $user?->currentAccessToken();
+
+        // Google sessions are issued with telegram:pending and cannot access
+        // workspace data until the one-time Telegram code upgrades the token.
+        if ($token && ! $token->can('*')) {
+            abort(403, 'Telegram orqali yuborilgan tasdiqlash kodini kiriting.');
         }
 
-        abort_unless(
-            $request->user()?->telegramAccount()->exists(),
-            403,
-            'Telegram hisobingizni tasdiqlang va keyin qayta urinib ko‘ring.'
-        );
+        if (config('services.telegram.require_verification')) {
+            abort_unless(
+                $user?->telegramAccount()->exists(),
+                403,
+                'Telegram hisobingizni ulang va tasdiqlang.'
+            );
+        }
 
         return $next($request);
     }

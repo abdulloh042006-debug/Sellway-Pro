@@ -10,7 +10,6 @@ use App\Models\User;
 use App\Models\Workspace;
 use App\Models\WorkspaceSubscription;
 use App\Services\Uzum\UzumApiClient;
-use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as ClientRequest;
@@ -18,10 +17,7 @@ use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Notification;
-use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -91,24 +87,10 @@ class SellwayApiTest extends TestCase
             ->assertJsonPath('data.history_days', 30);
     }
 
-    public function test_registration_creates_owner_workspace_and_sanctum_token(): void
+    public function test_password_registration_endpoint_is_not_exposed(): void
     {
-        $response = $this->postJson('/api/auth/register', [
-            'name' => 'Demo Owner',
-            'workspace_name' => 'Demo Company',
-            'email' => 'owner@example.test',
-            'password' => 'StrongPass12345!',
-            'password_confirmation' => 'StrongPass12345!',
-            'device_name' => 'feature-test',
-        ]);
-
-        $response->assertCreated()
-            ->assertJsonStructure(['user' => ['id', 'email'], 'token', 'token_type', 'workspaces' => []]);
-
-        $user = User::where('email', 'owner@example.test')->firstOrFail();
-        $this->assertDatabaseHas('workspace_memberships', ['user_id' => $user->id, 'role' => 'owner']);
-        $this->assertDatabaseHas('workspaces', ['owner_id' => $user->id, 'name' => 'Demo Company']);
-        $this->assertCount(1, $user->tokens);
+        $this->postJson('/api/auth/register', [])->assertNotFound();
+        $this->assertDatabaseCount('users', 0);
     }
 
     public function test_database_rejects_cross_workspace_connection_references(): void
@@ -586,30 +568,15 @@ class SellwayApiTest extends TestCase
         Http::assertSent(fn (ClientRequest $request) => ($request->header('Authorization')[0] ?? '') === $connection->api_token);
     }
 
-    public function test_signed_email_verification_link_works_without_sanctum_token(): void
+    public function test_email_verification_endpoint_is_not_exposed(): void
     {
-        $user = User::factory()->unverified()->create();
-        $url = URL::temporarySignedRoute(
-            'verification.verify',
-            now()->addMinutes(30),
-            ['id' => $user->id, 'hash' => sha1($user->getEmailForVerification())],
-        );
-
-        $this->getJson($url)->assertOk()->assertJsonPath('message', 'Email verified.');
-        $this->assertNotNull($user->fresh()->email_verified_at);
+        $this->getJson('/api/auth/email/verify/1/'.str_repeat('a', 40))->assertNotFound();
     }
 
-    public function test_login_returns_sanctum_token_and_logout_revokes_it(): void
+    public function test_logout_revokes_only_the_current_sanctum_token(): void
     {
-        $user = User::factory()->create(['password' => 'password']);
-
-        $login = $this->postJson('/api/auth/login', [
-            'email' => $user->email,
-            'password' => 'password',
-            'device_name' => 'feature-test',
-        ])->assertOk()->assertJsonStructure(['token', 'user' => ['id', 'email']]);
-
-        $token = $login->json('token');
+        $user = User::factory()->create(['email_verified_at' => now()]);
+        $token = $user->createToken('feature-test')->plainTextToken;
         $otherDeviceToken = $user->createToken('second-device')->plainTextToken;
 
         $this->withToken($token)->getJson('/api/auth/me')->assertOk();
@@ -617,47 +584,16 @@ class SellwayApiTest extends TestCase
 
         $this->assertDatabaseCount('personal_access_tokens', 1);
         $this->withToken($otherDeviceToken)->getJson('/api/auth/me')->assertOk();
-
-        // Logging out on device one must not revoke device two's token.
         $this->assertDatabaseHas('personal_access_tokens', [
             'tokenable_id' => $user->id,
             'name' => 'second-device',
         ]);
     }
 
-    public function test_password_reset_notification_uses_frontend_url_and_token_resets_password(): void
+    public function test_password_reset_email_endpoints_are_not_exposed(): void
     {
-        Notification::fake();
-        $user = User::factory()->create();
-
-        $existingResponse = $this->postJson('/api/auth/forgot-password', ['email' => $user->email])
-            ->assertOk();
-        $unknownResponse = $this->postJson('/api/auth/forgot-password', ['email' => 'unknown@example.test'])
-            ->assertOk();
-
-        $this->assertSame($existingResponse->json(), $unknownResponse->json());
-        Notification::assertSentTo($user, ResetPassword::class);
-        $notification = Notification::sent($user, ResetPassword::class)->first();
-        $this->assertNotNull($notification);
-
-        $mail = $notification->toMail($user);
-        $this->assertStringStartsWith(config('app.frontend_url').'/reset-password?token=', $mail->actionUrl);
-        $this->assertStringContainsString('email='.urlencode($user->email), $mail->actionUrl);
-
-        $oldToken = $user->createToken('before-reset')->plainTextToken;
-        $oldRememberToken = $user->remember_token;
-
-        $this->postJson('/api/auth/reset-password', [
-            'token' => $notification->token,
-            'email' => strtoupper($user->email),
-            'password' => 'NewStrongPassword123!',
-            'password_confirmation' => 'NewStrongPassword123!',
-        ])->assertOk();
-
-        $this->assertTrue(Hash::check('NewStrongPassword123!', $user->fresh()->password));
-        $this->assertNotSame($oldRememberToken, $user->fresh()->remember_token);
-        $this->assertDatabaseCount('personal_access_tokens', 0);
-        $this->withToken($oldToken)->getJson('/api/auth/me')->assertUnauthorized();
+        $this->postJson('/api/auth/forgot-password', ['email' => 'user@example.test'])->assertNotFound();
+        $this->postJson('/api/auth/reset-password', [])->assertNotFound();
     }
 
     public function test_unverified_user_cannot_create_an_additional_workspace(): void
@@ -671,18 +607,12 @@ class SellwayApiTest extends TestCase
         $this->assertDatabaseCount('workspaces', 0);
     }
 
-    public function test_registration_rejects_oversized_device_name(): void
+    public function test_password_registration_is_not_available_even_with_invalid_device_name(): void
     {
-        $response = $this->postJson('/api/auth/register', [
-            'name' => 'Demo Owner',
-            'workspace_name' => 'Demo Company',
-            'email' => 'device-name@example.test',
-            'password' => 'StrongPass12345!',
-            'password_confirmation' => 'StrongPass12345!',
+        $this->postJson('/api/auth/register', [
             'device_name' => str_repeat('x', 301),
-        ]);
+        ])->assertNotFound();
 
-        $response->assertUnprocessable();
         $this->assertDatabaseMissing('users', ['email' => 'device-name@example.test']);
     }
 

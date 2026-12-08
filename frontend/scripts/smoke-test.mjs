@@ -10,8 +10,8 @@ page.on("console", (message) => {
 });
 const routes = [
   ["/login", "Tizimga kirish"],
-  ["/register", "Ro\u2018yxatdan o\u2018tish"],
-  ["/verify-phone", "Telefon raqamingizni tasdiqlang"],
+  ["/register", "Sellway Pro’ni boshlang"],
+  ["/verify-phone", "Telegram orqali tasdiqlash"],
   ["/","Savdoni boshqaring"],
   ["/dashboard","Xush kelibsiz, sotuvchi"],
   ["/dashboard/analytics","Analytics markazi"],

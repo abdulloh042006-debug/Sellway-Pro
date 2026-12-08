@@ -15,7 +15,7 @@ class User extends Authenticatable implements MustVerifyEmail
 {
     use HasApiTokens, HasFactory, Notifiable;
 
-    protected $fillable = ['name', 'email', 'password'];
+    protected $fillable = ['name', 'email', 'password', 'google_id'];
 
     protected $hidden = ['password', 'remember_token'];
 
@@ -47,5 +47,10 @@ class User extends Authenticatable implements MustVerifyEmail
     public function telegramLinkTokens(): HasMany
     {
         return $this->hasMany(TelegramLinkToken::class);
+    }
+
+    public function telegramLoginChallenges(): HasMany
+    {
+        return $this->hasMany(TelegramLoginChallenge::class);
     }
 }

@@ -56,8 +56,11 @@ function saveSession(payload) {
   }
   if (typeof payload.email_verified === "boolean") sessionStorage.setItem("sellway_email_verified", String(payload.email_verified));
   if (typeof payload.telegram_verified === "boolean") sessionStorage.setItem("sellway_telegram_verified", String(payload.telegram_verified));
+  if (typeof payload.telegram_linked === "boolean") sessionStorage.setItem("sellway_telegram_linked", String(payload.telegram_linked));
   if (payload.telegram?.deep_link) sessionStorage.setItem("sellway_telegram_deep_link", payload.telegram.deep_link);
   if (payload.telegram?.configured === false) sessionStorage.removeItem("sellway_telegram_deep_link");
+  const challengeId = payload.telegram_challenge?.challenge_id || payload.challenge?.challenge_id;
+  if (challengeId) sessionStorage.setItem("sellway_telegram_challenge", challengeId);
 }
 
 export const authApi = {
@@ -71,6 +74,17 @@ export const authApi = {
     window.dispatchEvent(new Event("sellway:workspace-changed"));
     return selected;
   },
+  async googleNonce() {
+    return request("/auth/google/nonce");
+  },
+  async googleLogin(credential, nonce) {
+    const payload = await request("/auth/google", {
+      method: "POST",
+      body: { credential, nonce }
+    });
+    saveSession(payload);
+    return payload;
+  },
   async telegramStatus() {
     return request("/auth/telegram/status", { authenticated: true });
   },
@@ -80,30 +94,24 @@ export const authApi = {
   async unlinkTelegram() {
     const result = await request("/auth/telegram/link", { method: "DELETE", authenticated: true });
     sessionStorage.setItem("sellway_telegram_verified", "false");
-    sessionStorage.removeItem("sellway_telegram_deep_link");
+    sessionStorage.setItem("sellway_telegram_linked", "false");
+    ["sellway_telegram_deep_link", "sellway_telegram_challenge"].forEach((key) => sessionStorage.removeItem(key));
     return result;
   },
-  async login(email, password) {
-    const payload = await request("/auth/login", { method: "POST", body: { email, password, device_name: "Sellway Web" } });
+  async sendTelegramCode() {
+    const payload = await request("/auth/telegram/send-code", { method: "POST", authenticated: true });
     saveSession(payload);
-    if (!payload.telegram_verified) {
-      try {
-        const link = await request("/auth/telegram/link", { method: "POST", authenticated: true });
-        if (link.telegram) saveSession({ telegram: link.telegram });
-      } catch { /* The account can still finish email verification first. */ }
-    }
     return payload;
   },
-  async register({ name, email, password, workspaceName }) {
-    const payload = await request("/auth/register", {
+  async verifyTelegramCode(challengeId, code) {
+    const payload = await request("/auth/telegram/verify-code", {
       method: "POST",
-      body: { name, email, password, password_confirmation: password, workspace_name: workspaceName, device_name: "Sellway Web" }
+      authenticated: true,
+      body: { challenge_id: challengeId, code }
     });
-    saveSession(payload);
+    saveSession({ ...payload, telegram_verified: true, telegram_linked: true });
+    sessionStorage.removeItem("sellway_telegram_challenge");
     return payload;
-  },
-  async resendEmailVerification() {
-    return request("/auth/email/verification-notification", { method: "POST", authenticated: true });
   },
   async newTelegramLink() {
     const payload = await request("/auth/telegram/link", { method: "POST", authenticated: true });
@@ -115,6 +123,7 @@ export const authApi = {
     saveSession({
       user: payload.user,
       telegram_verified: payload.telegram_verified,
+      telegram_linked: payload.telegram_linked,
       workspaces: payload.workspaces,
       email_verified: Boolean(payload.user?.email_verified_at)
     });
@@ -123,7 +132,7 @@ export const authApi = {
   async logout() {
     try { await request("/auth/logout", { method: "POST", authenticated: true }); }
     finally {
-      ["sellway_access_token","sellway_user","sellway_workspace_id","sellway_workspace_name","sellway_workspaces","sellway_email_verified","sellway_telegram_verified","sellway_telegram_deep_link","sellway-demo-session"].forEach((key) => sessionStorage.removeItem(key));
+      ["sellway_access_token", "sellway_user", "sellway_workspace_id", "sellway_workspace_name", "sellway_workspaces", "sellway_email_verified", "sellway_telegram_verified", "sellway_telegram_linked", "sellway_telegram_deep_link", "sellway_telegram_challenge", "sellway-demo-session"].forEach((key) => sessionStorage.removeItem(key));
     }
   }
 };
