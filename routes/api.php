@@ -44,6 +44,12 @@ Route::middleware(['auth:sanctum', 'throttle:120,1'])->group(function () {
     Route::middleware(['verified', 'telegram.verified', 'workspace.resolve'])->group(function () {
         Route::get('/workspace/members', [WorkspaceController::class, 'members']);
         Route::get('/subscription', [SubscriptionController::class, 'show']);
+        Route::middleware('workspace.role:owner,admin')->group(function () {
+            Route::get('/subscription/payment-method', [SubscriptionController::class, 'paymentMethod']);
+            Route::get('/subscription/payment-requests', [SubscriptionController::class, 'paymentRequests']);
+            Route::post('/subscription/payment-requests', [SubscriptionController::class, 'createPaymentRequest'])
+                ->middleware('throttle:5,1');
+        });
 
         Route::middleware('plan.feature:own_shop')->group(function () {
             Route::prefix('marketplaces/uzum')->group(function () {

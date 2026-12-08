@@ -8,7 +8,7 @@ Independent React/Vite frontend for the Sellway seller dashboard. The interface 
 - Login and registration forms connected to the Sellway Laravel API when configured
 - Session token and selected workspace held in browser `sessionStorage`
 - Email and Telegram verification screens, plus a Telegram integration card for status, one-time link generation and unlinking
-- Authenticated settings for profile, workspace selection, read-only team membership, configured plan catalogue and subscription details
+- Authenticated settings for profile, workspace selection, read-only team membership, configured plan catalogue, subscription details and manual card-transfer payment requests
 - Analytics dashboard for Uzum finance, products, stock, exports and optional Gemini analysis
 - Uzum Seller integration flow: discover the shops accessible to an API key, choose a shop, save the read-only connection, test it and queue synchronization
 - Dashboard modules for products, orders, finance, marketing, reviews, reports, tasks, integrations and support
@@ -47,7 +47,7 @@ The browser login flow stores the Laravel Sanctum token and the currently select
 
 For Uzum integration, the user enters their own seller API key in the Integrations page. The frontend sends it to the backend over HTTPS for shop discovery and connection creation. The frontend does not persist the seller key in localStorage or sessionStorage; the backend is responsible for encrypting it at rest.
 
-The Laravel backend is maintained separately in the private GitHub repository `abdulloh042006-debug/Sellway-Pro`. Its current analytics and Gemini work is on the draft `feature/analytics-gemini` branch / PR #1. The backend still needs a configured persistent PostgreSQL `DB_URL`, an email delivery provider for real verification emails, and the appropriate Telegram bot/webhook configuration before production account verification can be considered live.
+The Laravel backend is maintained in the private GitHub repository `abdulloh042006-debug/Sellway-Pro`. Its current analytics, Gmail API mailer and manual-payment work is on `feature/analytics-gemini` / PR #1 (still Draft). Render staging's next deployment is configured to use the existing Neon PostgreSQL database. Real email requires Gmail API OAuth; Telegram requires the existing bot's token, username and webhook secret to be configured server-side.
 
 Gemini is disabled by default on the backend. Do not enable it until the API billing mode, model availability, and workspace consent notice are confirmed.
 
@@ -69,9 +69,9 @@ npm.cmd run build
 npm.cmd run test:ui
 ```
 
-Latest local verification on 2026-12-07:
+Latest local verification on 2026-12-08:
 - Production build: successful
-- UI smoke tests: 43 passed, 0 failed (route, demo-state and synthetic authenticated API flows)
+- UI smoke tests: 45 passed, 0 failed (route, demo-state, synthetic authenticated API and manual card-transfer flows)
 - High-severity dependency audit: 0 vulnerabilities
 - Dashboard routes are lazy-loaded; the main JavaScript entry is approximately 303 kB, with charting code split into a separate chunk.
 

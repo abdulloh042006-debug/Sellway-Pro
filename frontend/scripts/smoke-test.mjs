@@ -161,6 +161,34 @@ await page.route("**/api/subscription", (route) => {
     features: { analytics: true, ai_analyst: true }
   } }));
 });
+await page.route("**/api/subscription/payment-method", (route) => route.fulfill(json({
+  data: {
+    configured: true,
+    method: "manual_card_transfer",
+    currency: "UZS",
+    card_number: "8600 0000 0000 0000",
+    cardholder: "SMOKE TEST",
+    bank: "Smoke Bank",
+    instructions: "Synthetic test transfer instructions"
+  }
+})));
+const manualPaymentRequests = [];
+await page.route("**/api/subscription/payment-requests", (route) => {
+  if (route.request().method() === "POST") {
+    manualPaymentRequests.push(JSON.parse(route.request().postData() || "{}"));
+    return route.fulfill(json({
+      data: {
+        id: 90001,
+        plan_code: "growth",
+        amount_uzs: 250000,
+        status: "pending",
+        created_at: "2026-12-08T08:00:00Z"
+      },
+      message: "To‘lov so‘rovi qabul qilindi. Tekshiruv kutilmoqda."
+    }));
+  }
+  return route.fulfill(json({ data: [] }));
+});
 await page.route("**/api/workspace/members", (route) => route.fulfill(json({
   data: [{ user_id: 7002, name: "Synthetic Team Member", email: "member@example.test", role: "member" }]
 })));
@@ -174,6 +202,7 @@ await page.route("**/api/auth/logout", (route) => route.fulfill(json({ message: 
 
 await page.goto("http://127.0.0.1:4173/dashboard/settings");
 await page.getByText("Smoke Test Seller", { exact: true }).first().waitFor({ state: "visible", timeout: 5000 });
+await page.getByText("smoke.seller@example.test", { exact: true }).waitFor({ state: "visible", timeout: 5000 });
 const profileFromApi = (await page.locator("body").innerText()).includes("smoke.seller@example.test");
 results.push({ interaction: "Haqiqiy sessiya profilini API’dan ko‘rsatish", ok: profileFromApi });
 if (!profileFromApi) failures.push("Authenticated profile did not render API user data");
@@ -198,6 +227,24 @@ const plansText = await page.locator("body").innerText();
 const plansFromApi = plansText.includes("Sellway Growth") && plansText.includes("250") && plansText.includes("Konfiguratsiyadagi narx");
 results.push({ interaction: "Tariflar katalogi va amaldagi tarifni API’dan ko‘rsatish", ok: plansFromApi });
 if (!plansFromApi) failures.push("Configured plan catalogue did not render API plan pricing");
+
+const paymentCardVisible = (await page.locator("body").innerText()).includes("8600 0000 0000 0000") &&
+  (await page.locator("body").innerText()).includes("SMOKE TEST");
+results.push({ interaction: "Karta rekvizitlarini himoyalangan API’dan ko‘rsatish", ok: paymentCardVisible });
+if (!paymentCardVisible) failures.push("Configured manual card details were not rendered");
+
+await page.getByLabel("Karta egasining ismi").fill("Smoke Sender");
+await page.getByLabel("Bank tranzaksiya ID yoki to‘lov izohi").fill("SMOKE-TRANSFER-001");
+await page.getByRole("button", { name: "To‘lovni tekshiruvga yuborish" }).click();
+await page.getByText("To‘lov so‘rovi qabul qilindi. Tekshiruv kutilmoqda.", { exact: false }).waitFor({ state: "visible", timeout: 5000 });
+await page.getByText("#90001", { exact: false }).waitFor({ state: "visible", timeout: 5000 });
+const manualPaymentFlowWorks = manualPaymentRequests.length === 1 &&
+  manualPaymentRequests[0].plan_code === "growth" &&
+  manualPaymentRequests[0].sender_name === "Smoke Sender" &&
+  manualPaymentRequests[0].transfer_reference === "SMOKE-TRANSFER-001" &&
+  (await page.locator("body").innerText()).includes("Tekshiruvda");
+results.push({ interaction: "Kartaga o‘tkazma so‘rovini pending holatda yuborish", ok: manualPaymentFlowWorks });
+if (!manualPaymentFlowWorks) failures.push("Manual card payment request did not remain pending after submission");
 
 await page.goto("http://127.0.0.1:4173/dashboard/integrations");
 await page.getByText("@smoke_seller", { exact: false }).waitFor({ state: "visible", timeout: 5000 });

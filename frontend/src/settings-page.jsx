@@ -45,6 +45,16 @@ export function SettingsPage() {
   const [subscription, setSubscription] = useState(null);
   const [plans, setPlans] = useState([]);
   const [addons, setAddons] = useState([]);
+  const [paymentMethod, setPaymentMethod] = useState(null);
+  const [paymentMethodStatus, setPaymentMethodStatus] = useState(authApi.isAuthenticated() ? "loading" : "demo");
+  const [paymentRequests, setPaymentRequests] = useState([]);
+  const [paymentRequestsStatus, setPaymentRequestsStatus] = useState("idle");
+  const [selectedPlan, setSelectedPlan] = useState("start");
+  const [senderName, setSenderName] = useState("");
+  const [transferReference, setTransferReference] = useState("");
+  const [paymentBusy, setPaymentBusy] = useState(false);
+  const [paymentNotice, setPaymentNotice] = useState("");
+  const [paymentError, setPaymentError] = useState("");
   const [members, setMembers] = useState([]);
   const [memberError, setMemberError] = useState(null);
   const [error, setError] = useState("");
@@ -91,11 +101,32 @@ export function SettingsPage() {
         const result = await marketplaceApi.subscription();
         if (!mounted) return;
         setSubscription(result?.data || null);
+        setSelectedPlan(result?.data?.plan_code || "start");
         setSubscriptionStatus("ready");
       } catch (err) {
         if (!mounted) return;
         setError((previous) => previous || err.message || "Obuna ma’lumotlarini yuklab bo‘lmadi.");
         setSubscriptionStatus("error");
+      }
+
+      try {
+        const result = await marketplaceApi.paymentMethod();
+        if (!mounted) return;
+        setPaymentMethod(result?.data || null);
+        setPaymentMethodStatus("ready");
+      } catch {
+        if (!mounted) return;
+        setPaymentMethodStatus("error");
+      }
+
+      try {
+        const result = await marketplaceApi.paymentRequests();
+        if (!mounted) return;
+        setPaymentRequests(collection(result));
+        setPaymentRequestsStatus("ready");
+      } catch {
+        if (!mounted) return;
+        setPaymentRequestsStatus("error");
       }
     }
     load();
@@ -128,9 +159,18 @@ export function SettingsPage() {
       setActiveWorkspaceId(String(selected.id));
       setBusy(true);
       setSubscriptionStatus("loading");
-      const result = await marketplaceApi.subscription();
-      setSubscription(result?.data || null);
+      const [subscriptionResult, methodResult, requestResult] = await Promise.all([
+        marketplaceApi.subscription(),
+        marketplaceApi.paymentMethod(),
+        marketplaceApi.paymentRequests()
+      ]);
+      setSubscription(subscriptionResult?.data || null);
+      setSelectedPlan(subscriptionResult?.data?.plan_code || "start");
       setSubscriptionStatus("ready");
+      setPaymentMethod(methodResult?.data || null);
+      setPaymentMethodStatus("ready");
+      setPaymentRequests(collection(requestResult));
+      setPaymentRequestsStatus("ready");
       setNotice("Faol ish maydoni " + selected.name + " ga almashtirildi.");
     } catch (err) {
       setError(err.message || "Ish maydonini almashtirib bo‘lmadi.");
@@ -151,6 +191,29 @@ export function SettingsPage() {
       setError(err.message || "Tasdiqlash xatini yuborib bo‘lmadi.");
     } finally {
       setBusy(false);
+    }
+  };
+
+  const submitPaymentRequest = async (event) => {
+    event.preventDefault();
+    setPaymentBusy(true);
+    setPaymentError("");
+    setPaymentNotice("");
+    try {
+      const result = await marketplaceApi.createPaymentRequest({
+        plan_code: selectedPlan,
+        sender_name: senderName,
+        transfer_reference: transferReference
+      });
+      setPaymentRequests((previous) => [result.data, ...previous]);
+      setPaymentRequestsStatus("ready");
+      setSenderName("");
+      setTransferReference("");
+      setPaymentNotice(result.message || "To‘lov so‘rovi tekshiruvga yuborildi.");
+    } catch (err) {
+      setPaymentError(err.message || "To‘lov so‘rovini yuborib bo‘lmadi.");
+    } finally {
+      setPaymentBusy(false);
     }
   };
 
@@ -282,6 +345,7 @@ export function SettingsPage() {
               <small>Konfiguratsiyadagi narx</small>
               <div className="settings-plan-limits">{plan.history_days || 0} kun tarix · {plan.limits?.shops ?? "—"} do‘kon · {plan.limits?.team_members ?? "—"} a’zo</div>
               <div className="settings-live-features">{Object.entries(plan.features || {}).filter(([, enabled]) => enabled).slice(0, 5).map(([key]) => <span key={key}><CheckCircle2 size={14}/>{featureLabels[key] || key.replaceAll("_", " ")}</span>)}</div>
+              <button type="button" className={selectedPlan === plan.code ? "primary-button settings-plan-select" : "outline-button settings-plan-select"} onClick={() => { setSelectedPlan(plan.code); setPaymentNotice(""); setPaymentError(""); }}>{selectedPlan === plan.code ? "Tanlangan tarif" : "Shu tarifni tanlash"}</button>
             </article>)}</div>
           </div>}
           {catalogStatus === "error" && <p className="settings-live-help">Tariflar katalogini yuklab bo‘lmadi. Keyinroq qayta urinib ko‘ring.</p>}
@@ -289,7 +353,61 @@ export function SettingsPage() {
             <b>Qo‘shimcha imkoniyatlar</b>
             {addons.map((addon) => <div className="settings-live-field" key={addon.code}><span>{addon.name || addon.code}</span><b>{money(addon.price_uzs)}</b></div>)}
           </div>}
-          <p className="settings-live-help">Bu katalog narx va imkoniyatlarni ko‘rsatadi, xarid qilmaydi. Checkout, to‘lovni tasdiqlash, qaytarish va avtomatik uzaytirish hali ulanmagan; bu sahifadan pul yechilmaydi.</p>
+
+          <div className="settings-payment-panel">
+            <div className="settings-payment-heading">
+              <div>
+                <h3>Kartaga to‘g‘ridan-to‘g‘ri to‘lov</h3>
+                <p>Tanlangan tarif uchun pul o‘tkazing, keyin bank tranzaksiya raqamini yuboring</p>
+              </div>
+              <span className="settings-payment-manual-tag">Qo‘lda tekshiriladi</span>
+            </div>
+            {paymentMethodStatus === "loading" && <div className="empty-state"><RefreshCw size={18}/><b>Karta ma’lumotlari tekshirilmoqda</b></div>}
+            {paymentMethodStatus === "error" && <p className="settings-live-help">To‘lov sozlamalarini serverdan olish imkoni bo‘lmadi.</p>}
+            {paymentMethodStatus === "ready" && !paymentMethod?.configured && <div className="settings-live-card">
+              <b>Karta ma’lumotlari hali kiritilmagan</b>
+              <p>Admin Render serveriga karta raqami, karta egasi va bank nomini kiritgach, shu yerda ko‘rinadi. Hozircha pul o‘tkazmang.</p>
+            </div>}
+            {paymentMethodStatus === "ready" && paymentMethod?.configured && <>
+              <div className="settings-payment-card">
+                <div className="settings-payment-meta">{paymentMethod.bank || "Bank kartasi"} · UZS</div>
+                <div className="settings-payment-number">{paymentMethod.card_number}</div>
+                <div className="settings-payment-card-bottom">
+                  <div><small>KARTA EGASI</small><b>{paymentMethod.cardholder}</b></div>
+                  <button type="button" className="outline-button" onClick={() => navigator.clipboard?.writeText(paymentMethod.card_number)}>Kartani nusxalash</button>
+                </div>
+                {paymentMethod.instructions && <p>{paymentMethod.instructions}</p>}
+              </div>
+              {paymentRequests.some((item) => item.status === "pending") && <div className="settings-payment-pending"><RefreshCw size={16}/> Sizda to‘lov so‘rovi tekshiruvda. Yangi so‘rov yuborish uchun avval mavjud so‘rov ko‘rib chiqilishi kerak.</div>}
+              <form className="settings-payment-form" onSubmit={submitPaymentRequest}>
+                <div className="settings-payment-selected">
+                  <span>Tanlangan tarif</span>
+                  <b>{plans.find((plan) => plan.code === selectedPlan)?.name || selectedPlan} · {money(plans.find((plan) => plan.code === selectedPlan)?.price_uzs)} / oy</b>
+                </div>
+                <label>Karta egasining ismi
+                  <input value={senderName} onChange={(event) => setSenderName(event.target.value)} minLength={3} maxLength={120} required placeholder="Pul yuborgan shaxs ismi"/>
+                </label>
+                <label>Bank tranzaksiya ID yoki to‘lov izohi
+                  <input value={transferReference} onChange={(event) => setTransferReference(event.target.value)} minLength={3} maxLength={120} required placeholder="Tranzaksiya raqami"/>
+                </label>
+                <p className="settings-live-help">Karta PIN-kodi, CVV yoki SMS tasdiqlash kodini hech qachon kiritmang. Faqat pul o‘tkazmasi amalga oshgach bank bergan tranzaksiya raqamini yozing.</p>
+                {paymentError && <div className="settings-live-notice error"><AlertCircle size={16}/>{paymentError}</div>}
+                {paymentNotice && <div className="settings-live-notice success"><CheckCircle2 size={16}/>{paymentNotice}</div>}
+                <button type="submit" className="primary-button" disabled={paymentBusy || paymentRequests.some((item) => item.status === "pending") || !selectedPlan || !senderName.trim() || !transferReference.trim()}>
+                  {paymentBusy ? "Yuborilmoqda..." : "To‘lovni tekshiruvga yuborish"}
+                </button>
+              </form>
+            </>}
+            {paymentRequestsStatus === "ready" && paymentRequests.length > 0 && <div className="settings-payment-history">
+              <h4>To‘lov so‘rovlari</h4>
+              {paymentRequests.map((item) => <div className="settings-payment-history-item" key={item.id}>
+                <div><b>#{item.id} · {item.plan_code}</b><small>{money(item.amount_uzs)} · {new Date(item.created_at).toLocaleString("uz-UZ")}</small></div>
+                <span className={"live-status " + (item.status === "approved" ? "success" : item.status === "rejected" ? "warning" : "pending")}>{item.status === "approved" ? "Tasdiqlangan" : item.status === "rejected" ? "Rad etilgan" : "Tekshiruvda"}</span>
+                {item.review_note && <small>{item.review_note}</small>}
+              </div>)}
+            </div>}
+          </div>
+          <p className="settings-live-help">Pul bank orqali tekshiriladi. Foydalanuvchi yuborgan ma’lumot obunani avtomatik faollashtirmaydi; faqat to‘lov hisobga tushgani tekshirilgandan keyin admin uni tasdiqlaydi.</p>
         </div>}
       </section>
     </div>

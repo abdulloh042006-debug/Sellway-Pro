@@ -3,8 +3,13 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\SubscriptionPaymentRequest;
+use App\Models\Workspace;
 use App\Models\WorkspaceSubscription;
+use App\Services\AuditLogger;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class SubscriptionController extends Controller
 {
@@ -50,5 +55,115 @@ class SubscriptionController extends Controller
                 'limits' => $plan['limits'] ?? [],
             ],
         ]);
+    }
+
+    public function paymentMethod()
+    {
+        $method = config('payment.manual');
+        $configured = (bool) ($method['enabled'] ?? false)
+            && filled($method['card_number'] ?? null)
+            && filled($method['cardholder'] ?? null);
+
+        return response()->json([
+            'data' => [
+                'configured' => $configured,
+                'method' => $configured ? 'manual_card_transfer' : null,
+                'currency' => 'UZS',
+                'card_number' => $configured ? $method['card_number'] : null,
+                'cardholder' => $configured ? $method['cardholder'] : null,
+                'bank' => $configured ? ($method['bank'] ?? null) : null,
+                'instructions' => $configured ? ($method['instructions'] ?? null) : null,
+            ],
+        ]);
+    }
+
+    public function paymentRequests(Request $request)
+    {
+        $workspace = $request->attributes->get('currentWorkspace');
+        abort_unless($request->attributes->get('workspaceMembership')?->canManage(), 403);
+
+        $items = SubscriptionPaymentRequest::query()
+            ->where('workspace_id', $workspace->id)
+            ->latest()
+            ->limit(20)
+            ->get([
+                'id',
+                'plan_code',
+                'amount_uzs',
+                'sender_name',
+                'transfer_reference',
+                'status',
+                'review_note',
+                'reviewed_at',
+                'created_at',
+            ]);
+
+        return response()->json(['data' => $items]);
+    }
+
+    public function createPaymentRequest(Request $request, AuditLogger $audit)
+    {
+        $workspace = $request->attributes->get('currentWorkspace');
+        abort_unless($request->attributes->get('workspaceMembership')?->canManage(), 403);
+
+        $method = config('payment.manual');
+        $configured = (bool) ($method['enabled'] ?? false)
+            && filled($method['card_number'] ?? null)
+            && filled($method['cardholder'] ?? null);
+
+        if (! $configured) {
+            return response()->json([
+                'message' => 'Karta orqali to‘lov hozircha sozlanmagan.',
+                'code' => 'manual_payment_unavailable',
+            ], 503);
+        }
+
+        $plans = config('sellway.plans', []);
+        $validated = $request->validate([
+            'plan_code' => ['required', 'string', Rule::in(array_keys($plans))],
+            'sender_name' => ['required', 'string', 'min:3', 'max:120'],
+            'transfer_reference' => ['required', 'string', 'min:3', 'max:120'],
+        ]);
+
+        $plan = $plans[$validated['plan_code']];
+        $payment = DB::transaction(function () use ($workspace, $request, $validated, $plan) {
+            // Lock the workspace row to avoid two simultaneous pending requests for one workspace.
+            Workspace::query()->whereKey($workspace->id)->lockForUpdate()->firstOrFail();
+
+            $pending = SubscriptionPaymentRequest::query()
+                ->where('workspace_id', $workspace->id)
+                ->where('status', 'pending')
+                ->lockForUpdate()
+                ->exists();
+
+            abort_if($pending, 409, 'Workspace uchun to‘lov so‘rovi allaqachon tekshiruvda.');
+
+            return SubscriptionPaymentRequest::query()->create([
+                'workspace_id' => $workspace->id,
+                'requested_by' => $request->user()->id,
+                'plan_code' => $validated['plan_code'],
+                'amount_uzs' => (int) $plan['price_uzs'],
+                'sender_name' => trim($validated['sender_name']),
+                'transfer_reference' => trim($validated['transfer_reference']),
+                'status' => 'pending',
+            ]);
+        });
+
+        $audit->record($workspace, $request->user(), 'subscription.manual_payment.submitted', $payment, [
+            'plan_code' => $payment->plan_code,
+            'amount_uzs' => $payment->amount_uzs,
+            'status' => $payment->status,
+        ]);
+
+        return response()->json([
+            'data' => [
+                'id' => $payment->id,
+                'plan_code' => $payment->plan_code,
+                'amount_uzs' => $payment->amount_uzs,
+                'status' => $payment->status,
+                'created_at' => $payment->created_at,
+            ],
+            'message' => 'To‘lov so‘rovi qabul qilindi. Pul tushgani tekshirilgach obuna faollashtiriladi.',
+        ], 201);
     }
 }
