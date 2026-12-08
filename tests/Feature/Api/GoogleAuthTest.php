@@ -5,6 +5,7 @@ namespace Tests\Feature\Api;
 use App\Models\TelegramAccount;
 use App\Models\TelegramLoginChallenge;
 use App\Models\User;
+use App\Models\Workspace;
 use App\Services\Google\GoogleIdTokenVerifier;
 use App\Services\Telegram\TelegramLoginCodeService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -156,6 +157,7 @@ class GoogleAuthTest extends TestCase
             ->assertJsonPath('telegram_verified', false)
             ->assertJsonPath('telegram_linked', false)
             ->assertJsonPath('telegram.configured', false)
+            ->assertJsonCount(0, 'workspaces')
             ->assertJsonStructure(['token', 'user' => ['id', 'email', 'google_id'], 'workspaces']);
 
         $user = User::where('email', 'google-owner@example.test')->firstOrFail();
@@ -191,6 +193,43 @@ class GoogleAuthTest extends TestCase
         $this->assertNotSame($first->json('nonce'), $second->json('nonce'));
     }
 
+    public function test_pending_google_session_cannot_read_workspace_details_from_me_or_telegram_status(): void
+    {
+        $user = User::factory()->create(['email_verified_at' => now()]);
+        $workspace = Workspace::create([
+            'name' => 'Private Seller Workspace',
+            'slug' => 'private-seller-workspace',
+            'owner_id' => $user->id,
+            'timezone' => 'Asia/Tashkent',
+        ]);
+        $workspace->memberships()->create([
+            'user_id' => $user->id,
+            'role' => 'owner',
+        ]);
+        TelegramAccount::create([
+            'user_id' => $user->id,
+            'telegram_user_id' => '700704',
+            'chat_id' => '700704',
+            'username' => 'private_telegram',
+            'first_name' => 'Private Name',
+            'linked_at' => now(),
+        ]);
+
+        $pendingToken = $user->createToken('google-session', ['telegram:pending'])->plainTextToken;
+
+        $this->withToken($pendingToken)
+            ->getJson('/api/auth/me')
+            ->assertOk()
+            ->assertJsonPath('telegram_verified', false)
+            ->assertJsonCount(0, 'workspaces');
+
+        $this->withToken($pendingToken)
+            ->getJson('/api/auth/telegram/status')
+            ->assertOk()
+            ->assertJsonPath('linked', true)
+            ->assertJsonPath('account', null);
+    }
+
     public function test_google_login_rejects_a_token_for_another_client_id(): void
     {
         config(['services.google.client_id' => 'sellway-client-id.apps.googleusercontent.com']);
@@ -222,6 +261,16 @@ class GoogleAuthTest extends TestCase
         });
 
         $user = User::factory()->create(['email_verified_at' => now()]);
+        $workspace = Workspace::create([
+            'name' => 'OTP Verified Workspace',
+            'slug' => 'otp-verified-workspace',
+            'owner_id' => $user->id,
+            'timezone' => 'Asia/Tashkent',
+        ]);
+        $workspace->memberships()->create([
+            'user_id' => $user->id,
+            'role' => 'owner',
+        ]);
         TelegramAccount::create([
             'user_id' => $user->id,
             'telegram_user_id' => '700701',
@@ -244,7 +293,8 @@ class GoogleAuthTest extends TestCase
                 'code' => $deliveredCode,
             ])
             ->assertOk()
-            ->assertJsonPath('telegram_verified', true);
+            ->assertJsonPath('telegram_verified', true)
+            ->assertJsonPath('workspaces.0.id', $workspace->id);
 
         $this->assertNotNull($storedChallenge->fresh()->consumed_at);
         $this->assertSame(['*'], $user->tokens()->firstOrFail()->abilities);

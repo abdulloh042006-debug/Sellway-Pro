@@ -65,7 +65,7 @@ Scheduled read-only Uzum sync is queued every 15 minutes. Production needs a per
 - `POST /api/auth/telegram/send-code` — sends a six-digit, five-minute code to the linked Telegram chat.
 - `POST /api/auth/telegram/verify-code` — verifies the single-use code and upgrades the current pending token.
 
-Every Google login receives a limited `telegram:pending` Sanctum token. The auth cutover migration also downgrades previously issued user tokens so an old session cannot bypass the new verification. Workspace APIs remain blocked until the Telegram code is verified. Codes are hashed at rest, expire after five minutes, and allow at most five attempts. No email/password signup, email verification email, password-reset email, or Gmail API mailer is used.
+Every Google login receives a limited `telegram:pending` Sanctum token. The auth cutover migration also downgrades previously issued user tokens so an old session cannot bypass the new verification. Pending sessions cannot read workspace details or Telegram account profile data; these become available only after the Telegram code is verified. Codes are hashed at rest, expire after five minutes, and allow at most five attempts. No email/password signup, email verification email, password-reset email, or Gmail API mailer is used.
 
 Send the Sellway API's Sanctum access token as `Authorization: Bearer <token>`. Workspace-scoped routes additionally require `X-Workspace-ID`. The workspace must be a membership of the authenticated user.
 

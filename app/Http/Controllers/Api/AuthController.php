@@ -12,11 +12,15 @@ class AuthController extends Controller
     {
         $user = $request->user();
 
+        $telegramVerified = (bool) $user->currentAccessToken()?->can('*');
+
         return response()->json([
             'user' => $user,
-            'telegram_verified' => (bool) $user->currentAccessToken()?->can('*'),
+            'telegram_verified' => $telegramVerified,
             'telegram_linked' => $user->telegramAccount()->exists(),
-            'workspaces' => WorkspaceResource::collection($user->workspaces),
+            'workspaces' => WorkspaceResource::collection(
+                $telegramVerified ? $user->workspaces : collect()
+            ),
         ]);
     }
 

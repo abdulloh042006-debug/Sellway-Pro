@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Exceptions\TelegramApiException;
 use App\Http\Controllers\Controller;
+use App\Http\Resources\WorkspaceResource;
 use App\Services\Telegram\TelegramLinkService;
 use App\Services\Telegram\TelegramLoginCodeService;
 use Illuminate\Http\Request;
@@ -26,7 +27,7 @@ class TelegramLinkController extends Controller
             'verified' => $account !== null,
             'linked' => $account !== null,
             'login_verified' => (bool) $user->currentAccessToken()?->can('*'),
-            'account' => $account ? [
+            'account' => $account && $user->currentAccessToken()?->can('*') ? [
                 'username' => $account->username,
                 'first_name' => $account->first_name,
                 'last_name' => $account->last_name,
@@ -70,6 +71,7 @@ class TelegramLinkController extends Controller
             'user' => $request->user(),
             'telegram_verified' => true,
             'telegram_linked' => true,
+            'workspaces' => WorkspaceResource::collection($request->user()->workspaces),
         ]);
     }
 

@@ -18,7 +18,7 @@ Google Cloud Console Authorized JavaScript origins:
 
 `VITE_GOOGLE_CLIENT_ID` is saved in Vercel Preview and Development environments; a Preview rebuild is still needed once the project can deploy. `GOOGLE_CLIENT_ID` and the Preview/localhost origins are saved in Render staging without triggering a deployment. Add your Google account to the OAuth consent screen's Test users while the app remains External / Testing. The app is not public for all users until the Google OAuth publishing/verification requirements are completed.
 
-On a first Google login, Sellway creates or securely links the user to an existing verified-email account, creates a default workspace if needed, and issues a restricted pending token. The auth cutover also downgrades previously issued user sessions to pending. Workspace API access is blocked until the Telegram one-time code has been verified.
+On a first Google login, Sellway creates or securely links the user to an existing verified-email account, creates a default workspace if needed, and issues a restricted pending token. The auth cutover also downgrades previously issued user sessions to pending. Pending sessions cannot read workspace details or linked Telegram profile fields; full data becomes available only after the Telegram one-time code is verified.
 
 ## Existing Telegram bot
 

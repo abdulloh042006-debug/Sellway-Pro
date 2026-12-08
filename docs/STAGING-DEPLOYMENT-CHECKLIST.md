@@ -6,8 +6,8 @@ Updated: 2026-12-08
 
 - Repository: `abdulloh042006-debug/Sellway-Pro`
 - Active branch: `feature/analytics-gemini`
-- Google/Telegram auth replacement commit: `00ad19e` (follow-up legacy-token cutover hardening is being verified locally).
-- Google/Telegram auth code is pushed to `feature/analytics-gemini`; the additional legacy-token cutover hardening is ready for its follow-up commit/CI. Neither change has been deployed to Render staging.
+- Google/Telegram authentication and legacy-token cutover are on `feature/analytics-gemini`; latest pending-session privacy restriction is in local final verification.
+- Google/Telegram auth code and legacy-token cutover are pushed to `feature/analytics-gemini`; the final pending-session data-visibility hardening is ready for a follow-up commit/CI. No new auth code has been deployed to Render staging.
 - PR #1 remains open and Draft. Do not merge it until the release gates below pass.
 - Vercel Production remains intentionally paused. Do not unpause or promote Production before final release approval.
 
@@ -46,12 +46,12 @@ Updated: 2026-12-08
 - Frontend uses Google Identity Services and `VITE_GOOGLE_CLIENT_ID`.
 - Backend uses `GOOGLE_CLIENT_ID`, verifies Google JWT signature and audience using Google's public signing keys, requires verified email and validates a single-use server nonce.
 - Existing verified-email account linking is supported; a new Google user gets a default workspace.
-- Every Google login receives a restricted pending Sanctum token. The legacy-token cutover migration also downgrades all previously issued user tokens so old sessions cannot bypass OTP. Workspace data endpoints remain blocked until Telegram verification.
+- Every Google login receives a restricted pending Sanctum token. The legacy-token cutover migration also downgrades all previously issued user tokens so old sessions cannot bypass OTP. Pending sessions cannot read workspace or linked Telegram profile details; full data is returned only after verification.
 - Telegram six-digit code is hashed at rest, single-use, expires after five minutes, and is limited to five verification attempts.
 - The Gmail API transport, Gmail-specific config and Gmail transport test have been removed. No Gmail API scope, refresh token or password-reset email is required.
 - Backend migrations added: unique nullable `users.google_id`, `telegram_login_challenges`, and legacy user-token restriction.
-- Follow-up auth cutover verification: full PHP suite 87 tests / 409 assertions, Pint 121 files, Vite build passed, and UI smoke suite passed (29 routes, 45 interactions). `git diff --check` passed. GitHub workflows #313/#314 passed for commit `00ad19e`; the follow-up commit has its own CI pending.
-- Commit `00ad19e` has been pushed to `feature/analytics-gemini`; GitHub push #313 and PR #314 both passed. The follow-up legacy-token migration is tested locally and is ready for its separate commit/CI pass. No new Render staging deploy has been triggered.
+- Auth/OTP local verification: full PHP suite 88 tests / 417 assertions, Pint 121 files, Vite build passed, and UI smoke suite passed (29 routes, 45 interactions). `git diff --check` passed. GitHub workflows #313/#314 and #315/#316 both passed (backend and frontend). The final pending-session workspace-data restriction is under its own final verification.
+- Auth and legacy-session commits have been pushed to `feature/analytics-gemini`; GitHub workflows #313/#314 and #315/#316 all passed. Final pending-session workspace-data restriction is local and not yet pushed. No new Render staging deploy has been triggered.
 
 ## External configuration still required
 

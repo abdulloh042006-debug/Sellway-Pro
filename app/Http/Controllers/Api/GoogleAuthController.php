@@ -47,7 +47,7 @@ class GoogleAuthController extends Controller
             ]);
         }
 
-        [$user, $workspace] = DB::transaction(function () use ($claims) {
+        $user = DB::transaction(function () use ($claims) {
             $email = Str::lower(trim($claims['email']));
             $googleUser = User::query()
                 ->where('google_id', $claims['sub'])
@@ -114,7 +114,7 @@ class GoogleAuthController extends Controller
                 ]);
             }
 
-            return [$user, $workspace];
+            return $user;
         });
 
         $token = $user->createToken('Sellway Web', ['telegram:pending'])->plainTextToken;
@@ -142,7 +142,7 @@ class GoogleAuthController extends Controller
             'telegram_code_sent' => $codeSent,
             'telegram_challenge' => $challenge,
             'telegram' => $telegramLink,
-            'workspaces' => WorkspaceResource::collection(collect([$workspace])),
+            'workspaces' => WorkspaceResource::collection(collect()),
         ]);
     }
 }
