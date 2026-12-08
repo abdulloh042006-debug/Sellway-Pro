@@ -24,7 +24,7 @@ The script opens a headless local Edge session against `http://localhost:5173`. 
 
 The script records a WebM file temporarily in `promo/output` and converts it to a 1920×1080, 30 fps H.264 `Sellway-Pro-Product-Tour.mp4` via FFmpeg. The screenshot PNGs are kept in `promo/assets`.
 
-The current 38-second MP4 is a silent visual cut. The Uzbek narration is prepared separately in `voiceover-uz.md`; voice recording and final audio mix have not been added yet.
+The current MP4 is a 70.07-second silent visual cut, encoded as H.264 at 1920×1080 and 30 fps. The Uzbek narration is prepared separately in `voiceover-uz.md`; voice recording and final audio mix have not been added yet. Check the rendered duration and technical metadata with FFprobe after regeneration.
 
 ## Important accuracy notes
 

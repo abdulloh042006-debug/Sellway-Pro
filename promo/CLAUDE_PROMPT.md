@@ -13,11 +13,16 @@ Create a polished product-launch / SaaS explainer motion-graphics video for Sell
 - Inspect the existing project files and local promo assets before making changes:
   - promo/create-promo-video.mjs
   - promo/assets/01-dashboard.png
-  - promo/assets/02-uzum-guide.png
-  - promo/assets/03-api-key.png
-  - promo/assets/04-shop-discovery.png
-  - promo/assets/05-connected-store.png
-  - promo/assets/06-telegram-bot.png
+  - promo/assets/02-analytics.png
+  - promo/assets/03-products.png
+  - promo/assets/04-orders.png
+  - promo/assets/05-finance.png
+  - promo/assets/06-chats.png
+  - promo/assets/08-uzum-guide.png
+  - promo/assets/09-api-key.png
+  - promo/assets/10-shop-discovery.png
+  - promo/assets/11-connected-store.png
+  - promo/assets/12-telegram-bot.png
   - promo/output/Sellway-Pro-Product-Tour.mp4
 - These images/video are captured from the actual local Sellway interface at http://localhost:5173 using a safe demo-only API mock. They show the real UI layout but the backend response is mocked. Do not describe the mock shop as a real connected store.
 - Use the genuine dashboard screenshots as the main visual source; do not replace them with fabricated UI. You may animate/crop/zoom/pan around the actual screenshots.
@@ -31,13 +36,18 @@ Create a polished product-launch / SaaS explainer motion-graphics video for Sell
 
 ## Product story / required scenes
 1. Opening cinematic: animated Sellway Pro identity, headline “DO‘KON BOSHQARUVI YANGI BOSQICHDA”. Subline: “Uzum Market, mahsulotlar, buyurtmalar va Telegram — barchasi yagona boshqaruv markazida.”
-2. Dashboard overview: use screenshot 01-dashboard.png. Animate the top bar, sidebar, dashboards cards and a gentle camera push. Caption: “Savdo va operatsion jarayonlar — bir joyda.”
-3. Store linking CTA: show “Do‘konni ulash” button at top bar, explain that it is reachable throughout dashboard pages. Use screenshot 02-uzum-guide.png. Caption: “Ulash jarayoni bosqichma-bosqich.”
-4. Uzum Seller instructions: profile > API keys; create a key with selected store and “Faqat o‘qish” permission. Use screenshot 03-api-key.png. Explain that manager addition is not required for current read-only Seller OpenAPI integration; optional only for advanced access outside this scope.
-5. Shop discovery: use screenshot 04-shop-discovery.png. Animate a secure key field and store list reveal. Caption: “API kaliti orqali do‘konni aniqlash.”
-6. Connection complete: screenshot 05-connected-store.png. Caption must be clear this is a safe demo capture: “Ulangan do‘kon ko‘rinishi (demo kadr)”. Explain keys are encrypted on the server; current integration is read-only. Do not imply the screenshot confirms this user's real Uzum key works.
-7. Telegram card: use screenshot 06-telegram-bot.png and show a clear Telegram logo (blue circular icon with white paper plane) as an independent visual asset. Subtitle: “Hisobni bog‘lash • Tasdiqlash • Bildirishnomalar”. Text: “Telegram bot Sellway hisobini bir martalik havola orqali bog‘lash, foydalanuvchini tasdiqlash va kerakli xizmat bildirishnomalarini olish uchun mo‘ljallangan.” Do not invent handle; label as “Sellway Pro Bot”.
-8. Outro: “HAMMASI NAZORATINGIZDA” + CTA “Sellway Pro — ishni soddalashtiring.”
+2. Dashboard overview: use screenshot 01-dashboard.png. Animate the top bar, sidebar, dashboard cards and a gentle camera push. Caption: “Savdo va operatsion jarayonlar — bir joyda.”
+3. Analytics: use screenshot 02-analytics.png. Show sales insights and the analytics/AI section without inventing numbers or claiming unverified AI outputs.
+4. Products: use screenshot 03-products.png. Show product catalogue/assortment management.
+5. Orders: use screenshot 04-orders.png. Show the order workflow.
+6. Finance: use screenshot 05-finance.png. Show finance, income and expenses without inventing financial values.
+7. Customer chats: use screenshot 06-chats.png. Explain customer communication in one place.
+8. Store linking CTA: show “Do‘konni ulash” button at the top bar, explain it is reachable throughout dashboard pages. Use screenshot 08-uzum-guide.png. Caption: “Ulash jarayoni bosqichma-bosqich.”
+9. Uzum Seller instructions: profile > API keys; create a key with selected store and “Faqat o‘qish” permission. Use screenshot 09-api-key.png. Explain manager addition is not required for current read-only Seller OpenAPI integration; optional only for advanced access outside this scope.
+10. Shop discovery: use screenshot 10-shop-discovery.png. Animate a secure key field and store list reveal. Caption: “API kaliti orqali do‘konni aniqlash.”
+11. Connection complete: screenshot 11-connected-store.png. Caption must be clear this is a safe demo capture: “Ulangan do‘kon ko‘rinishi (demo kadr)”. Explain keys are encrypted on the server; current integration is read-only. Do not imply the screenshot confirms this user's real Uzum key works.
+12. Telegram card: use screenshot 12-telegram-bot.png and show a clear Telegram logo (blue circular icon with white paper plane) as an independent visual asset. Subtitle: “Hisobni bog‘lash • Tasdiqlash • Bildirishnomalar”. Text: “Telegram bot Sellway hisobini bir martalik havola orqali bog‘lash, foydalanuvchini tasdiqlash va kerakli xizmat bildirishnomalarini olish uchun mo‘ljallangan.” Do not invent handle; label as “Sellway Pro Bot”.
+13. Outro: “HAMMASI NAZORATINGIZDA” + CTA “Sellway Pro — ishni soddalashtiring.”
 
 ## Telegram brand/logo requirement
 Place the provided promo/assets/telegram-logo.svg prominently on Telegram scene. If missing, create a clean SVG in assets folder: blue (#229ED9) circular field and white paper-plane glyph. Do not use a third-party logo asset that could be trademark-mismatched.

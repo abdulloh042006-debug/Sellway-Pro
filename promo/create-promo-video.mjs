@@ -156,7 +156,7 @@ p{max-width:850px;color:#c6d9e7;font-size:28px;line-height:1.42;margin:0}
     <div class="card"><small>INTEGRATION</small><strong>API</strong></div>
     <div class="card"><small>MESSAGING</small><strong>Telegram</strong></div>
   </div>
-  <div class="footer"><span>SELLWAY PRO · UZBEKISTAN</span><span class="line"></span><span>01 / 08</span></div>
+  <div class="footer"><span>SELLWAY PRO · UZBEKISTAN</span><span class="line"></span><span>01 / 13</span></div>
 </div></body></html>`;
 
 await page.setContent(introHtml, { waitUntil: "domcontentloaded" });
@@ -213,32 +213,78 @@ const saveFrame = async (fileName) => {
   });
 };
 
-await caption("02 / DASHBOARD", "Boshqaruv — bir joyda", "Savdo va operatsion jarayonlarni yagona Sellway Pro panelidan kuzating.", 2800);
+await caption("02 / DASHBOARD", "Boshqaruv — bir joyda", "Savdo va operatsion jarayonlarni yagona Sellway Pro panelidan kuzating.", 2600);
 await saveFrame("01-dashboard.png");
+
+const featureScenes = [
+  {
+    path: "/dashboard/analytics",
+    step: "03 / ANALYTICS",
+    title: "Analitika va AI tahlil",
+    description: "Savdo ko‘rsatkichlarini kuzating, muhim o‘zgarishlarni tahlil qiling va AI yordamidan foydalaning.",
+    file: "02-analytics.png",
+  },
+  {
+    path: "/dashboard/products",
+    step: "04 / PRODUCTS",
+    title: "Mahsulotlar nazorati",
+    description: "Mahsulotlar ro‘yxati va assortiment holatini bitta ish maydonida boshqaring.",
+    file: "03-products.png",
+  },
+  {
+    path: "/dashboard/orders",
+    step: "05 / ORDERS",
+    title: "Buyurtmalar jarayoni",
+    description: "Buyurtmalarni ko‘rib chiqing va savdo operatsiyalarini tartibli nazorat qiling.",
+    file: "04-orders.png",
+  },
+  {
+    path: "/dashboard/finance",
+    step: "06 / FINANCE",
+    title: "Moliya va tushumlar",
+    description: "Moliyaviy ko‘rsatkichlar, foyda va xarajatlarni yagona paneldan kuzating.",
+    file: "05-finance.png",
+  },
+  {
+    path: "/dashboard/chats",
+    step: "07 / CUSTOMER CARE",
+    title: "Xaridorlar bilan aloqa",
+    description: "Xaridorlar bilan chatlar va murojaatlarni bir oynada ko‘ring.",
+    file: "06-chats.png",
+  },
+];
+
+for (const scene of featureScenes) {
+  await page.goto(BASE_URL + scene.path, { waitUntil: "networkidle" });
+  await page.waitForSelector(".topbar");
+  await pause(450);
+  await caption(scene.step, scene.title, scene.description, 2300);
+  await saveFrame(scene.file);
+}
 
 const storeButton = page.getByRole("button", { name: /Do‘konni ulash/ }).first();
 await storeButton.click();
 await page.getByText("API kalitini kiritish", { exact: false }).waitFor({ state: "visible" });
-await caption("03 / UZUM MARKET", "Do‘konni ulashni boshlang", "Yuqori paneldagi tugma istalgan dashboard sahifasidan ulanish yo‘riqnomasini ochadi.", 3200);
-await saveFrame("02-uzum-guide.png");
+await caption("08 / UZUM MARKET", "Do‘konni ulashni boshlang", "Yuqori paneldagi tugma istalgan dashboard sahifasidan ulanish yo‘riqnomasini ochadi.", 3200);
+await saveFrame("08-uzum-guide.png");
 
 await page.getByRole("button", { name: /API kalitini kiritish/ }).click();
 const apiInput = page.getByPlaceholder("API kalitini kiriting");
 await apiInput.waitFor({ state: "visible" });
 await apiInput.fill(API_KEY_DEMO);
-await caption("04 / API KEY", "API kalitini kiriting", "Bu videoda faqat soxta demo kalit ishlatiladi. Haqiqiy kalit kadrga ham, faylga ham yozilmaydi.", 3200);
-await saveFrame("03-api-key.png");
+await caption("09 / API KEY", "API kalitini kiriting", "Bu videoda faqat soxta demo kalit ishlatiladi. Haqiqiy kalit kadrga ham, faylga ham yozilmaydi.", 3200);
+await saveFrame("09-api-key.png");
 
 await page.getByRole("button", { name: "Do‘konlarni topish" }).click();
 await page.getByLabel("Uzum do‘koni").waitFor({ state: "visible" });
-await caption("05 / SHOP DISCOVERY", "Do‘kon avtomatik aniqlanadi", "Sellway API kalitiga tegishli do‘konlarni ro‘yxatga chiqaradi.", 3000);
-await saveFrame("04-shop-discovery.png");
+await caption("10 / SHOP DISCOVERY", "Do‘kon avtomatik aniqlanadi", "Sellway API kalitiga tegishli do‘konlarni ro‘yxatga chiqaradi.", 3000);
+await saveFrame("10-shop-discovery.png");
 
 await page.locator(".modal-actions").getByRole("button", { name: "Do‘konni ulash" }).click();
 await page.getByRole("heading", { name: "Sellway Demo Store" }).waitFor({ state: "visible", timeout: 12000 }).catch(() => {});
 await page.locator(".integration-card").first().waitFor({ state: "visible" });
-await caption("06 / CONNECTED", "Ulangan do‘kon ko‘rinishi — demo kadr", "Namoyish uchun demo javob ishlatilgan. Haqiqiy foydalanuvchi do‘koni API kaliti tekshirilgandan keyin ulanadi; kalit serverda shifrlanadi.", 3200);
-await saveFrame("05-connected-store.png");
+await caption("11 / CONNECTED", "Ulangan do‘kon ko‘rinishi — demo kadr", "Namoyish uchun demo javob ishlatilgan. Haqiqiy foydalanuvchi do‘koni API kaliti tekshirilgandan keyin ulanadi; kalit serverda shifrlanadi.", 3200);
+await saveFrame("11-connected-store.png");
 
 const telegramCard = page.locator(".telegram-integration-card");
 await telegramCard.scrollIntoViewIfNeeded();
@@ -251,8 +297,8 @@ await page.evaluate(() => {
   brand.innerHTML = '<svg viewBox="0 0 256 256" role="img" aria-label="Telegram" style="width:54px;height:54px;flex:none"><circle cx="128" cy="128" r="124" fill="#229ED9"/><path d="M204 66 174 200c-2 10-8 12-16 7l-45-33-22 21c-3 3-5 5-10 5l4-47 86-78c4-4-1-6-6-3L58 140l-45-14c-10-3-10-10 2-15L190 54c9-3 17 2 14 12Z" fill="#fff"/></svg><div><div style="font-size:17px;font-weight:800;color:#12648e">Sellway Pro Bot</div><div style="font-size:13px;color:#426579;margin-top:4px">Hisobni bog‘lash • Tasdiqlash • Bildirishnomalar</div></div>';
   card.querySelector("h3")?.after(brand);
 });
-await caption("07 / TELEGRAM BOT", "Telegram — bog‘lanish va xabarnomalar", "Sellway Pro Bot hisobni bir martalik havola orqali bog‘lash, foydalanuvchini tasdiqlash va xizmat bildirishnomalarini olish uchun mo‘ljallangan.", 4200);
-await saveFrame("06-telegram-bot.png");
+await caption("12 / TELEGRAM BOT", "Telegram — bog‘lanish va xabarnomalar", "Sellway Pro Bot hisobni bir martalik havola orqali bog‘lash, foydalanuvchini tasdiqlash va xizmat bildirishnomalarini olish uchun mo‘ljallangan.", 4200);
+await saveFrame("12-telegram-bot.png");
 
 const outroHtml = `<!doctype html><html lang="uz"><head><meta charset="utf-8"/><style>
 *{box-sizing:border-box}body{margin:0;height:100vh;overflow:hidden;background:radial-gradient(circle at 78% 25%,#174758,transparent 34%),linear-gradient(130deg,#07111f,#0b2032 65%,#081a2a);color:#f6fbff;font-family:Inter,"Segoe UI",Arial}
@@ -274,7 +320,7 @@ p{font-size:27px;color:#c5d9e8;max-width:900px;line-height:1.4;animation:up .8s 
 <h1>HAMMASI<br/><span>NAZORATINGIZDA</span></h1>
 <p>Uzum Market bilan xavfsiz ulanish. Telegram orqali hisobni bog‘lash va muhim xabarlardan xabardor bo‘lish. Bitta aqlli ish maydoni.</p>
 <div class="list"><span class="pill">✓ Read-only API</span><span class="pill">✓ Do‘konlar sinxronizatsiyasi</span><span class="pill">✓ Telegram bot</span></div>
-</div><div class="end"><span>SELLWAY PRO</span><span>ISHNI SODDALASHTIRING.</span><span>08 / 08</span></div></body></html>`;
+</div><div class="end"><span>SELLWAY PRO</span><span>ISHNI SODDALASHTIRING.</span><span>13 / 13</span></div></body></html>`;
 await page.setContent(outroHtml, { waitUntil: "domcontentloaded" });
 await pause(4400);
 
