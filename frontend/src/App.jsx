@@ -149,6 +149,7 @@ const titleMap = {
 
 function Topbar({ onMenu, dark, onTheme, accountInfo }) {
   const location = useLocation();
+  const navigate = useNavigate();
   const { period, setPeriod, notify } = React.useContext(UIContext);
   const [periodOpen, setPeriodOpen] = useState(false);
   const periods = ["7 kun", "30 kun", "90 kun"];
@@ -159,7 +160,13 @@ function Topbar({ onMenu, dark, onTheme, accountInfo }) {
       <div className="breadcrumb"><span>Boshqaruv</span><span className="crumb-sep">/</span><strong>{title}</strong></div>
     </div>
     <div className="topbar-actions">
-      {location.pathname === "/dashboard/integrations" && <button className="primary-button" onClick={() => window.dispatchEvent(new CustomEvent("sellway:open-uzum-connect"))}><PlugZap size={16}/>Ulash</button>}
+      <button className="primary-button" onClick={() => {
+        if (location.pathname === "/dashboard/integrations") {
+          window.dispatchEvent(new CustomEvent("sellway:open-uzum-connect"));
+        } else {
+          navigate("/dashboard/integrations", { state: { openUzumGuide: true } });
+        }
+      }}><PlugZap size={16}/>Do‘konni ulash</button>
       <div className="period-wrap">
         <button className="period-button" onClick={() => setPeriodOpen(!periodOpen)}><CalendarClock size={16}/><span>{period}</span><ChevronDown size={14}/></button>
         {periodOpen && <div className="period-menu">{periods.map((p) => <button key={p} className={period===p?"selected":""} onClick={() => {setPeriod(p);setPeriodOpen(false);notify(p+" davri tanlandi");}}>{p}</button>)}</div>}

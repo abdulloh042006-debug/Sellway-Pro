@@ -1,5 +1,5 @@
 import React, { useMemo, useState, useContext, useEffect } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   Activity, AlertTriangle, ArrowDownRight, ArrowRight, ArrowUpRight, BarChart3, Bell,
   Boxes, Check, CheckCircle2, ChevronDown, Clock3, Download, ExternalLink,
@@ -389,6 +389,8 @@ function UzumConnectModal({ onClose, onConnected }) {
 
 export function IntegrationsPage() {
   const {notify}=useContext(UIContext);
+  const location=useLocation();
+  const navigate=useNavigate();
   const [connections,setConnections]=useState([]);
   const [syncRuns,setSyncRuns]=useState([]);
   const [status,setStatus]=useState(marketplaceApi.isConfigured() ? "loading" : "not_configured");
@@ -445,6 +447,12 @@ export function IntegrationsPage() {
     }
     setGuideOpen(true);
   };
+
+  useEffect(() => {
+    if (!location.state?.openUzumGuide) return;
+    startConnect();
+    navigate(location.pathname, { replace: true, state: null });
+  }, [location.key]);
 
   const runAction = async (action, connectionId) => {
     setBusyAction(action + ":" + connectionId);
