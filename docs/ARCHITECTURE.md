@@ -9,7 +9,7 @@ Laravel 13 / PHP 8.5 JSON API. The React/Vite dashboard remains a separate front
 - Laravel Sanctum personal access tokens; send as `Authorization: Bearer <SANCTUM_TOKEN>` from the frontend.
 - Google Identity Services supplies the ID token. The API verifies its RS256 signature against Google's published keys, checks issuer/audience/expiry/verified email and a single-use five-minute nonce, then creates or securely links the user and ensures an owner workspace exists.
 - The public OAuth Web Client ID is configured on the backend as `GOOGLE_CLIENT_ID` and on the frontend as `VITE_GOOGLE_CLIENT_ID`. No Gmail API scope, refresh token, client secret or outgoing email is part of this login flow.
-- New Google sessions receive a Sanctum token with only `telegram:pending` ability. Workspace routes use `telegram.verified` middleware and deny access until a six-digit Telegram code is verified.
+- Google sessions receive a Sanctum token with only `telegram:pending` ability. The auth cutover migration also downgrades every previously issued user token to pending so old sessions cannot bypass the new flow. Workspace routes use `telegram.verified` middleware and deny access until a six-digit Telegram code is verified.
 - Login codes are random, hashed at rest, single-use, expire after five minutes and allow at most five attempts. On success, the current token is upgraded to `*`; unlinking Telegram downgrades that token to pending.
 - Logout revokes only the current Sanctum token. Configure canonical `APP_URL`, CORS origins and trusted proxy settings for the frontend host and API.
 

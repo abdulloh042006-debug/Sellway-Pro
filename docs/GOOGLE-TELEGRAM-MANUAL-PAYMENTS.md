@@ -16,9 +16,9 @@ Google Cloud Console Authorized JavaScript origins:
 - `https://sellway-pro-dashboard-git-feature-anal-e76fba-cerifynowapp-1972.vercel.app`
 - `http://localhost:5173`
 
-The Vercel Preview deployment must receive `VITE_GOOGLE_CLIENT_ID` as a Preview environment variable and be rebuilt after it is configured. Render staging must receive `GOOGLE_CLIENT_ID`. Add your Google account to the OAuth consent screen's Test users while the app remains External / Testing. The app is not public for all users until the Google OAuth publishing/verification requirements are completed.
+`VITE_GOOGLE_CLIENT_ID` is saved in Vercel Preview and Development environments; a Preview rebuild is still needed once the project can deploy. `GOOGLE_CLIENT_ID` and the Preview/localhost origins are saved in Render staging without triggering a deployment. Add your Google account to the OAuth consent screen's Test users while the app remains External / Testing. The app is not public for all users until the Google OAuth publishing/verification requirements are completed.
 
-On a first Google login, Sellway creates or securely links the user to an existing verified-email account, creates a default workspace if needed, and issues a restricted pending token. Workspace API access is blocked until the Telegram one-time code has been verified.
+On a first Google login, Sellway creates or securely links the user to an existing verified-email account, creates a default workspace if needed, and issues a restricted pending token. The auth cutover also downgrades previously issued user sessions to pending. Workspace API access is blocked until the Telegram one-time code has been verified.
 
 ## Existing Telegram bot
 

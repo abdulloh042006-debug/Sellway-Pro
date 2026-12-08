@@ -6,8 +6,8 @@ Updated: 2026-12-08
 
 - Repository: `abdulloh042006-debug/Sellway-Pro`
 - Active branch: `feature/analytics-gemini`
-- Base code before Google/Telegram auth replacement: commit `579c06f` (API guest requests return JSON 401).
-- Google sign-in and Telegram OTP replacement is in local verification; it has not been pushed or deployed yet.
+- Google/Telegram auth replacement commit: `00ad19e` (follow-up legacy-token cutover hardening is being verified locally).
+- Google/Telegram auth code is pushed to `feature/analytics-gemini`; the additional legacy-token cutover hardening is ready for its follow-up commit/CI. Neither change has been deployed to Render staging.
 - PR #1 remains open and Draft. Do not merge it until the release gates below pass.
 - Vercel Production remains intentionally paused. Do not unpause or promote Production before final release approval.
 
@@ -46,12 +46,12 @@ Updated: 2026-12-08
 - Frontend uses Google Identity Services and `VITE_GOOGLE_CLIENT_ID`.
 - Backend uses `GOOGLE_CLIENT_ID`, verifies Google JWT signature and audience using Google's public signing keys, requires verified email and validates a single-use server nonce.
 - Existing verified-email account linking is supported; a new Google user gets a default workspace.
-- Google login receives a restricted pending Sanctum token. Workspace data endpoints remain blocked until Telegram OTP verification.
+- Every Google login receives a restricted pending Sanctum token. The legacy-token cutover migration also downgrades all previously issued user tokens so old sessions cannot bypass OTP. Workspace data endpoints remain blocked until Telegram verification.
 - Telegram six-digit code is hashed at rest, single-use, expires after five minutes, and is limited to five verification attempts.
 - The Gmail API transport, Gmail-specific config and Gmail transport test have been removed. No Gmail API scope, refresh token or password-reset email is required.
-- Backend migrations added: unique nullable `users.google_id`, and `telegram_login_challenges`.
-- Focused local Google/Telegram tests passed: signature/audience, Google user/workspace creation, pending token, one-time Telegram code and retry limits. Full backend/frontend tests and CI still need to complete before push/deploy.
-- These changes are local only so far; do not treat them as staged or live.
+- Backend migrations added: unique nullable `users.google_id`, `telegram_login_challenges`, and legacy user-token restriction.
+- Follow-up auth cutover verification: full PHP suite 87 tests / 409 assertions, Pint 121 files, Vite build passed, and UI smoke suite passed (29 routes, 45 interactions). `git diff --check` passed. GitHub workflows #313/#314 passed for commit `00ad19e`; the follow-up commit has its own CI pending.
+- Commit `00ad19e` has been pushed to `feature/analytics-gemini`; GitHub push #313 and PR #314 both passed. The follow-up legacy-token migration is tested locally and is ready for its separate commit/CI pass. No new Render staging deploy has been triggered.
 
 ## External configuration still required
 
@@ -59,8 +59,8 @@ Updated: 2026-12-08
 
 - OAuth client audience: External; currently in Testing mode.
 - Authorized JavaScript origins include the Vercel Preview origin and `http://localhost:5173`.
-- Add `GOOGLE_CLIENT_ID` to Render staging environment.
-- Add `VITE_GOOGLE_CLIENT_ID` to Vercel Preview and Development environment; rebuild Preview after setting it.
+- `GOOGLE_CLIENT_ID` has been added to Render staging environment without deploying.
+- `VITE_GOOGLE_CLIENT_ID` has been added to Vercel Preview and Development environment; rebuild Preview after a Preview deployment becomes available. Production environment was not changed.
 - Add the owner's Google account to OAuth consent screen **Test users** while in Testing mode.
 - Do not create Gmail API credentials or send client secrets. The browser client ID is public.
 

@@ -116,6 +116,25 @@ class GoogleAuthTest extends TestCase
         $this->assertSame('google-owner@example.test', $claims['email']);
     }
 
+    public function test_auth_cutover_restricts_previously_issued_unrestricted_user_tokens(): void
+    {
+        $user = User::factory()->create(['email_verified_at' => now()]);
+        $plainToken = $user->createToken('legacy-browser-session', ['*'])->plainTextToken;
+        $storedToken = $user->tokens()->where('name', 'legacy-browser-session')->firstOrFail();
+
+        $this->assertSame(['*'], $storedToken->abilities);
+
+        $migration = require base_path('database/migrations/2026_12_08_140002_restrict_legacy_user_tokens.php');
+        $migration->up();
+
+        $this->assertSame(
+            ['telegram:pending'],
+            $storedToken->fresh()->abilities,
+        );
+
+        $this->withToken($plainToken)->getJson('/api/workspaces')->assertForbidden();
+    }
+
     public function test_google_login_creates_a_verified_user_workspace_and_limited_pending_session(): void
     {
         config([
