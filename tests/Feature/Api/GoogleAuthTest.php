@@ -26,7 +26,7 @@ class GoogleAuthTest extends TestCase
             'kty' => 'RSA',
             'alg' => 'RS256',
             'use' => 'sig',
-            'n' => 'xEu6be9iTZqF_Gm2pnLXTXOmtO-M9DXP3G0Q5kGVJfXLKWOcAyvlGtxLkTFzYXn6TqJT22n_4vTM0s7BFHPL43Z44sJCU5Qt0KUaaPcE_TNgtgZ8wX16Mcgpyn8Mn8R0_rM7hcrtUoOiJ0lL5zYmqR6Bud2Py148nnaAAo9SAYhpCntpv5e7SCwuAOJN5ltH9cF06RLGKw3qE7pH7sgYRWcZ_01sdwPpJVm_z-tzPUdhkRcK5eZV2NDz7gvXT2RSqi1tqhTWEDQZQb-H4UuppXN0x7ENU6k4yJdc9sR_XNGN7GK3wGP0u0_3dC4Zg3ZFFTDAftJSbzTJ5TlJ_hq2bw',
+            'n' => 'iPjU6BcpuajKVLY13Mwxdzl5mQiMUzcW8Y1HYvEPxHJs2lT1T7AJ2Tiat-nyZ2QNq7eLXozVbnZUQ9o6KV0Qmp3WYNBDsh9OGQNPueKy4QnDpJunEEompkxtkrr_AnhDKLTcw3COdVX6UAgNBwOJFKbaS_CdRuAQltOw3EZqER8Fifo3umXqMAtn6wz1R9CmoiEYZjLvEXFC4a4itsepE6Psa5CIXUSh-AX33Cn3yTvXbd8-UPrF3U8L3tJg-EoaGOP030Im9w20gWwwkqpwfMTupOwD6bT1SoAKuxp0FU4RHxkeyN92M_WqaHKwIfghMBmWEimRATfYXoic4VwsWw',
             'e' => 'AQAB',
         ];
     }
@@ -41,14 +41,75 @@ class GoogleAuthTest extends TestCase
         ]);
     }
 
-    private function validCredential(): string
+    private function base64UrlEncode(string $value): string
     {
-        return 'eyJhbGciOiJSUzI1NiIsImtpZCI6InNlbGx3YXktdGVzdC1zaWduaW5nLWtleSIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJodHRwczovL2FjY291bnRzLmdvb2dsZS5jb20iLCJhdWQiOiJzZWxsd2F5LWNsaWVudC1pZC5hcHBzLmdvb2dsZXVzZXJjb250ZW50LmNvbSIsInN1YiI6Imdvb2dsZS11c2VyLXN1YmplY3QtMTIzIiwiZW1haWwiOiJnb29nbGUtb3duZXJAZXhhbXBsZS50ZXN0IiwiZW1haWxfdmVyaWZpZWQiOnRydWUsIm5hbWUiOiJHb29nbGUgT3duZXIiLCJpYXQiOjE3OTY3MjI4ODYsImV4cCI6MjA1MTIyMjQwMCwibm9uY2UiOiJzZWxsd2F5LXRlc3Qtbm9uY2UtZml4ZWQtMDAxIn0.AKvXyNQTG8e5zR1IlRGzkXfT-WtdH9Hs8zl41DpsNaUQOZkHJJ1znTN1KOt5bGvRPTBhDkgLVln32zfWrNhcfMxWPBp9yCQYYBbQkG1wwiyHLhPh5ELTUkv5Bbz__TYiBKPyJt2xpmF5CX43VYwvX4KY-jU3bQxxDBAJeKr52VAnEF_Tr0oVZXoSXrJSi8QEanQQuA_rH7HKP9eqSkvbwuK1RoJFFvKLl9rTC-cT4lWkJnZ4aZvierzLW88oCawULgwtm7oVhHAAPCMk5sz3RdQiG6sgC0sQmrZbR3INPLUffgO9iSIA6I1usfzh-6_rs8OPT6pwi8-lZw_uzNVe1Q';
+        return rtrim(strtr(base64_encode($value), '+/', '-_'), '=');
     }
 
-    private function wrongAudienceCredential(): string
+    /**
+     * Sign a fresh Google-like ID token so the issued-at and expiry claims
+     * stay valid regardless of when CI runs this test suite.
+     */
+    private function signedCredential(string $nonce, array $overrides = []): string
     {
-        return 'eyJhbGciOiJSUzI1NiIsImtpZCI6InNlbGx3YXktdGVzdC1zaWduaW5nLWtleSIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJodHRwczovL2FjY291bnRzLmdvb2dsZS5jb20iLCJhdWQiOiJhbm90aGVyLWNsaWVudC1pZC5hcHBzLmdvb2dsZXVzZXJjb250ZW50LmNvbSIsInN1YiI6Imdvb2dsZS11c2VyLXN1YmplY3QtMTIzIiwiZW1haWwiOiJnb29nbGUtb3duZXJAZXhhbXBsZS50ZXN0IiwiZW1haWxfdmVyaWZpZWQiOnRydWUsIm5hbWUiOiJHb29nbGUgT3duZXIiLCJpYXQiOjE3OTY3MjI4ODYsImV4cCI6MjA1MTIyMjQwMCwibm9uY2UiOiJzZWxsd2F5LXRlc3Qtbm9uY2UtZml4ZWQtMDAxIn0.jHecJcXSOTry_TUMPzGFa_nHLm2yLmtvCaqu91NlUIOVSfA-F8tI6RYBWsy5wKcekM6zEAboNyFZwZ4_ENWqLLSdiuQVFi05v7cv0ZLfiEnv4seESH_e2wUzsO98wYFs9GzgbFEV_i0qh0JghEcX6G_rJfnTHhlKEjBKeli9zK7S_AMr1tnDGS3TSncalNnNrWzN5kiRNVJL9uH9ahkYT5bSxZ3lwV3N0zHCXc-xihyc9_fffmz1xuyxMz72MHBg2dkkftJNypLVdVl6hILw7_WxAH2VHeyle37mhGzsjsgmzWypPLbbUY5_UXkM5EIAm1FoK83bebEvdRYFr7J1-g';
+        $now = time();
+        $claims = array_merge([
+            'iss' => 'https://accounts.google.com',
+            'aud' => 'sellway-client-id.apps.googleusercontent.com',
+            'sub' => 'google-user-subject-123',
+            'email' => 'google-owner@example.test',
+            'email_verified' => true,
+            'name' => 'Google Owner',
+            'iat' => $now,
+            'exp' => $now + 3600,
+            'nonce' => $nonce,
+        ], $overrides);
+
+        $header = $this->base64UrlEncode(json_encode([
+            'alg' => 'RS256',
+            'kid' => 'sellway-test-signing-key',
+            'typ' => 'JWT',
+        ], JSON_THROW_ON_ERROR));
+        $payload = $this->base64UrlEncode(json_encode($claims, JSON_THROW_ON_ERROR));
+        $unsigned = $header.'.'.$payload;
+
+        $privateKey = openssl_pkey_get_private(<<<'PEM'
+-----BEGIN PRIVATE KEY-----
+MIIEvgIBADANBgkqhkiG9w0BAQEFAASCBKgwggSkAgEAAoIBAQCI+NToFym5qMpU
+tjXczDF3OXmZCIxTNxbxjUdi8Q/EcmzaVPVPsAnZOJq36fJnZA2rt4tejNVudlRD
+2jopXRCandZg0EOyH04ZA0+54rLhCcOkm6cQSiamTG2Suv8CeEMotNzDcI51VfpQ
+CA0HA4kUptpL8J1G4BCW07DcRmoRHwWJ+je6ZeowC2frDPVH0KaiIRhmMu8RcULh
+riK2x6kTo+xrkIhdRKH4BffcKffJO9dt3z5Q+sXdTwve0mD4ShoY4/TfQib3DbSB
+bDCSqnB8xO6k7APptPVKgAq7GnQVThEfGR7I33Yz9apocrAh+CEwGZYSKZEBN9he
+iJzhXCxbAgMBAAECggEACxE1Ur4cYaNLxeXQcFNnY8oXEyW9AN71/Ep9YXc3iO3z
+Rv46XAKjU76JHHcgs6NCn4SoaYQDnXXzf7qwRwtSqMuRY30wcGyrHhubDi/3uCCB
+La8N+U5PKnyzwHlaMCmQyPHkLJPO+Zga2OtC8jV3lrLsodotOxQmWFQpJC3kVWxd
+U9lO50yyGuZQobLTMn6osPYsUctsO2glg6ZJgdeNG8weJotYg5gFgeGdvZS32082
+oRnYIjZ0ewA6VSvJguKLaTMcluf8/DyG3+Upav/754JU5FMmGuFn0F3Ml/yDllZq
+PyySptpwKN9be/0jXxj+EwslcrA8d3BtaejrOaTLkQKBgQC83HnJRqc8aSp/ODEa
+2g6bXL70ZZXAzoUk5SUOGM1UpRCqvF340MZa5cVAF5gET1hvAMfBQbO1hGlyYi1p
+ZSQuYAPT+CJtpQ0YMl7Is5OoxdyRMHVFhQyxXxMc5Mqj/cZWH1JVZmvdSKBPFayL
+TxjWo1Q9Cp0gXbLzyQdsHeWvXQKBgQC5qh57QAkgNi3toQ/knSy7Mt+99wWiuz/e
+ogMUB92RN177jYq42p/Ow0Siyv5uVYvHS4SO8cJPBykWoaNjF7S3TALA247K3+ac
+rNa+yXWnFyJLaCZwXSOjlpVlMaEVmjBkYr8PWcLl0f33BiqR8R5GlXp0XkL3DVFp
+xdVBRSdnFwKBgQCKiA6tHS4+mcWaW9VpJNniDD3ldz5JlzMCxTJRDNBQbmOzWUh0
+4m8c7b2qLaRMRQdRJPlhQJhZZS8TwAAfdxj7C2LDcReP5amdPhVYkqCVA82ukiTz
+QYz17g9O+mPJtrRtJ7x0+BPW1RcB65wM84/8oQGBZO+sdg5109el7qgz4QKBgAQQ
+uIgkV87PwOOyIiH0WxViQMntDb+JcBWU4JJgtbZHSxog+Eeh6dviJK+X2EhcMSpU
++fsTShjm5Dxtn6E81KUq0eidJhxFGMyXcEBPMvdMp2CVUDonn+8mDfFgS9GoRaT9
+EIfqhDz6AyCUjvwRFoOfJEZGBhtYvE6fmVLLi9hTAoGBAKDiHIws9ZLMXxiqbUr8
+KbFGsr95Dn42pJAqSyL2806/r581Fr4wLy7YlR3yZZjlGnvviJ46mAnR9hFBiNA/
+HL0HuikSj42Z5o7M4IzyLi5JJ6vnt5kMuM/ip5GIt5MUsZFJoSmum66xAThZaktq
+JL94gSzoZUrQac91KE/ESAib
+-----END PRIVATE KEY-----
+PEM);
+
+        $this->assertNotFalse($privateKey);
+
+        $signature = '';
+        $this->assertTrue(openssl_sign($unsigned, $signature, $privateKey, OPENSSL_ALGO_SHA256));
+
+        return $unsigned.'.'.$this->base64UrlEncode($signature);
     }
 
     public function test_google_login_reuses_the_matching_existing_google_account(): void
@@ -69,7 +130,7 @@ class GoogleAuthTest extends TestCase
         Cache::put('google-login-nonce:'.hash('sha256', $nonce), true, now()->addMinutes(5));
 
         $this->postJson('/api/auth/google', [
-            'credential' => $this->validCredential(),
+            'credential' => $this->signedCredential($nonce),
             'nonce' => $nonce,
         ])->assertOk()->assertJsonPath('user.id', $existing->id);
 
@@ -98,7 +159,7 @@ class GoogleAuthTest extends TestCase
         Cache::put('google-login-nonce:'.hash('sha256', $nonce), true, now()->addMinutes(5));
 
         $this->postJson('/api/auth/google', [
-            'credential' => $this->validCredential(),
+            'credential' => $this->signedCredential($nonce),
             'nonce' => $nonce,
         ])->assertConflict();
 
@@ -111,7 +172,7 @@ class GoogleAuthTest extends TestCase
         config(['services.google.client_id' => 'sellway-client-id.apps.googleusercontent.com']);
         $this->fakeGoogleKeys();
 
-        $claims = app(GoogleIdTokenVerifier::class)->verify($this->validCredential(), 'sellway-test-nonce-fixed-001');
+        $claims = app(GoogleIdTokenVerifier::class)->verify($this->signedCredential('sellway-test-nonce-fixed-001'), 'sellway-test-nonce-fixed-001');
 
         $this->assertSame('google-user-subject-123', $claims['sub']);
         $this->assertSame('google-owner@example.test', $claims['email']);
@@ -149,7 +210,7 @@ class GoogleAuthTest extends TestCase
         Cache::put('google-login-nonce:'.hash('sha256', $nonce), true, now()->addMinutes(5));
 
         $response = $this->postJson('/api/auth/google', [
-            'credential' => $this->validCredential(),
+            'credential' => $this->signedCredential($nonce),
             'nonce' => $nonce,
         ])
             ->assertOk()
@@ -176,7 +237,7 @@ class GoogleAuthTest extends TestCase
 
         // The same signed Google ID token cannot be replayed with its consumed nonce.
         $this->postJson('/api/auth/google', [
-            'credential' => $this->validCredential(),
+            'credential' => $this->signedCredential($nonce),
             'nonce' => $nonce,
         ])->assertUnprocessable();
     }
@@ -236,7 +297,7 @@ class GoogleAuthTest extends TestCase
         $this->fakeGoogleKeys();
 
         $this->postJson('/api/auth/google', [
-            'credential' => $this->wrongAudienceCredential(),
+            'credential' => $this->signedCredential('sellway-test-nonce-fixed-001', ['aud' => 'another-client-id.apps.googleusercontent.com']),
             'nonce' => 'sellway-test-nonce-fixed-001',
         ])->assertUnprocessable();
 
