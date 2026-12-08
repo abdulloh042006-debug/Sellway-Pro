@@ -159,6 +159,7 @@ function Topbar({ onMenu, dark, onTheme, accountInfo }) {
       <div className="breadcrumb"><span>Boshqaruv</span><span className="crumb-sep">/</span><strong>{title}</strong></div>
     </div>
     <div className="topbar-actions">
+      {location.pathname === "/dashboard/integrations" && <button className="primary-button" onClick={() => window.dispatchEvent(new CustomEvent("sellway:open-uzum-connect"))}><PlugZap size={16}/>Ulash</button>}
       <div className="period-wrap">
         <button className="period-button" onClick={() => setPeriodOpen(!periodOpen)}><CalendarClock size={16}/><span>{period}</span><ChevronDown size={14}/></button>
         {periodOpen && <div className="period-menu">{periods.map((p) => <button key={p} className={period===p?"selected":""} onClick={() => {setPeriod(p);setPeriodOpen(false);notify(p+" davri tanlandi");}}>{p}</button>)}</div>}

@@ -5,7 +5,7 @@ import {
   Boxes, Check, CheckCircle2, ChevronDown, Clock3, Download, ExternalLink,
   FileBarChart, FileText, Filter, HelpCircle, MessageCircle, Package,
   Plus, RefreshCw, Search, Send, ShieldAlert, ShoppingBag, Sparkles,
-  TrendingDown, TrendingUp, Wallet, X, Zap
+  TrendingDown, TrendingUp, Users, Wallet, X, Zap
 } from "lucide-react";
 import {
   Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, ComposedChart,
@@ -278,6 +278,31 @@ export function ChatPage() {
   </div>;
 }
 
+function UzumConnectGuideModal({ onClose, onContinue }) {
+  return <Modal title="Uzum Market’ni ulash" onClose={onClose}>
+    <div className="record-form">
+      <div className="security-note">
+        <ShoppingBag size={20}/>
+        <div><b>1. Uzum Seller kabinetini oching</b><p>O‘zingizning sotuvchi kabinetingizga kiring va profil menyusidan API kalitlari bo‘limini oching.</p></div>
+      </div>
+      <a className="outline-button" href="https://seller.uzum.uz/" target="_blank" rel="noopener noreferrer">Uzum Seller kabinetini ochish <ExternalLink size={15}/></a>
+      <div className="security-note">
+        <CheckCircle2 size={20}/>
+        <div><b>2. API kalitini yarating</b><p>Kalit nomini Sellway deb belgilang, kerakli do‘konlarni tanlang va ruxsat turida <b>Faqat o‘qish</b>ni tanlang. Kalitni yarating va nusxalang — u odatda faqat bir marta ko‘rsatiladi.</p></div>
+      </div>
+      <div className="security-note">
+        <Users size={20}/>
+        <div><b>3. Menejer qo‘shish shart emas</b><p>Sellway’ning hozirgi read-only API ulanishi uchun alohida menejer yoki xodim qo‘shish talab qilinmaydi. Menejer faqat standart API’da mavjud bo‘lmagan ayrim kengaytirilgan imkoniyatlar uchun kerak bo‘lishi mumkin.</p></div>
+      </div>
+      <small className="form-hint">Xavfsizlik: API kalitini hech kimga yubormang. Sellway uni serverda shifrlangan holda saqlaydi va faqat o‘qish so‘rovlarida ishlatadi.</small>
+      <div className="modal-actions">
+        <button type="button" className="secondary-button" onClick={onClose}>Keyinroq</button>
+        <button type="button" className="primary-button" onClick={onContinue}>API kalitini kiritish <ArrowRight size={15}/></button>
+      </div>
+    </div>
+  </Modal>;
+}
+
 function UzumConnectModal({ onClose, onConnected }) {
   const [apiToken, setApiToken] = useState("");
   const [shops, setShops] = useState([]);
@@ -369,6 +394,7 @@ export function IntegrationsPage() {
   const [status,setStatus]=useState(marketplaceApi.isConfigured() ? "loading" : "not_configured");
   const [error,setError]=useState(null);
   const [connectOpen,setConnectOpen]=useState(false);
+  const [guideOpen,setGuideOpen]=useState(false);
   const [busyAction,setBusyAction]=useState("");
   const [reloadKey,setReloadKey]=useState(0);
 
@@ -397,6 +423,12 @@ export function IntegrationsPage() {
   };
 
   useEffect(() => {
+    const openGuide = () => startConnect();
+    window.addEventListener("sellway:open-uzum-connect", openGuide);
+    return () => window.removeEventListener("sellway:open-uzum-connect", openGuide);
+  }, [marketplaceApi.isConfigured()]);
+
+  useEffect(() => {
     const controller = new AbortController();
     load(controller.signal);
     return () => controller.abort();
@@ -411,7 +443,7 @@ export function IntegrationsPage() {
       notify("Avval backend manzili, login va workspace sozlanishi kerak.");
       return;
     }
-    setConnectOpen(true);
+    setGuideOpen(true);
   };
 
   const runAction = async (action, connectionId) => {
@@ -445,7 +477,6 @@ export function IntegrationsPage() {
       <div className="page-title-copy"><div className="eyebrow">UZUM SELLER API</div><p>Do‘konni ulang, ulanishni tekshiring va o‘qish rejimidagi sinxronizatsiyani boshlang.</p></div>
       <div className="toolbar-actions">
         <button className="outline-button" onClick={() => { setReloadKey((value) => value + 1); }} disabled={status === "loading"}><RefreshCw size={15}/>Yangilash</button>
-        <button className="primary-button" onClick={startConnect} disabled={!marketplaceApi.isConfigured()}><Plus size={16}/>Uzum Marketni ulash</button>
       </div>
     </div>
 
@@ -456,7 +487,6 @@ export function IntegrationsPage() {
       <div className="integration-card">
         <div className="integration-top"><span className="integration-logo blue">U</span><span className="connection-state"><i/> {status === "loading" ? "Yuklanmoqda" : status === "not_configured" ? "Sozlanmagan" : "Ulanmagan"}</span></div>
         <small>Marketplace</small><h3>Uzum Market</h3><p>Mahsulot, buyurtma, qoldiq va moliya ma’lumotlarini xavfsiz o‘qish rejimida sinxronlang.</p>
-        <button className="outline-button" onClick={startConnect} disabled={!marketplaceApi.isConfigured()}>Sozlash <ArrowRight size={15}/></button>
       </div>
     </div> : <div className="integration-grid">{connections.map((connection) => <div className="integration-card" key={connection.id}>
       <div className="integration-top"><span className="integration-logo blue">U</span><span className={"connection-state " + statusTone(connection.status)}><i/> {statusText(connection.status)}</span></div>
@@ -477,6 +507,7 @@ export function IntegrationsPage() {
       </section>}
 
     {status === "connected" && connections.length === 0 && <div className="panel security-note"><ShieldAlert size={20}/><div><b>Uzum do‘koni hali ulanmagan</b><p>Avval API kalitini tekshiring va unga tegishli do‘konni tanlang. Kalit browser storage’da saqlanmaydi.</p></div></div>}
+    {guideOpen && <UzumConnectGuideModal onClose={() => setGuideOpen(false)} onContinue={() => { setGuideOpen(false); setConnectOpen(true); }}/>}
     {connectOpen && <UzumConnectModal onClose={() => setConnectOpen(false)} onConnected={refresh}/>}
   </div>;
 }
