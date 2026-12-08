@@ -52,7 +52,7 @@ Route::middleware(['auth:sanctum', 'throttle:120,1'])->group(function () {
         Route::middleware('plan.feature:own_shop')->group(function () {
             Route::prefix('marketplaces/uzum')->group(function () {
                 Route::post('/discover', [MarketplaceConnectionController::class, 'discover'])
-                    ->middleware(['workspace.role:owner,admin', 'throttle:5,1']);
+                    ->middleware(['workspace.role:owner,admin', 'throttle:10,1']);
             });
 
             Route::get('/connections', [MarketplaceConnectionController::class, 'index']);

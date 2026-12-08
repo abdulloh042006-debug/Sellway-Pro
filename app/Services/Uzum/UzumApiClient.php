@@ -4,6 +4,7 @@ namespace App\Services\Uzum;
 
 use App\Exceptions\UzumApiException;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -89,7 +90,15 @@ class UzumApiClient
                 ->withHeaders(['Authorization' => $this->apiToken])
                 ->connectTimeout(5)
                 ->timeout(30)
-                ->retry(3, 300, null, false)
+                ->retry(3, 300, function ($exception): bool {
+                    if ($exception instanceof ConnectionException) {
+                        return true;
+                    }
+
+                    // Do not retry invalid-key, permission, or rate-limit responses.
+                    return $exception instanceof RequestException
+                        && ($exception->response?->serverError() ?? false);
+                }, false)
                 ->get($path, $query);
         } catch (ConnectionException) {
             Log::warning('Uzum API connection failed', ['path' => $path]);

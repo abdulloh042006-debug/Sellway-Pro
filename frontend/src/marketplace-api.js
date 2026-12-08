@@ -44,6 +44,8 @@ async function request(path, { method = "GET", body, signal } = {}) {
     const validation = payload.errors ? Object.values(payload.errors).flat()[0] : null;
     const error = new Error(validation || payload.message || ("Server xatosi: " + response.status));
     error.status = response.status;
+    const retryAfter = Number(response.headers.get("Retry-After") || 0);
+    error.retryAfterSeconds = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : null;
     error.code = payload.code || "api_error";
     error.payload = payload;
     throw error;

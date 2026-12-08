@@ -311,6 +311,27 @@ function UzumConnectModal({ onClose, onConnected }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [discovered, setDiscovered] = useState(false);
+  const [rateLimitUntil, setRateLimitUntil] = useState(0);
+  const [rateLimitRemaining, setRateLimitRemaining] = useState(0);
+
+  useEffect(() => {
+    if (!rateLimitUntil) {
+      setRateLimitRemaining(0);
+      return undefined;
+    }
+
+    const updateRemaining = () => {
+      const remaining = Math.max(0, Math.ceil((rateLimitUntil - Date.now()) / 1000));
+      setRateLimitRemaining(remaining);
+      if (remaining === 0) {
+        setRateLimitUntil(0);
+      }
+    };
+
+    updateRemaining();
+    const timer = window.setInterval(updateRemaining, 1000);
+    return () => window.clearInterval(timer);
+  }, [rateLimitUntil]);
 
   const discover = async (event) => {
     event.preventDefault();
@@ -328,7 +349,13 @@ function UzumConnectModal({ onClose, onConnected }) {
       setConnectionName(accessibleShops[0].name || "Uzum Market");
       setDiscovered(true);
     } catch (err) {
-      setError(err.message || "Uzum do‘konlarini aniqlab bo‘lmadi.");
+      if (err.status === 429) {
+        const waitSeconds = err.retryAfterSeconds || 60;
+        setRateLimitUntil(Date.now() + waitSeconds * 1000);
+        setError("So‘rovlar limiti vaqtincha to‘ldi. Qayta urinishdan oldin kuting.");
+      } else {
+        setError(err.message || "Uzum do‘konlarini aniqlab bo‘lmadi.");
+      }
     } finally {
       setBusy(false);
     }
@@ -362,7 +389,7 @@ function UzumConnectModal({ onClose, onConnected }) {
       </label>
       <small className="form-hint">Faqat o‘zingizga tegishli API kalitidan foydalaning. Sellway faqat o‘qish so‘rovlarini yuboradi; kalit brauzer xotirasida saqlanmaydi.</small>
       {!discovered
-        ? <button className="primary-button" type="submit" disabled={busy || apiToken.trim().length < 20}>{busy ? "Do‘konlar tekshirilmoqda..." : "Do‘konlarni topish"}</button>
+        ? <button className="primary-button" type="submit" disabled={busy || rateLimitRemaining > 0 || apiToken.trim().length < 20}>{busy ? "Do‘konlar tekshirilmoqda..." : rateLimitRemaining > 0 ? "Kuting: " + rateLimitRemaining + " s" : "Do‘konlarni topish"}</button>
         : <>
             <label>Uzum do‘koni
               <select value={shopId} onChange={(event) => {

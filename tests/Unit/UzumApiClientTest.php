@@ -2,6 +2,7 @@
 
 namespace Tests\Unit;
 
+use App\Exceptions\UzumApiException;
 use App\Services\Uzum\UzumApiClient;
 use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Support\Facades\Http;
@@ -115,5 +116,44 @@ class UzumApiClientTest extends TestCase
                 '/v1/product/shop/12345'
             ) && $request->hasHeader('Authorization', 'read-only-uzum-api-token-123456789');
         });
+    }
+
+    public function test_invalid_api_token_response_is_not_retried(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake([
+            UzumApiClient::BASE_URL.'/*' => Http::sequence()
+                ->push(['message' => 'Unauthorized'], 401)
+                ->push([['id' => 12345, 'name' => 'Unexpected retry']], 200),
+        ]);
+
+        try {
+            (new UzumApiClient('read-only-uzum-api-token-123456789'))->shops();
+            $this->fail('An invalid Uzum API key should be rejected.');
+        } catch (UzumApiException $exception) {
+            $this->assertSame('invalid_api_token', $exception->errorCode);
+        }
+
+        Http::assertSentCount(1);
+    }
+
+    public function test_uzum_rate_limit_response_is_not_retried(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake([
+            UzumApiClient::BASE_URL.'/*' => Http::sequence()
+                ->push(['message' => 'Rate limited'], 429, ['Retry-After' => '45'])
+                ->push([['id' => 12345, 'name' => 'Unexpected retry']], 200),
+        ]);
+
+        try {
+            (new UzumApiClient('read-only-uzum-api-token-123456789'))->shops();
+            $this->fail('A rate-limited Uzum API response should be returned to the caller.');
+        } catch (UzumApiException $exception) {
+            $this->assertSame('rate_limited', $exception->errorCode);
+            $this->assertSame(45, $exception->retryAfterSeconds);
+        }
+
+        Http::assertSentCount(1);
     }
 }
