@@ -42,6 +42,13 @@ class SellwayApiTest extends TestCase
         return $workspace;
     }
 
+    public function test_unauthenticated_api_request_without_accept_header_returns_json_401(): void
+    {
+        $this->get('/api/plans')
+            ->assertUnauthorized()
+            ->assertJson(['message' => 'Unauthenticated.']);
+    }
+
     public function test_local_frontend_preflight_allows_bearer_and_workspace_headers(): void
     {
         config([

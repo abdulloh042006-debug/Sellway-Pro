@@ -18,6 +18,11 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->trustProxies(at: '*');
+        $middleware->redirectGuestsTo(
+            fn (Request $request) => $request->is('api/*')
+                ? null
+                : rtrim((string) config('app.frontend_url'), '/').'/login',
+        );
 
         $middleware->alias([
             'workspace.resolve' => ResolveCurrentWorkspace::class,

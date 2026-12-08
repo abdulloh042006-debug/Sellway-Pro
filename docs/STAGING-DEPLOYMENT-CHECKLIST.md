@@ -1,82 +1,104 @@
-# Sellway staging and release checklist
+# Sellway Pro — staging and release checklist
 
 Updated: 2026-12-08
 
-## Repository and branch
+## Repository and release state
 
-- Repository: `abdulloh042006-debug/Sellway-Pro`.
-- Active branch: `feature/analytics-gemini`.
-- PR #1 remains open and Draft. The owner has explicitly authorized the eventual merge/production release (2026-12-08), but only after the remaining staging and external-integration gates pass.
-- The Laravel API and React/Vite seller dashboard are both in this repository. Frontend source is under `frontend/`.
-- Last fully verified CI commit before the current email/payment/database work: `79cd25e`; both push workflow #307 and PR workflow #308 passed backend and frontend jobs. The new Gmail/manual-payment code still needs its own CI run.
+- Repository: `abdulloh042006-debug/Sellway-Pro`
+- Active branch: `feature/analytics-gemini`
+- Latest fully CI-verified commit: `12020ed` — GitHub push workflow #309 and PR workflow #310 both passed backend and frontend jobs.
+- PR #1 remains open and Draft. The owner explicitly authorized the eventual merge and Production release on 2026-12-08, but only after the remaining staging and external integration checks pass.
+- Never promote the staging API or Vercel preview as Production prematurely.
 
-## Current staging and preview
+## Current staging deployment
 
-- Render staging API: `https://sellway-pro-staging-zq40.onrender.com`.
-- Render environment: `sellway/staging`; `/up` returned HTTP 200 on 2026-12-07 before the Neon connection was saved. Recheck health after the next staging deployment.
-- Staging uses a Free Docker web service. Its next deployment is configured to use the existing Neon Free PostgreSQL 18 project `sellway-test` in Singapore (database `sellway`, default branch `main`).
-- Vercel Preview: `https://sellway-pro-dashboard-git-feature-anal-e76fba-cerifynowapp-1972.vercel.app/`.
-- Vercel project-level pause is intentional. Preview remains available; the production target must remain paused.
-- The owner explicitly granted final release permission on 2026-12-08. Keep Vercel Production paused until the remaining staging, real email, Telegram, manual-card and Uzum checks pass; then use that already-granted approval for the final release.
+- Render API: https://sellway-pro-staging-zq40.onrender.com
+- Render staging service: `srv-dcais00u01pc73db1sc0`
+- Latest successful Render deploy: `dep-dcbrul8m7kps73d91iig`, commit `12020ed`; status `live`.
+- `/up` responds HTTP 200.
+- Vercel feature preview: https://sellway-pro-dashboard-git-feature-anal-e76fba-cerifynowapp-1972.vercel.app/
+- Vercel project remains intentionally paused at project level. Do not unpause/promote until all release gates pass.
 
-## Frontend status
+## Staging database
 
-The dashboard now uses the Laravel API for:
-- Analytics overview, AI consent and Gemini analysis flow (Gemini remains disabled until server-side configuration and owner consent).
-- Products and stock snapshots from the connected Uzum seller workspace.
-- Finance order-item records, including read-only order search and date filtering.
-- Finance overview, profit analysis, expense payments, cash-flow and Uzum payment listings.
-- Uzum Seller connection discovery, read-only connection setup, connection testing and sync queue status.
-- Email verification and Telegram account-link verification flows are implemented in the authentication journey.
-- Settings read the authenticated profile, available workspaces, configured plan catalogue and active subscription from the API; the owner can switch workspace and request a new verification email. Workspace owners/admins can also view team membership. No fake demo plan or editable placeholder profile is shown.
-- Settings include a manual card-transfer flow: card details are hidden unless configured server-side, transfer requests are workspace-scoped and remain pending until an administrator verifies the bank deposit.
-- Integrations include a Telegram status card that can create a short-lived account-link URL and unlink an account. End-to-end bot verification still depends on server-side Telegram configuration.
+- Neon project: `sellway-test`
+- Project ID: `autumn-fire-71191744`
+- Database: `sellway`, default branch `main`
+- PostgreSQL 18, Singapore region
+- Render `DB_CONNECTION=pgsql`, `DB_URL` and `DB_SSLMODE=require` are stored as environment secrets. `DB_URL` uses Neon’s direct read-write host, not the PgBouncer pooler.
+- First migration using the pooled connection failed. Switching to the direct host resolved it.
+- Latest Render staging deployment applied all Laravel migrations successfully. Neon currently contains 26 application tables, including `users`, `workspaces`, Uzum analytics tables and `subscription_payment_requests`.
+- The former Render Free PostgreSQL resource remains untouched as a rollback resource until staging has passed authenticated and integration checks. It expires 2027-01-05.
+- Neon Free limits: 1 GB storage, 100 compute-hours/month and six-hour instant-restore history. This is acceptable for temporary staging, not a complete backup or production disaster-recovery strategy. Configure independent backups before Production.
 
-The following modules still contain demo/local-only data or need additional backend APIs before they can be advertised as live:
-- Task management, team invitations and role changes, invoices, buyer reviews and chats. Team membership listing is read-only.
-- Marketing campaigns, advertising and conversion reporting.
-- Tax reporting, competitor intelligence, shop comparisons and several operational-control views.
-- Automated payment gateway checkout, signed payment callbacks, refunds/cancellation and automatic renewals. Manual card-transfer requests and administrator approval are implemented but remain disabled until receiving-card details are configured.
+## Implemented features
 
-The new finance order list reads normalized Uzum finance order-item records; it is not a shipment-management queue and does not change marketplace order status. The payment endpoint's `paymentPrice` currency is not specified by the provider schema, so the UI labels those values as API units rather than UZS.
+- Workspace-scoped Uzum analytics, normalized finance order-items, products, stock snapshots, exports and profit analytics.
+- Uzum Seller connection flow is read-only. Shop owners enter their own seller token in the authenticated UI.
+- Gemini analyst is backend-only and remains disabled until billing, server key and workspace-owner consent are configured.
+- Settings read the authenticated profile, workspaces, subscriptions and configured plan catalogue. Workspace owner/admin can view team membership (read-only).
+- Telegram integration UI reads account link status, creates one-time link and unlinks.
+- Gmail API HTTPS mail transport for registration verification and password-reset emails is implemented. Real OAuth credentials are not configured yet.
+- Direct-to-card manual subscription payment flow exists. Requests are workspace-scoped, amounts are calculated server-side, requests remain `pending` until a bank deposit is verified, and admin approve/reject commands are audit logged and idempotent.
+- Manual card payments are disabled in Render until receiving card details are supplied.
+- Finance order-items are read-only financial records, not a fulfilment/shipping queue.
 
-## Verification status
+## Verification
 
-- Frontend production build: passed on 2026-12-08 (main entry about 303 kB; charting chunk split separately).
-- Frontend browser smoke suite: 45/45 checks passed on 2026-12-08, including synthetic authenticated flows and manual card-transfer submission that remains pending.
-- Full local PHP suite: 77 tests passed (380 assertions) on 2026-12-08.
-- Local Pint: 9 changed PHP files passed on 2026-12-08.
-- `npm audit --audit-level=high`: zero vulnerabilities on 2026-12-08.
-- GitHub Actions for `79cd25e` passed both push and PR workflows (Docker image, 67+ existing backend tests, Pint, frontend audit/build). The new Gmail/manual-payment backend changes still require their own GitHub Actions run.
-- The Render environment DB URL is set to the empty Neon `sellway` database, but `deploy:false` was used; migrations have not yet run against Neon.
-- A complete authenticated browser journey and an authorized read-only Uzum test using the shop owner's own seller token are still required.
+- GitHub Actions for commit `12020ed`: push #309 and PR #310 both passed backend Docker build, PHP tests (77 tests / 380 assertions), Pint, frontend dependency audit and Vite build.
+- Local frontend build: passed; main entry about 303 kB with charting code split to a separate chunk.
+- Local browser smoke: 45/45 passed, including synthetic authenticated account/workspace/team/plan/Telegram/logout and manual card-payment `pending` flow.
+- Local PHP suite before the last API redirect edge-case test: 77 tests / 380 assertions passed.
+- New API guest redirect edge-case test: passed (1 test / 2 assertions); full suite after this tiny change: 78 tests / 382 assertions passed.
+- Pint for `bootstrap/app.php` and `SellwayApiTest.php`: passed.
+- `npm audit --audit-level=high`: zero vulnerabilities.
+- Render `/up`: HTTP 200. `/api/plans` without an Accept header exposed a guest redirect-to-missing-login-route issue; a server-side fix has been added locally and is awaiting its own CI and staging deploy. With `Accept: application/json`, unauthenticated API requests correctly return `401 {"message":"Unauthenticated."}`.
 
-## Staging environment and security
+## External configuration still required
 
-- A Gmail API HTTPS mailer is implemented and covered by mocked transport tests. Live email remains disabled until the owner enables Gmail API, completes offline OAuth for their mailbox and configures the OAuth client/refresh token in Render. Keep `MAIL_MAILER=log` until then. Render Free blocks outbound SMTP ports 25, 465 and 587.
-- The owner has an existing Telegram bot. The token, bot username and a fresh webhook secret still need to be configured in Render; webhook registration and end-to-end account-link testing remain outstanding.
-- Manual card payments are disabled until the owner supplies the receiving card number, cardholder and bank to Render environment secrets. No card details are stored in the repository or chat.
-- Gemini remains disabled by default. Keep `GEMINI_ENABLED=false` until a paid/approved API billing mode, reviewed terms, server-side key and workspace-owner consent are in place. Never expose a Gemini key in Vite/browser variables.
-- Each shop owner enters their own Uzum Seller API token inside the authenticated dashboard. Keep connections read-only; do not request or paste a production seller token into chat or commit it to Git.
-- Do not commit `.env`, `.env.local`, API tokens, credentials, private URLs or customer data.
+### Gmail
 
-## Free-tier warning
+A Gmail API transport is implemented, using HTTPS so it avoids Render Free SMTP port restrictions. Keep `MAIL_MAILER=log` until the owner completes Gmail API OAuth and saves client ID, client secret and offline refresh token directly in Render. Do not paste OAuth secrets into chat. Publish/verify the OAuth consent app for stable long-lived refresh tokens; external apps left in Testing can have refresh tokens that expire after seven days.
 
-The current staging setup is still a free-tier environment:
-- Neon Free `sellway-test` provides 1 GB storage, 100 compute-hours per month and a six-hour instant-restore window. It has not been promoted as a production disaster-recovery plan; keep independent exports before production.
-- The former Render Free PostgreSQL resource expires on 2027-01-05; it remains untouched until Neon migrations and staging checks succeed.
-- Render Free web services can spin down when idle; the first request after idle may take about a minute.
-- Do not store production seller/customer data or business-critical records in staging.
-- Do not silently upgrade a database or incur charges.
+### Existing Telegram bot
+
+- A random `TELEGRAM_WEBHOOK_SECRET` has already been generated and saved directly in Render.
+- `APP_URL=https://sellway-pro-staging-zq40.onrender.com` has been set in Render.
+- The owner still needs to add `TELEGRAM_BOT_TOKEN` and `TELEGRAM_BOT_USERNAME` directly in Render.
+- After deployment, run `php artisan telegram:webhook:set` in Render Shell and test account link/unlink. Keep `TELEGRAM_REQUIRE_VERIFICATION=false` until the flow works.
+
+### Manual card payments
+
+- `SELLWAY_MANUAL_PAYMENTS_ENABLED=false` is already set in Render.
+- The owner must enter the receiving card number, cardholder and bank name directly in Render secrets before enabling manual payments.
+- Never collect card PIN, CVV, banking password or SMS/OTP code.
+- A payment form submission never activates the plan. Verify money in the bank first, then use:
+  - `php artisan sellway:approve-payment <payment-request-id> --months=1`
+  - `php artisan sellway:reject-payment <payment-request-id> --reason="Transfer could not be verified"`
+
+### Uzum and Gemini
+
+- For the read-only Uzum staging test, the shop owner enters their own API token directly into Sellway.
+- Keep Gemini disabled until source/privacy/security review, server-side key/billing configuration and workspace-owner consent are complete.
 
 ## Remaining release gates
 
-1. Commit the current Gmail/manual-payment/Neon configuration work, push it, and pass both GitHub Actions workflows.
-2. Deploy only to Render staging, let Laravel migrate the empty Neon `sellway` database, then verify `/up`, DB connection and authenticated API smoke tests.
-3. Configure Gmail API OAuth for the owner's normal Gmail mailbox and test a real verification and password-reset email.
-4. Configure the existing Telegram bot credentials/webhook in Render and test linking and unlinking end to end.
-5. Add the receiving card details in Render, make a small real test transfer, verify it in the bank, and confirm/reject its request through the admin command.
-6. Run an authorized, read-only Uzum staging test with the shop owner's own token entered directly in the dashboard.
-7. Complete Gemini source/security review and keep AI disabled until privacy, billing and consent requirements are met.
-8. Before production, choose long-term database backups/monitoring/restore procedures beyond Neon Free's six-hour history window.
-9. The owner has granted separate release permission; merge PR #1 and unpause/promote Vercel Production only after the above gates pass and staging has been approved.
+1. Finish CI and deploy the latest API JSON guest-redirect fix to Render staging; verify unauthenticated API requests return JSON 401 and authenticated flows work with Neon.
+2. Configure the owner’s Gmail OAuth credentials and deliver a real verification/password-reset email.
+3. Add the existing Telegram bot token and username in Render, register the HTTPS webhook and verify linking/unlinking.
+4. Configure the receiving card, perform a small real test transfer, verify the deposit in the bank, then test approve/reject.
+5. Run an authorized read-only Uzum test using the shop owner’s token.
+6. Complete Gemini security/privacy review and consent before enabling it.
+7. Establish independent production database backups, monitoring, restore rehearsal and rollback.
+8. Once all gates pass, use the owner’s already-granted 2026-12-08 permission to merge PR #1 and unpause/promote Vercel Production.
+
+## Remaining demo/API work
+
+Tasks and team invites/role changes, invoices, buyer reviews/chats, campaigns/advertising, tax reporting, competitor intelligence and advanced operational views still need additional real APIs before being marketed as live.
+
+## Free-tier and secret safety
+
+- Render Free web service can spin down after idle.
+- Neon Free six-hour instant-restore history is not a substitute for independent backups.
+- Do not silently upgrade services or incur charges.
+- Never commit `.env`, `.env.local`, database URLs, Gmail OAuth secrets, Telegram tokens, card details, customer data or Uzum seller tokens.
