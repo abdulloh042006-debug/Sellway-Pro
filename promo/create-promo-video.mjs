@@ -1,5 +1,5 @@
 import { createRequire } from "node:module";
-import { mkdir, readdir } from "node:fs/promises";
+import { mkdir, readdir, readFile, writeFile, unlink } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
@@ -26,6 +26,8 @@ const connection = {
 
 await mkdir(outputDir, { recursive: true });
 await mkdir(assetsDir, { recursive: true });
+const telegramLogoSvg = await readFile(path.join(assetsDir, "telegram-logo.svg"), "utf8");
+const telegramLogoDataUri = `data:image/svg+xml;base64,${Buffer.from(telegramLogoSvg).toString("base64")}`;
 
 const browser = await chromium.launch({
   channel: "msedge",
@@ -206,11 +208,31 @@ const caption = async (step, title, description, duration = 3200) => {
 };
 
 const saveFrame = async (fileName) => {
-  await page.screenshot({
-    path: path.join(assetsDir, fileName),
-    fullPage: false,
-    animations: "disabled",
+  // Promo captions and the Telegram logo are video-only motion layers.
+  // Keep the exported PNGs as clean captures of the real dashboard UI.
+  const previousVisibility = await page.evaluate(() => {
+    return ["sellway-promo-caption", "sellway-telegram-overlay"].map((id) => {
+      const element = document.getElementById(id);
+      if (!element) return [id, null];
+      const oldValue = element.style.visibility;
+      element.style.visibility = "hidden";
+      return [id, oldValue];
+    });
   });
+  try {
+    await page.screenshot({
+      path: path.join(assetsDir, fileName),
+      fullPage: false,
+      animations: "disabled",
+    });
+  } finally {
+    await page.evaluate((entries) => {
+      for (const [id, oldValue] of entries) {
+        const element = document.getElementById(id);
+        if (element && oldValue !== null) element.style.visibility = oldValue;
+      }
+    }, previousVisibility);
+  }
 };
 
 await caption("02 / DASHBOARD", "Boshqaruv — bir joyda", "Savdo va operatsion jarayonlarni yagona Sellway Pro panelidan kuzating.", 2600);
@@ -288,16 +310,43 @@ await saveFrame("11-connected-store.png");
 
 const telegramCard = page.locator(".telegram-integration-card");
 await telegramCard.scrollIntoViewIfNeeded();
-await page.evaluate(() => {
-  const card = document.querySelector(".telegram-integration-card");
-  if (!card || document.getElementById("sellway-telegram-brand")) return;
-  const brand = document.createElement("div");
-  brand.id = "sellway-telegram-brand";
-  brand.style.cssText = "display:flex;align-items:center;gap:15px;margin:16px 0 18px;padding:15px 17px;border-radius:17px;background:linear-gradient(100deg,#e8f6fd,#f2fbff);border:1px solid #b8e1f4";
-  brand.innerHTML = '<svg viewBox="0 0 256 256" role="img" aria-label="Telegram" style="width:54px;height:54px;flex:none"><circle cx="128" cy="128" r="124" fill="#229ED9"/><path d="M204 66 174 200c-2 10-8 12-16 7l-45-33-22 21c-3 3-5 5-10 5l4-47 86-78c4-4-1-6-6-3L58 140l-45-14c-10-3-10-10 2-15L190 54c9-3 17 2 14 12Z" fill="#fff"/></svg><div><div style="font-size:17px;font-weight:800;color:#12648e">Sellway Pro Bot</div><div style="font-size:13px;color:#426579;margin-top:4px">Hisobni bog‘lash • Tasdiqlash • Bildirishnomalar</div></div>';
-  card.querySelector("h3")?.after(brand);
-});
-await caption("12 / TELEGRAM BOT", "Telegram — bog‘lanish va xabarnomalar", "Sellway Pro Bot hisobni bir martalik havola orqali bog‘lash, foydalanuvchini tasdiqlash va xizmat bildirishnomalarini olish uchun mo‘ljallangan.", 4200);
+
+// A separate promo graphic, not a fabricated component inside the product UI.
+await page.evaluate((logoSrc) => {
+  if (document.getElementById("sellway-telegram-overlay")) return;
+  const overlay = document.createElement("div");
+  overlay.id = "sellway-telegram-overlay";
+  overlay.style.cssText = [
+    "position:fixed",
+    "z-index:999998",
+    "top:310px",
+    "right:95px",
+    "width:500px",
+    "min-height:175px",
+    "display:flex",
+    "align-items:center",
+    "gap:22px",
+    "padding:24px 28px",
+    "border:1px solid #70d8f188",
+    "border-radius:26px",
+    "background:linear-gradient(120deg,#071b30f5,#0c3650f0)",
+    "box-shadow:0 28px 80px #00111f88,0 0 42px #229ed944",
+    "backdrop-filter:blur(18px)",
+    "color:#f4fbff",
+    "pointer-events:none",
+    "animation:promoIn .65s cubic-bezier(.2,.8,.2,1) both"
+  ].join(";");
+  overlay.innerHTML = `
+    <img src="${logoSrc}" alt="Telegram" style="width:108px;height:108px;flex:none;filter:drop-shadow(0 10px 28px #229ed966)"/>
+    <div style="min-width:0">
+      <div style="font-size:13px;letter-spacing:.22em;font-weight:800;color:#63d9ed;margin-bottom:9px">TELEGRAM INTEGRATION</div>
+      <div style="font-size:29px;font-weight:800;letter-spacing:-.035em">Sellway Pro Bot</div>
+      <div style="font-size:16px;line-height:1.5;color:#c2e0ee;margin-top:8px">Hisobni bog‘lash · Tasdiqlash · Bildirishnomalar</div>
+    </div>`;
+  document.body.appendChild(overlay);
+}, telegramLogoDataUri);
+
+await caption("12 / TELEGRAM BOT", "Telegram — bog‘lanish va xabarnomalar", "Telegram grafikasi dashboard ichidagi haqiqiy interfeys elementi sifatida emas, alohida promo qatlamida ko‘rsatiladi.", 4200);
 await saveFrame("12-telegram-bot.png");
 
 const outroHtml = `<!doctype html><html lang="uz"><head><meta charset="utf-8"/><style>
@@ -330,18 +379,85 @@ await context.close();
 await browser.close();
 
 const rawPath = await video.path();
+const visualPath = path.join(outputDir, "Sellway-Pro-Product-Tour-visual.mp4");
 const mp4Path = path.join(outputDir, "Sellway-Pro-Product-Tour.mp4");
+const narrationTextPath = path.join(outputDir, "voiceover-uz-plain.txt");
+const voiceoverPath = path.join(outputDir, "Sellway-Pro-Voiceover-UZ.mp3");
+
+// Convert the authored Uzbek Markdown script into plain text and create a
+// natural Uzbek neural voice track. No Windows English voice fallback is used.
+const voiceoverMarkdown = await readFile(path.join(__dirname, "voiceover-uz.md"), "utf8");
+const narration = voiceoverMarkdown
+  .split(/\r?\n/)
+  .map((line) => line.trim())
+  .filter((line) => line && !line.startsWith("#") && line !== "---" && !/^\*\*\d+\./.test(line))
+  .map((line) => line.replace(/\*\*/g, ""))
+  .join("\n");
+if (narration.split(/\s+/).filter(Boolean).length < 80) {
+  throw new Error("Uzbek narration text is unexpectedly short; review promo/voiceover-uz.md.");
+}
+await writeFile(narrationTextPath, narration, "utf8");
+execFileSync(process.env.PYTHON || "python", [
+  "-m", "edge_tts",
+  "--voice", "uz-UZ-SardorNeural",
+  "--rate=-5%",
+  "--pitch=-1Hz",
+  "--file", narrationTextPath,
+  "--write-media", voiceoverPath,
+], { stdio: "inherit" });
+
+// Render a clean visual master first, then fit the Uzbek narration to its exact
+// duration and mux AAC audio into the final web-compatible MP4.
 execFileSync("ffmpeg", [
   "-y", "-i", rawPath,
   "-vf", "fps=30,scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2",
   "-r", "30", "-c:v", "libx264", "-preset", "medium", "-crf", "22",
   "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-an",
-  mp4Path,
+  visualPath,
 ], { stdio: "inherit" });
+
+const probeDuration = (filePath) => Number(execFileSync("ffprobe", [
+  "-v", "error", "-show_entries", "format=duration",
+  "-of", "default=noprint_wrappers=1:nokey=1", filePath,
+], { encoding: "utf8" }).trim());
+const videoDuration = probeDuration(visualPath);
+const voiceoverDuration = probeDuration(voiceoverPath);
+const audioTempo = voiceoverDuration / videoDuration;
+if (!Number.isFinite(audioTempo) || audioTempo < 0.85 || audioTempo > 1.15) {
+  throw new Error(
+    `Narration length (${voiceoverDuration.toFixed(2)}s) is too far from video (${videoDuration.toFixed(2)}s). Adjust promo/voiceover-uz.md before muxing.`
+  );
+}
+const audioFilter = [
+  `atempo=${audioTempo.toFixed(4)}`,
+  "loudnorm=I=-16:TP=-1.5:LRA=11",
+  "apad",
+  `atrim=duration=${videoDuration.toFixed(3)}`,
+  `afade=t=out:st=${Math.max(0, videoDuration - 1).toFixed(3)}:d=1`,
+].join(",");
+execFileSync("ffmpeg", [
+  "-y", "-i", visualPath, "-i", voiceoverPath,
+  "-map", "0:v:0", "-map", "1:a:0",
+  "-filter:a", audioFilter,
+  "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-ac", "2",
+  "-movflags", "+faststart", mp4Path,
+], { stdio: "inherit" });
+
+await unlink(rawPath).catch(() => {});
+await unlink(visualPath).catch(() => {});
+
+const finalMetadata = JSON.parse(execFileSync("ffprobe", [
+  "-v", "error",
+  "-show_entries", "format=duration,size:stream=codec_name,width,height,r_frame_rate,avg_frame_rate,nb_frames",
+  "-of", "json", mp4Path,
+], { encoding: "utf8" }));
 
 console.log(JSON.stringify({
   video: mp4Path,
-  rawVideo: rawPath,
+  voiceover: voiceoverPath,
+  duration_seconds: Number(finalMetadata.format.duration).toFixed(2),
+  size_bytes: Number(finalMetadata.format.size),
+  streams: finalMetadata.streams,
   screenshots: await readdir(assetsDir),
   browserErrors,
 }, null, 2));
