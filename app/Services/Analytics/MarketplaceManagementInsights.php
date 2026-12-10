@@ -24,22 +24,22 @@ class MarketplaceManagementInsights
             ->when($connectionId, fn (Builder $query) => $query->where('marketplace_connection_id', $connectionId));
 
         $returnTotals = (clone $orders)
-            ->selectRaw("
+            ->selectRaw('
                 COALESCE(SUM(returned_quantity), 0) AS returned_units,
                 COALESCE(SUM(CASE WHEN seller_price > 0 THEN returned_quantity ELSE 0 END), 0) AS priced_returned_units,
                 COALESCE(SUM(CASE WHEN seller_price > 0 THEN seller_price * returned_quantity ELSE 0 END), 0) AS returned_value_estimate_uzs
-            ")
+            ')
             ->first();
 
         $returnedProducts = (clone $orders)
             ->whereNotNull('product_id')
             ->where('returned_quantity', '>', 0)
-            ->selectRaw("
+            ->selectRaw('
                 product_id,
                 MAX(product_title) AS title,
                 SUM(returned_quantity) AS returned_units,
                 SUM(CASE WHEN seller_price > 0 THEN seller_price * returned_quantity ELSE 0 END) AS value_estimate_uzs
-            ")
+            ')
             ->groupBy('product_id')
             ->orderByDesc('returned_units')
             ->limit(20)
@@ -143,6 +143,7 @@ class MarketplaceManagementInsights
                 $capital['missing_cost_stock_skus']++;
                 $capital['unpriced_stock_units'] += $stockUnits;
                 $capital['complete'] = false;
+
                 continue;
             }
 

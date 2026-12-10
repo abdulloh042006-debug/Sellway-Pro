@@ -80,4 +80,5 @@ class UzumPageInspectorTest extends TestCase
 
         $this->assertSame(['item_count' => 2, 'has_more' => true], $fbs);
         $this->assertSame(['item_count' => 2, 'has_more' => false], $fbo);
-    }}
+    }
+}

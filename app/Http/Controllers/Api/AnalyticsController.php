@@ -8,8 +8,8 @@ use App\Models\AnalyticsProductSnapshot;
 use App\Models\WorkspaceAiConsent;
 use App\Models\WorkspaceSubscription;
 use App\Services\Analytics\AnalyticsDashboardService;
-use App\Services\Analytics\GeminiAnalyticsService;
 use App\Services\Analytics\FulfillmentSummaryService;
+use App\Services\Analytics\GeminiAnalyticsService;
 use App\Services\Analytics\MarketplaceManagementInsights;
 use App\Services\Exports\CsvFormulaGuard;
 use Carbon\Carbon;
@@ -36,6 +36,7 @@ class AnalyticsController extends Controller
 
         return response()->json(['data' => $data]);
     }
+
     public function products(Request $request, AnalyticsDashboardService $analytics)
     {
         $workspace = $request->attributes->get('currentWorkspace');

@@ -216,4 +216,5 @@ class UzumApiClientTest extends TestCase
                 && ($query['size'] ?? null) === '25'
                 && $request->hasHeader('Authorization', 'read-only-uzum-api-token-123456789');
         });
-    }}
+    }
+}
