@@ -433,12 +433,12 @@ class SellwayApiTest extends TestCase
             ->assertConflict()
             ->assertJsonPath('code', 'sync_already_running');
 
-        $this->assertSame(4, SyncRun::where('marketplace_connection_id', $connection->id)->count());
+        $this->assertSame(5, SyncRun::where('marketplace_connection_id', $connection->id)->count());
         $this->assertDatabaseMissing('sync_runs', [
             'marketplace_connection_id' => $connection->id,
             'resource' => 'stocks',
         ]);
-        Bus::assertDispatchedTimes(SyncUzumResourceJob::class, 4);
+        Bus::assertDispatchedTimes(SyncUzumResourceJob::class, 5);
         Bus::assertDispatched(SyncUzumResourceJob::class, fn ($job) => $job->page === 0 && $job->connectionId === $connection->id);
 
         $this->assertDatabaseHas('audit_events', [
@@ -711,8 +711,8 @@ class SellwayApiTest extends TestCase
             ->deleteJson('/api/connections/'.$connection->id)
             ->assertForbidden();
 
-        $this->assertSame(4, SyncRun::where('marketplace_connection_id', $connection->id)->count());
-        Bus::assertDispatchedTimes(SyncUzumResourceJob::class, 4);
+        $this->assertSame(5, SyncRun::where('marketplace_connection_id', $connection->id)->count());
+        Bus::assertDispatchedTimes(SyncUzumResourceJob::class, 5);
         $this->assertDatabaseHas('marketplace_connections', ['id' => $connection->id]);
     }
 
