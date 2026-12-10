@@ -7,6 +7,8 @@ use App\Models\AnalyticsExpenseItem;
 use App\Models\AnalyticsOrderItem;
 use App\Models\AnalyticsProductSnapshot;
 use App\Models\MarketplaceConnection;
+use App\Models\SyncRun;
+use App\Models\MarketplaceRecord;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Models\WorkspaceAiConsent;
@@ -898,5 +900,241 @@ class AnalyticsApiTest extends TestCase
             ->assertJsonPath('data.0.sold_quantity', 2)
             ->assertJsonPath('data.0.seller_profit_uzs', 50000)
             ->assertJsonPath('meta.total', 1);
+    }
+
+    public function test_analytics_overview_reports_fbo_fbs_delivery_and_unified_payout_counts(): void
+    {
+        $user = User::factory()->create(['email_verified_at' => now()]);
+        $workspace = $this->workspaceFor($user);
+        $connection = $this->connectionFor($workspace, $user);
+        $date = now('Asia/Tashkent')->toDateString();
+
+        WorkspaceSubscription::create([
+            'workspace_id' => $workspace->id,
+            'plan_code' => 'business',
+            'analytics_addon' => true,
+            'status' => 'active',
+        ]);
+
+        foreach ([
+            ['resource' => 'fbo_invoices', 'count' => 2],
+            ['resource' => 'fbs_orders', 'count' => 3],
+        ] as $runData) {
+            SyncRun::create([
+                'workspace_id' => $workspace->id,
+                'marketplace_connection_id' => $connection->id,
+                'resource' => $runData['resource'],
+                'status' => 'succeeded',
+                'idempotency_key' => 'fulfillment-'.$runData['resource'].'-'.Str::uuid(),
+                'pages_processed' => 1,
+                'records_processed' => $runData['count'],
+                'started_at' => now(),
+                'completed_at' => now(),
+            ]);
+        }
+
+        MarketplaceRecord::create([
+            'workspace_id' => $workspace->id,
+            'marketplace_connection_id' => $connection->id,
+            'record_type' => 'fbo_invoices',
+            'external_key' => 'page:0',
+            'page_number' => 0,
+            'payload' => [
+                ['id' => 10, 'invoiceStatus' => ['value' => 'PENDING'], 'totalToStock' => 10, 'totalAccepted' => 4],
+                ['id' => 11, 'invoiceStatus' => ['value' => 'ACCEPTED'], 'totalToStock' => 8, 'totalAccepted' => 8],
+            ],
+            'fetched_at' => now(),
+        ]);
+
+        MarketplaceRecord::create([
+            'workspace_id' => $workspace->id,
+            'marketplace_connection_id' => $connection->id,
+            'record_type' => 'fbs_orders',
+            'external_key' => 'page:0',
+            'page_number' => 0,
+            'payload' => [
+                'payload' => [
+                    'totalAmount' => 3,
+                    'orders' => [
+                        ['id' => 101, 'scheme' => 'FBS', 'status' => 'DELIVERING', 'orderItems' => [['amount' => 2]]],
+                        ['id' => 102, 'scheme' => 'FBS', 'status' => 'DELIVERED_TO_CUSTOMER_DELIVERY_POINT', 'orderItems' => [['amount' => 1]]],
+                        ['id' => 103, 'scheme' => 'FBS', 'status' => 'COMPLETED', 'orderItems' => [['amount' => 1]]],
+                    ],
+                ],
+            ],
+            'fetched_at' => now(),
+        ]);
+
+        foreach ([
+            ['order_id' => 'ready-order', 'status' => 'TO_WITHDRAW', 'profit' => 50000, 'withdrawn' => 0],
+            ['order_id' => 'processing-order', 'status' => 'PROCESSING', 'profit' => 20000, 'withdrawn' => 25000],
+        ] as $index => $item) {
+            AnalyticsOrderItem::create([
+                'workspace_id' => $workspace->id,
+                'marketplace_connection_id' => $connection->id,
+                'external_item_id' => 'fulfillment-item-'.$index,
+                'order_id' => $item['order_id'],
+                'product_id' => 'fulfillment-product-'.$index,
+                'status' => $item['status'],
+                'event_at' => now(),
+                'event_date' => $date,
+                'quantity' => 1,
+                'seller_price' => 100000,
+                'seller_profit' => $item['profit'],
+                'withdrawn_profit' => $item['withdrawn'],
+                'last_seen_at' => now(),
+            ]);
+        }
+
+        $this->actingAs($user, 'sanctum')
+            ->withHeaders($this->workspaceHeaders($workspace))
+            ->getJson('/api/analytics/overview?from='.$date.'&to='.$date)
+            ->assertOk()
+            ->assertJsonPath('data.fulfillment.fbo.invoice_count', 2)
+            ->assertJsonPath('data.fulfillment.fbo.in_delivery_invoices', 1)
+            ->assertJsonPath('data.fulfillment.fbo.items_pending_acceptance', 6)
+            ->assertJsonPath('data.fulfillment.fbs.orders_total', 3)
+            ->assertJsonPath('data.fulfillment.fbs.delivering', 1)
+            ->assertJsonPath('data.fulfillment.fbs.at_customer_pickup_point', 1)
+            ->assertJsonPath('data.fulfillment.fbs.completed', 1)
+            ->assertJsonPath('data.fulfillment.payments.ready_to_withdraw_orders', 1)
+            ->assertJsonPath('data.fulfillment.payments.processing_orders', 1)
+            ->assertJsonPath('data.fulfillment.payments.withdrawn_orders', 1)
+            ->assertJsonPath('data.fulfillment.payments.withdrawn_profit_uzs', 25000)
+            ->assertJsonPath('data.fulfillment.payments.scope', 'all_schemes');
+    }
+
+    public function test_analytics_overview_includes_returns_zero_profit_frozen_capital_and_expense_breakdown(): void
+    {
+        $user = User::factory()->create(['email_verified_at' => now()]);
+        $workspace = $this->workspaceFor($user);
+        $connection = $this->connectionFor($workspace, $user);
+        $date = now('Asia/Tashkent')->toDateString();
+
+        WorkspaceSubscription::create([
+            'workspace_id' => $workspace->id,
+            'plan_code' => 'business',
+            'analytics_addon' => true,
+            'status' => 'active',
+        ]);
+
+        AnalyticsProductSnapshot::create([
+            'workspace_id' => $workspace->id,
+            'marketplace_connection_id' => $connection->id,
+            'snapshot_date' => $date,
+            'product_id' => 'capital-product-1',
+            'sku_id' => 'capital-sku-1',
+            'product_title' => 'Returned and zero profit product',
+            'sku_title' => 'SKU 1',
+            'purchase_price' => null,
+            'quantity_active' => 5,
+            'quantity_fbs' => 2,
+            'last_seen_at' => now(),
+        ]);
+
+        AnalyticsProductSnapshot::create([
+            'workspace_id' => $workspace->id,
+            'marketplace_connection_id' => $connection->id,
+            'snapshot_date' => $date,
+            'product_id' => 'capital-product-2',
+            'sku_id' => 'capital-sku-2',
+            'product_title' => 'Known cost product',
+            'sku_title' => 'SKU 2',
+            'purchase_price' => 20000,
+            'quantity_active' => 0,
+            'quantity_fbs' => 3,
+            'last_seen_at' => now(),
+        ]);
+
+        AnalyticsOrderItem::create([
+            'workspace_id' => $workspace->id,
+            'marketplace_connection_id' => $connection->id,
+            'external_item_id' => 'returned-zero-profit-item',
+            'order_id' => 'returned-order',
+            'product_id' => 'capital-product-1',
+            'seller_sku_code' => 'SKU-1',
+            'product_title' => 'Returned and zero profit product',
+            'sku_title' => 'SKU 1',
+            'status' => 'TO_WITHDRAW',
+            'event_at' => now(),
+            'event_date' => $date,
+            'quantity' => 3,
+            'returned_quantity' => 1,
+            'cancelled_quantity' => 0,
+            'seller_price' => 100000,
+            'seller_profit' => 0,
+            'purchase_price' => 40000,
+            'last_seen_at' => now(),
+        ]);
+
+        AnalyticsOrderItem::create([
+            'workspace_id' => $workspace->id,
+            'marketplace_connection_id' => $connection->id,
+            'external_item_id' => 'known-profit-item',
+            'order_id' => 'known-profit-order',
+            'product_id' => 'capital-product-2',
+            'seller_sku_code' => 'SKU-2',
+            'product_title' => 'Known cost product',
+            'sku_title' => 'SKU 2',
+            'status' => 'TO_WITHDRAW',
+            'event_at' => now(),
+            'event_date' => $date,
+            'quantity' => 1,
+            'returned_quantity' => 0,
+            'cancelled_quantity' => 0,
+            'seller_price' => 50000,
+            'seller_profit' => 10000,
+            'purchase_price' => 20000,
+            'last_seen_at' => now(),
+        ]);
+
+        AnalyticsExpenseItem::create([
+            'workspace_id' => $workspace->id,
+            'marketplace_connection_id' => $connection->id,
+            'external_payment_id' => 'expense-storage-1',
+            'event_at' => now(),
+            'event_date' => $date,
+            'name' => 'Saqlash xizmatlari uchun tolov',
+            'source' => 'Uzum Seller',
+            'payment_price' => 1200,
+            'amount' => 1,
+            'status' => 'CONFIRMED',
+            'payment_type' => 'OUTCOME',
+            'last_seen_at' => now(),
+        ]);
+
+        AnalyticsExpenseItem::create([
+            'workspace_id' => $workspace->id,
+            'marketplace_connection_id' => $connection->id,
+            'external_payment_id' => 'expense-logistics-1',
+            'event_at' => now(),
+            'event_date' => $date,
+            'name' => 'Buyurtma uchun logistika xizmatlari',
+            'source' => 'Uzum Seller',
+            'payment_price' => 5000,
+            'amount' => 1,
+            'status' => 'CONFIRMED',
+            'payment_type' => 'OUTCOME',
+            'last_seen_at' => now(),
+        ]);
+
+        $this->actingAs($user, 'sanctum')
+            ->withHeaders($this->workspaceHeaders($workspace))
+            ->getJson('/api/analytics/overview?from='.$date.'&to='.$date)
+            ->assertOk()
+            ->assertJsonPath('data.management_insights.returns.returned_units', 1)
+            ->assertJsonPath('data.management_insights.returns.priced_returned_units', 1)
+            ->assertJsonPath('data.management_insights.returns.value_estimate_uzs', 100000)
+            ->assertJsonPath('data.management_insights.returns.value_complete', true)
+            ->assertJsonPath('data.management_insights.returns.products.0.returned_units', 1)
+            ->assertJsonPath('data.management_insights.frozen_capital.estimate_uzs', 340000)
+            ->assertJsonPath('data.management_insights.frozen_capital.fbo_estimate_uzs', 200000)
+            ->assertJsonPath('data.management_insights.frozen_capital.fbs_estimate_uzs', 140000)
+            ->assertJsonPath('data.management_insights.frozen_capital.finance_cost_fallback_skus', 1)
+            ->assertJsonPath('data.management_insights.frozen_capital.missing_cost_stock_skus', 0)
+            ->assertJsonPath('data.management_insights.zero_profit_products.count', 1)
+            ->assertJsonPath('data.management_insights.zero_profit_products.items.0.kind', 'zero_profit')
+            ->assertJsonPath('data.management_insights.expense_breakdown.items.0.category', 'Logistika')
+            ->assertJsonPath('data.management_insights.expense_breakdown.items.0.total_api_units', 5000);
     }
 }

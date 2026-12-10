@@ -124,6 +124,16 @@ export function LiveProductsPage() {
       <Kpi label="FBS qoldig‘i" value={number(summary?.fbs_stock)} hint="Sotuvchi ombori · quantityFbs" icon={Boxes} tone="violet"/>
       <Kpi label="Sof foyda" value={money(summary?.seller_profit_uzs)} hint="Tanlangan davr · finance yozuvlari" icon={TrendingUp} tone="amber"/>
     </div>}
+    {(mode === "overview" || mode === "expenses") && status === "ready" && <section className="panel finance-breakdown-panel">
+      <div className="panel-heading"><div><h2>Xarajatlar tarkibi</h2><p>Tasdiqlangan OUTCOME to‘lovlari bo‘yicha guruhlangan</p></div><span className="analytics-data-tag">API birligi</span></div>
+      {expenseBreakdown.length ? <div className="finance-breakdown-list">
+        {expenseBreakdown.map((item) => <div className="finance-breakdown-row" key={item.category}>
+          <div className="finance-breakdown-label"><b>{item.category}</b><span>{number(item.payment_count)} ta to‘lov</span><strong>{number(item.total_api_units)} API birligi</strong></div>
+          <div className="finance-breakdown-track"><i style={{width:(Number(item.total_api_units || 0)/maxExpenseTotal*100)+"%"}}/></div>
+        </div>)}
+      </div> : <div className="empty-state">Tanlangan davrda tasdiqlangan xarajatlar topilmadi.</div>}
+      <small className="management-insight-note">Uzum OpenAPI paymentPrice valyutasini ko‘rsatmaydi. Shu sabab summalar UZS deb belgilanmaydi.</small>
+    </section>}
     <section className="panel data-panel">
       <div className="panel-toolbar"><div className="panel-toolbar-title"><h2>Uzum SKU katalogi</h2><span>{number(meta.total ?? rows.length)} ta yozuv</span></div>
         <div className="toolbar-actions"><div className="search-box"><span>⌕</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Mahsulot yoki SKU qidirish..."/></div>
@@ -189,6 +199,16 @@ export function LiveOrdersPage() {
       <Kpi label="Tushum" value={money(summary?.revenue_uzs)} hint="Seller price × sof miqdor" icon={Wallet} tone="violet"/>
       <Kpi label="Sotuvchi foydasi" value={money(summary?.seller_profit_uzs)} hint="Uzum sellerProfit maydoni" icon={TrendingUp} tone="amber"/>
     </div>}
+    {(mode === "overview" || mode === "expenses") && status === "ready" && <section className="panel finance-breakdown-panel">
+      <div className="panel-heading"><div><h2>Xarajatlar tarkibi</h2><p>Tasdiqlangan OUTCOME to‘lovlari bo‘yicha guruhlangan</p></div><span className="analytics-data-tag">API birligi</span></div>
+      {expenseBreakdown.length ? <div className="finance-breakdown-list">
+        {expenseBreakdown.map((item) => <div className="finance-breakdown-row" key={item.category}>
+          <div className="finance-breakdown-label"><b>{item.category}</b><span>{number(item.payment_count)} ta to‘lov</span><strong>{number(item.total_api_units)} API birligi</strong></div>
+          <div className="finance-breakdown-track"><i style={{width:(Number(item.total_api_units || 0)/maxExpenseTotal*100)+"%"}}/></div>
+        </div>)}
+      </div> : <div className="empty-state">Tanlangan davrda tasdiqlangan xarajatlar topilmadi.</div>}
+      <small className="management-insight-note">Uzum OpenAPI paymentPrice valyutasini ko‘rsatmaydi. Shu sabab summalar UZS deb belgilanmaydi.</small>
+    </section>}
     <section className="panel data-panel">
       <div className="panel-toolbar"><div className="panel-toolbar-title"><h2>Finance buyurtma pozitsiyalari</h2><span>{number(meta.total ?? rows.length)} ta yozuv</span></div><div className="toolbar-actions"><div className="search-box"><span>⌕</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buyurtma, mahsulot yoki SKU..."/></div><button className="outline-button" onClick={() => analyticsApi.exportCsv("orders", range)} disabled={status !== "ready"}><ArrowDownToLine size={14}/>CSV eksport</button></div></div>
       <RecordTable columns={[
@@ -238,6 +258,8 @@ export function LiveFinancePage({ mode = "overview" }) {
 
   const rows = payload?.data || [];
   const totals = summary?.finance_expenses || {};
+  const expenseBreakdown = summary?.management_insights?.expense_breakdown?.items || [];
+  const maxExpenseTotal = Math.max(1, ...expenseBreakdown.map((item) => Number(item.total_api_units || 0)));
   const heading = mode === "expenses" ? "Xarajatlar" : mode === "payouts" ? "Uzum to‘lovlari" : mode === "cashflow" ? "Pul oqimi" : "Moliya";
   const description = mode === "expenses" ? "Uzum finance API qaytargan chiqim yozuvlari." : mode === "payouts" ? "Uzum finance API qaytargan kirim va chiqim to‘lovlari." : mode === "cashflow" ? "Uzum finance to‘lovlari va sotuvchi savdo natijalari." : "Uzum finance ma’lumotlari asosida tushum, foyda va komissiya.";
 
@@ -259,6 +281,16 @@ export function LiveFinancePage({ mode = "overview" }) {
         <Kpi label="To‘lov yozuvlari" value={number(totals.payment_count)} hint={number(totals.confirmed_count) + " tasi tasdiqlangan"} icon={Boxes} tone="amber"/>
       </>}
     </div>}
+    {(mode === "overview" || mode === "expenses") && status === "ready" && <section className="panel finance-breakdown-panel">
+      <div className="panel-heading"><div><h2>Xarajatlar tarkibi</h2><p>Tasdiqlangan OUTCOME to‘lovlari bo‘yicha guruhlangan</p></div><span className="analytics-data-tag">API birligi</span></div>
+      {expenseBreakdown.length ? <div className="finance-breakdown-list">
+        {expenseBreakdown.map((item) => <div className="finance-breakdown-row" key={item.category}>
+          <div className="finance-breakdown-label"><b>{item.category}</b><span>{number(item.payment_count)} ta to‘lov</span><strong>{number(item.total_api_units)} API birligi</strong></div>
+          <div className="finance-breakdown-track"><i style={{width:(Number(item.total_api_units || 0)/maxExpenseTotal*100)+"%"}}/></div>
+        </div>)}
+      </div> : <div className="empty-state">Tanlangan davrda tasdiqlangan xarajatlar topilmadi.</div>}
+      <small className="management-insight-note">Uzum OpenAPI paymentPrice valyutasini ko‘rsatmaydi. Shu sabab summalar UZS deb belgilanmaydi.</small>
+    </section>}
     <section className="panel data-panel">
       <div className="panel-toolbar"><div className="panel-toolbar-title"><h2>{mode === "expenses" ? "Chiqimlar" : "Finance to‘lovlari"}</h2><span>{number(payload?.meta?.total ?? rows.length)} ta yozuv</span></div><div className="toolbar-actions"><button className="outline-button" onClick={() => analyticsApi.exportCsv("expenses", range)} disabled={status !== "ready"}><ArrowDownToLine size={14}/>CSV eksport</button></div></div>
       <RecordTable columns={[
@@ -300,18 +332,81 @@ export function LiveProfitPage() {
 
   const summary = payload?.summary || {};
   const products = payload?.top_products || [];
+  const fulfillment = payload?.fulfillment || null;
+  const management = payload?.management_insights || {};
+  const returns = management.returns || {};
+  const frozenCapital = management.frozen_capital || {};
+  const zeroProfitProducts = management.zero_profit_products || { count: 0, items: [] };
+  const returnValueLabel = returns.value_complete && returns.priced_returned_units > 0
+    ? money(returns.value_estimate_uzs)
+    : "—";
   const averageMargin = summary.revenue_uzs > 0 ? (summary.seller_profit_margin_percent ?? 0) : 0;
 
   return <div className="page-stack">
     <PageHeader title="Foyda tahlili" description="Uzum finance buyurtmalaridan hisoblangan mahsulot darajasidagi foyda." action="Yangilash" busy={status === "loading"} onAction={() => load()}/>
     {status === "not_configured" && <ConnectionPanel/>}
     <StateError error={error} onRetry={() => load()}/>
-    {status === "ready" && <div className="metric-grid metric-grid">
+    {status === "ready" && <div className="metric-grid profit-insights-kpi-grid">
       <Kpi label="Sotuvchi foydasi" value={money(summary.seller_profit_uzs)} hint="Uzum sellerProfit" icon={TrendingUp}/>
       <Kpi label="O‘rtacha marja" value={number(averageMargin) + "%"} hint="Foyda / sof tushum" icon={Activity} tone="green"/>
       <Kpi label="Xarid tannarxi" value={money(summary.purchase_cost_estimate_uzs)} hint="Uzum purchasePrice maydoni" icon={Wallet} tone="violet"/>
       <Kpi label="Komissiya + logistika" value={money((summary.commission_uzs || 0) + (summary.logistics_uzs || 0))} hint="Finance order yozuvlari" icon={Boxes} tone="amber"/>
+      <Kpi label="Qaytarish summasi" value={returnValueLabel} hint={number(returns.returned_units) + " dona qaytgan"} icon={RefreshCw} tone="amber"/>
+      <Kpi label="Nol / zararli foyda" value={number(zeroProfitProducts.count)} hint="Sof sotuvda foydasi ≤ 0 SKU" icon={AlertTriangle} tone="red"/>
+      <Kpi label="Muzlagan kapital" value={frozenCapital.available ? money(frozenCapital.estimate_uzs) : "—"} hint={frozenCapital.complete ? "Tannarx to‘liq" : number(frozenCapital.missing_cost_stock_skus) + " ta SKU tannarxi yetishmaydi"} icon={Wallet} tone="violet"/>
     </div>}
+    {status === "ready" && <section className="panel management-insights-panel">
+      <div className="panel-heading"><div><h2>Qaytarishlar va muzlagan kapital</h2><p>Tanlangan davr va so‘nggi ombor snapshoti asosida</p></div></div>
+      <div className="management-insights-grid">
+        <article className="management-insight-card">
+          <b>Qaytarilgan mahsulotlar</b>
+          <strong>{number(returns.returned_units)} dona</strong>
+          <span>{returnValueLabel === "—" ? "Qaytarish narxi qayta sinxronizatsiyadan so‘ng to‘liq chiqadi" : "Hisobiy qaytarish qiymati: " + returnValueLabel}</span>
+          {number(returns.unpriced_returned_units) !== "0" && <small>{number(returns.unpriced_returned_units)} dona narxi aniqlanmagan</small>}
+        </article>
+        <article className="management-insight-card">
+          <b>Muzlagan kapital · FBO</b>
+          <strong>{frozenCapital.available ? money(frozenCapital.fbo_estimate_uzs) : "—"}</strong>
+          <span>Uzum omboridagi qoldiq × ma’lum tannarx</span>
+        </article>
+        <article className="management-insight-card">
+          <b>Muzlagan kapital · FBS</b>
+          <strong>{frozenCapital.available ? money(frozenCapital.fbs_estimate_uzs) : "—"}</strong>
+          <span>Sotuvchi omboridagi qoldiq × ma’lum tannarx</span>
+        </article>
+      </div>
+      {frozenCapital.available && !frozenCapital.complete && <div className="management-insight-warning"><AlertTriangle size={15}/> {number(frozenCapital.missing_cost_stock_skus)} ta ombordagi SKU tannarxi topilmadi ({number(frozenCapital.unpriced_stock_units)} dona). Kapital summasi qisman hisoblangan.</div>}
+      {frozenCapital.finance_cost_fallback_skus > 0 && <small className="management-insight-note">{number(frozenCapital.finance_cost_fallback_skus)} ta SKU tannarxi mahsulot snapshotida yo‘q edi; oxirgi finance purchasePrice qiymatidan foydalanildi. Bu hisobiy baho.</small>}
+    </section>}
+    {status === "ready" && <section className="panel data-panel">
+      <div className="panel-toolbar"><div className="panel-toolbar-title"><h2>Nol foydali yoki zararli mahsulotlar</h2><span>{number(zeroProfitProducts.count)} ta mahsulot</span></div></div>
+      <RecordTable columns={[
+        {key:"title",label:"Mahsulot"},
+        {key:"sold_units",label:"Sof dona",render:(v)=>number(v)},
+        {key:"revenue_uzs",label:"Tushum",render:(v)=>money(v)},
+        {key:"seller_profit_uzs",label:"Sotuvchi foydasi",render:(v)=>money(v)},
+        {key:"kind",label:"Tashxis",render:(v)=><StatusTag value={v === "loss" ? "Zarar" : "Foyda 0"}/>}
+      ]} rows={zeroProfitProducts.items || []} emptyText="Tanlangan davrda foydasi nol yoki manfiy bo‘lgan sotilgan mahsulot aniqlanmadi."/>
+    </section>}
+    {status === "ready" && <section className="panel data-panel">
+      <div className="panel-toolbar"><div className="panel-toolbar-title"><h2>Eng ko‘p qaytarilgan mahsulotlar</h2><span>{number(returns.returned_units)} dona qaytgan</span></div></div>
+      <RecordTable columns={[
+        {key:"title",label:"Mahsulot"},
+        {key:"returned_units",label:"Qaytarilgan dona",render:(v)=>number(v)},
+        {key:"value_estimate_uzs",label:"Hisobiy qiymat",render:(v)=>v > 0 ? money(v) : "Narx kutilmoqda"}
+      ]} rows={returns.products || []} emptyText="Tanlangan davrda qaytarilgan mahsulot yo‘q."/>
+      <div className="table-footer"><span>Qiymat sellPrice × amountReturns asosida hisoblanadi.</span><span>To‘liq summa uchun moliyaviy yozuvlarni yangilang.</span></div>
+    </section>}
+    {(mode === "overview" || mode === "expenses") && status === "ready" && <section className="panel finance-breakdown-panel">
+      <div className="panel-heading"><div><h2>Xarajatlar tarkibi</h2><p>Tasdiqlangan OUTCOME to‘lovlari bo‘yicha guruhlangan</p></div><span className="analytics-data-tag">API birligi</span></div>
+      {expenseBreakdown.length ? <div className="finance-breakdown-list">
+        {expenseBreakdown.map((item) => <div className="finance-breakdown-row" key={item.category}>
+          <div className="finance-breakdown-label"><b>{item.category}</b><span>{number(item.payment_count)} ta to‘lov</span><strong>{number(item.total_api_units)} API birligi</strong></div>
+          <div className="finance-breakdown-track"><i style={{width:(Number(item.total_api_units || 0)/maxExpenseTotal*100)+"%"}}/></div>
+        </div>)}
+      </div> : <div className="empty-state">Tanlangan davrda tasdiqlangan xarajatlar topilmadi.</div>}
+      <small className="management-insight-note">Uzum OpenAPI paymentPrice valyutasini ko‘rsatmaydi. Shu sabab summalar UZS deb belgilanmaydi.</small>
+    </section>}
     <section className="panel data-panel">
       <div className="panel-toolbar"><div className="panel-toolbar-title"><h2>Mahsulotlar bo‘yicha foyda</h2><span>{products.length} ta mahsulot</span></div><button className="outline-button" onClick={() => analyticsApi.exportCsv("orders", range)} disabled={status !== "ready"}><ArrowDownToLine size={14}/>Buyurtmalar CSV</button></div>
       <RecordTable columns={[
@@ -358,6 +453,14 @@ export function LiveDashboardHome() {
   const summary = payload?.summary || {};
   const trend = payload?.trend || [];
   const products = payload?.top_products || [];
+  const fulfillment = payload?.fulfillment || null;
+  const management = payload?.management_insights || {};
+  const returns = management.returns || {};
+  const frozenCapital = management.frozen_capital || {};
+  const zeroProfitProducts = management.zero_profit_products || { count: 0, items: [] };
+  const returnValueLabel = returns.value_complete && returns.priced_returned_units > 0
+    ? money(returns.value_estimate_uzs)
+    : "—";
   const buildLegacyChannelAlerts = (field) => (payload?.stock_alerts || []).map((item) => {
     const stock = Number(item[field] || 0);
     const dailySales = Number(item.average_daily_sales || 0);
@@ -415,6 +518,46 @@ export function LiveDashboardHome() {
         <p className="dashboard-stock-note">* Kunlik sotuv Uzum API bergan umumiy o‘rtacha ko‘rsatkich; kun qamrovi har bir ombor bo‘yicha alohida taxmin qilinadi.</p>
       </section>
     </div>
+    <section className="panel fulfillment-panel">
+  <div className="panel-heading"><div><h2>Yetkazish va pul holati</h2><p>FBO ta’minoti, FBS buyurtmalari va moliyaviy holatlar</p></div><span className="analytics-data-tag">Uzum Seller API</span></div>
+  {!fulfillment && <div className="fulfillment-empty">Bu ko‘rsatkichlar uchun yangi backend versiyasi va yangi sinxronizatsiya kerak.</div>}
+  {fulfillment && <div className="fulfillment-grid">
+    <article className="fulfillment-card">
+      <div className="fulfillment-card-heading"><b>FBO · Uzum omboriga ta’minot</b><span>{fulfillment.fbo?.available ? number(fulfillment.fbo.invoice_count) + " nakladnoy" : "Sinxronlanmagan"}</span></div>
+      {fulfillment.fbo?.available ? <>
+        <div className="fulfillment-main-metric"><strong>{number(fulfillment.fbo.in_delivery_invoices)}</strong><span>Yetkazilmoqda / qabul kutilmoqda</span></div>
+        <div className="fulfillment-stat-row"><span>Qabul qilingan nakladnoy</span><b>{number(fulfillment.fbo.accepted_invoices)}</b></div>
+        <div className="fulfillment-stat-row"><span>Bekor qilingan</span><b>{number(fulfillment.fbo.cancelled_invoices)}</b></div>
+        <div className="fulfillment-stat-row"><span>Qabul qilingan tovar</span><b>{number(fulfillment.fbo.items_accepted)} / {number(fulfillment.fbo.items_to_stock)} dona</b></div>
+        <div className="fulfillment-stat-row"><span>Qabul kutilayotgan tovar</span><b>{number(fulfillment.fbo.items_pending_acceptance)} dona</b></div>
+      </> : <div className="fulfillment-empty compact">FBO ta’minot nakladnoylari hali olinmagan. Sinxronizatsiyani bajaring.</div>}
+      <small className="fulfillment-footnote">Bu FBO ta’minotining Uzum omboriga qabul qilinish holati; xaridor buyurtmasining yetkazish statusi emas.</small>
+    </article>
+    <article className="fulfillment-card">
+      <div className="fulfillment-card-heading"><b>FBS · Xaridor buyurtmalari</b><span>{fulfillment.fbs?.available ? number(fulfillment.fbs.orders_total) + " buyurtma" : "Sinxronlanmagan"}</span></div>
+      {fulfillment.fbs?.available ? <>
+        <div className="fulfillment-main-metric"><strong>{number(fulfillment.fbs.delivering)}</strong><span>Yetkazishda</span></div>
+        <div className="fulfillment-stat-row"><span>Topshirish / olish punktida</span><b>{number(fulfillment.fbs.at_customer_pickup_point)}</b></div>
+        <div className="fulfillment-stat-row"><span>Yetkazilgan</span><b>{number(fulfillment.fbs.delivered)}</b></div>
+        <div className="fulfillment-stat-row"><span>Yakunlangan</span><b>{number(fulfillment.fbs.completed)}</b></div>
+        <div className="fulfillment-stat-row"><span>Yig‘ilmoqda / topshirishga tayyor</span><b>{number(fulfillment.fbs.packing + fulfillment.fbs.pending_delivery)}</b></div>
+        <div className="fulfillment-stat-row"><span>Qaytgan / bekor qilingan</span><b>{number(fulfillment.fbs.returned + fulfillment.fbs.cancelled)}</b></div>
+      </> : <div className="fulfillment-empty compact">FBS buyurtmalari hali olinmagan yoki bu do‘konda FBS buyurtmasi yo‘q.</div>}
+      <small className="fulfillment-footnote">Olish punktida — Uzum API’dagi DELIVERED_TO_CUSTOMER_DELIVERY_POINT statusi.</small>
+    </article>
+    <article className="fulfillment-card">
+      <div className="fulfillment-card-heading"><b>Pul holati · barcha sxemalar</b><span>{fulfillment.payments?.available ? "Finance" : "Ma’lumot yo‘q"}</span></div>
+      {fulfillment.payments?.available ? <>
+        <div className="fulfillment-main-metric"><strong>{number(fulfillment.payments.ready_to_withdraw_orders)}</strong><span>Puli yechishga tayyor buyurtma</span></div>
+        <div className="fulfillment-stat-row"><span>Tayyor foyda</span><b>{money(fulfillment.payments.ready_to_withdraw_profit_uzs)}</b></div>
+        <div className="fulfillment-stat-row"><span>Qayta ishlanmoqda</span><b>{number(fulfillment.payments.processing_orders)} ta · {money(fulfillment.payments.processing_profit_uzs)}</b></div>
+        <div className="fulfillment-stat-row"><span>Puli chiqarilgan</span><b>{number(fulfillment.payments.withdrawn_orders)} ta</b></div>
+        <div className="fulfillment-stat-row"><span>Chiqarilgan foyda</span><b>{money(fulfillment.payments.withdrawn_profit_uzs)}</b></div>
+      </> : <div className="fulfillment-empty compact">Moliyaviy buyurtmalar sinxronlanmagan.</div>}
+      <small className="fulfillment-footnote">Uzum finance order-item API sxema maydonini bermaydi. Shu sabab pul ko‘rsatkichlari FBO/FBS bo‘yicha ajratilmaydi, jami ko‘rsatiladi.</small>
+    </article>
+  </div>}
+</section>
     <section className="panel"><div className="panel-heading"><div><h2>Eng daromadli mahsulotlar</h2><p>Tanlangan davrdagi finance order yozuvlari</p></div><Link className="subtle-link" to="/dashboard/finance/profit">Foyda tahlili →</Link></div>
       <RecordTable columns={[{key:"title",label:"Mahsulot"},{key:"sold_units",label:"Sof dona",render:(v)=>number(v)},{key:"revenue_uzs",label:"Tushum",render:(v)=>money(v)},{key:"seller_profit_uzs",label:"Sotuvchi foydasi",render:(v)=>money(v)}]} rows={products.slice(0,8)} emptyText="Top mahsulotlar hali yo‘q"/>
     </section>

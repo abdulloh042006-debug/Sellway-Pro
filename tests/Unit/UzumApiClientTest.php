@@ -180,4 +180,40 @@ class UzumApiClientTest extends TestCase
 
         Http::assertSentCount(1);
     }
-}
+
+    public function test_fulfillment_resources_use_read_only_documented_endpoints(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake([
+            UzumApiClient::BASE_URL.'/*' => Http::response(['payload' => ['orders' => [], 'totalAmount' => 0]], 200),
+        ]);
+
+        $client = new UzumApiClient('read-only-uzum-api-token-123456789');
+        $fromMs = 1796428800000;
+        $toMs = 1796515200000;
+        $client->page('fbs_orders', '12345', 0, 50, $fromMs, $toMs);
+        $client->page('fbo_invoices', '12345', 2, 25);
+
+        Http::assertSentCount(2);
+        Http::assertSent(function (ClientRequest $request) use ($fromMs, $toMs): bool {
+            $parts = parse_url($request->url());
+            parse_str($parts['query'] ?? '', $query);
+
+            return str_ends_with($parts['path'] ?? '', '/v2/fbs/orders')
+                && ($query['shopIds'] ?? null) === '12345'
+                && ($query['scheme'] ?? null) === 'FBS'
+                && ! array_key_exists('status', $query)
+                && ($query['dateFrom'] ?? null) === (string) intdiv($fromMs, 1000)
+                && ($query['dateTo'] ?? null) === (string) intdiv($toMs, 1000)
+                && $request->hasHeader('Authorization', 'read-only-uzum-api-token-123456789');
+        });
+        Http::assertSent(function (ClientRequest $request): bool {
+            $parts = parse_url($request->url());
+            parse_str($parts['query'] ?? '', $query);
+
+            return str_ends_with($parts['path'] ?? '', '/v1/shop/12345/invoice')
+                && ($query['page'] ?? null) === '2'
+                && ($query['size'] ?? null) === '25'
+                && $request->hasHeader('Authorization', 'read-only-uzum-api-token-123456789');
+        });
+    }}

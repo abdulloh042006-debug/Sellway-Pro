@@ -62,4 +62,22 @@ class UzumPageInspectorTest extends TestCase
 
         $this->assertSame(['item_count' => null, 'has_more' => null], $result);
     }
-}
+
+    public function test_fbs_orders_and_fbo_invoices_use_their_documented_collection_shapes(): void
+    {
+        $inspector = new UzumPageInspector;
+
+        $fbs = $inspector->inspect('fbs_orders', [
+            'payload' => [
+                'orders' => [['id' => 1], ['id' => 2]],
+                'totalAmount' => 60,
+            ],
+        ], 0, 20);
+
+        $fbo = $inspector->inspect('fbo_invoices', [
+            ['id' => 10], ['id' => 11],
+        ], 0, 20);
+
+        $this->assertSame(['item_count' => 2, 'has_more' => true], $fbs);
+        $this->assertSame(['item_count' => 2, 'has_more' => false], $fbo);
+    }}

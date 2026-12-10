@@ -9,6 +9,8 @@ use App\Models\WorkspaceAiConsent;
 use App\Models\WorkspaceSubscription;
 use App\Services\Analytics\AnalyticsDashboardService;
 use App\Services\Analytics\GeminiAnalyticsService;
+use App\Services\Analytics\FulfillmentSummaryService;
+use App\Services\Analytics\MarketplaceManagementInsights;
 use App\Services\Exports\CsvFormulaGuard;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
@@ -19,17 +21,21 @@ use Throwable;
 
 class AnalyticsController extends Controller
 {
-    public function overview(Request $request, AnalyticsDashboardService $analytics)
-    {
+    public function overview(
+        Request $request,
+        AnalyticsDashboardService $analytics,
+        FulfillmentSummaryService $fulfillment,
+        MarketplaceManagementInsights $managementInsights,
+    ) {
         $workspace = $request->attributes->get('currentWorkspace');
         [$from, $to] = $this->period($request);
         $connectionId = $this->connectionId($request);
+        $data = $analytics->overview($workspace, $from, $to, $connectionId);
+        $data['fulfillment'] = $fulfillment->summary($workspace, $from, $to, $connectionId);
+        $data['management_insights'] = $managementInsights->summarize($workspace, $from, $to, $connectionId);
 
-        return response()->json([
-            'data' => $analytics->overview($workspace, $from, $to, $connectionId),
-        ]);
+        return response()->json(['data' => $data]);
     }
-
     public function products(Request $request, AnalyticsDashboardService $analytics)
     {
         $workspace = $request->attributes->get('currentWorkspace');

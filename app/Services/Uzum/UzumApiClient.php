@@ -34,7 +34,7 @@ class UzumApiClient
     public function page(string $resource, string $shopId, int $page = 0, int $size = 50, ?int $dateFromMs = null, ?int $dateToMs = null): array
     {
         abort_unless($page >= 0, 422, 'Page must be zero or greater.');
-        $maxSize = $resource === 'stocks' ? 100 : ($resource === 'orders' ? 50 : 100);
+        $maxSize = $resource === 'stocks' ? 100 : (in_array($resource, ['orders', 'fbs_orders'], true) ? 50 : 100);
         abort_unless($size >= 1 && $size <= $maxSize, 422, "Page size must be between 1 and {$maxSize}.");
 
         $pagination = ['page' => $page, 'size' => $size];
@@ -46,6 +46,11 @@ class UzumApiClient
                 'shopIds' => $this->shopIds($shopId),
                 'status' => 'CREATED',
             ] + $this->dateRangeSeconds($dateFromMs, $dateToMs)),
+            'fbs_orders' => $this->get('/v2/fbs/orders', $pagination + [
+                'shopIds' => $this->shopIds($shopId),
+                'scheme' => 'FBS',
+            ] + $this->dateRangeSeconds($dateFromMs, $dateToMs)),
+            'fbo_invoices' => $this->get('/v1/shop/'.rawurlencode($shopId).'/invoice', $pagination),
             'finance_orders' => $this->get('/v1/finance/orders', $pagination + [
                 'shopIds' => $this->shopIds($shopId),
             ] + $this->dateRange($dateFromMs, $dateToMs)),

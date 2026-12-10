@@ -95,6 +95,15 @@ export function AnalyticsPage() {
   const trend = payload?.trend || [];
   const topProducts = payload?.top_products || [];
   const abcXyz = payload?.abc_xyz || [];
+  const abcGroups = ["A", "B", "C"].map((group) => {
+    const items = abcXyz.filter((item) => item.abc === group);
+    return {
+      group,
+      count: items.length,
+      share: items.reduce((total, item) => total + Number(item.revenue_share_percent || 0), 0),
+      revenue: items.reduce((total, item) => total + Number(item.revenue_uzs || 0), 0)
+    };
+  });
   const categories = payload?.categories || [];
   const buildLegacyChannelAlerts = (field) => (payload?.stock_alerts || []).map((item) => {
     const stock = Number(item[field] || 0);
@@ -226,7 +235,12 @@ export function AnalyticsPage() {
     <div className="analytics-two-col">
       <section className="panel">
         <div className="panel-heading"><div><h2>ABC / XYZ tahlili</h2><p>Daromad va talab barqarorligi bo‘yicha guruhlash</p></div><BarChart3 size={18}/></div>
-        {connected && abcXyz.length ? <div className="table-wrap"><table><thead><tr><th>Mahsulot</th><th>ABC</th><th>XYZ</th><th>Tushum ulushi</th></tr></thead><tbody>{abcXyz.slice(0,8).map(item=><tr key={item.product_id}><td>{item.title}</td><td><b>{item.abc}</b></td><td>{item.xyz}</td><td>{item.revenue_share_percent}%</td></tr>)}</tbody></table></div> : <EmptyPanel icon={BarChart3} title="ABC / XYZ ma’lumoti kutilmoqda" detail="Sotuvlar tarixi yig‘ilgach tahlil avtomatik shakllanadi."/>}
+        {connected && abcXyz.length ? <><div className="analytics-abc-summary">
+          {abcGroups.map((item) => <article className={"analytics-abc-card abc-" + item.group.toLowerCase()} key={item.group}>
+            <span>{item.group} guruhi</span><strong>{number(item.share.toFixed(1))}%</strong><small>{number(item.count)} ta SKU · {money(item.revenue)}</small>
+          </article>)}
+        </div>
+        <div className="table-wrap"><table><thead><tr><th>Mahsulot</th><th>ABC</th><th>XYZ</th><th>Tushum ulushi</th></tr></thead><tbody>{abcXyz.slice(0,8).map(item=><tr key={item.product_id}><td>{item.title}</td><td><b>{item.abc}</b></td><td>{item.xyz}</td><td>{item.revenue_share_percent}%</td></tr>)}</tbody></table></div></> : <EmptyPanel icon={BarChart3} title="ABC / XYZ ma’lumoti kutilmoqda" detail="Sotuvlar tarixi yig‘ilgach tahlil avtomatik shakllanadi."/>}
       </section>
       <section className="panel">
         <div className="panel-heading"><div><h2>Kategoriya kesimida</h2><p>Mahsulot guruhlari bo‘yicha aylanma</p></div><Store size={18}/></div>
