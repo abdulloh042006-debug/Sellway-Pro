@@ -783,7 +783,7 @@ class AnalyticsApiTest extends TestCase
                 'sellerSkuCode' => 'sku-code',
                 'productTitle' => 'Normalized product',
                 'skuTitle' => 'Black / L',
-                'sellerPrice' => 85000,
+                'sellPrice' => 85000,
                 'amount' => 2,
                 'amountReturns' => 1,
                 'commission' => 10000,

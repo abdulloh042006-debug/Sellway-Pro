@@ -61,7 +61,7 @@ class UzumAnalyticsNormalizer
                     'quantity' => $this->integer($item['amount'] ?? 0),
                     'returned_quantity' => $this->integer($item['amountReturns'] ?? 0),
                     'cancelled_quantity' => $this->integer($item['cancelled'] ?? 0),
-                    'seller_price' => $this->integer($item['sellerPrice'] ?? 0),
+                    'seller_price' => $this->integer($item['sellPrice'] ?? $item['sellerPrice'] ?? 0),
                     'commission' => $this->integer($item['commission'] ?? 0),
                     'seller_profit' => $this->integer($item['sellerProfit'] ?? 0),
                     'purchase_price' => $this->integer($item['purchasePrice'] ?? 0),
