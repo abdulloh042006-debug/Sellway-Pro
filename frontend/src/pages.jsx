@@ -376,7 +376,13 @@ function UzumConnectModal({ onClose, onConnected }) {
       await onConnected();
       onClose();
     } catch (err) {
-      setError(err.message || "Uzum do‘konini ulab bo‘lmadi.");
+      if (err.status === 429) {
+        const waitSeconds = err.retryAfterSeconds || 60;
+        setRateLimitUntil(Date.now() + waitSeconds * 1000);
+        setError("Ulash urinishlari limiti vaqtincha tugadi. Yana urinish uchun " + waitSeconds + " soniya kuting.");
+      } else {
+        setError(err.message || "Uzum ulash bajarilmadi.");
+      }
     } finally {
       setBusy(false);
     }
@@ -405,7 +411,7 @@ function UzumConnectModal({ onClose, onConnected }) {
             </label>
             <div className="modal-actions">
               <button type="button" className="secondary-button" onClick={() => { setDiscovered(false); setShops([]); setShopId(""); }}>Ortga</button>
-              <button className="primary-button" type="submit" disabled={busy || !shopId || !connectionName.trim()}>{busy ? "Ulanmoqda..." : "Do‘konni ulash"}</button>
+              <button className="primary-button" type="submit" disabled={busy || rateLimitRemaining > 0 || !shopId || !connectionName.trim()}>{busy ? "Ulanmoqda..." : rateLimitRemaining > 0 ? "Kuting: " + rateLimitRemaining + " s" : "Ulashni yakunlash"}</button>
             </div>
           </>}
       {error && <div className="auth-feedback" role="alert">{error}</div>}
