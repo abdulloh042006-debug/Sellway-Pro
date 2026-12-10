@@ -373,8 +373,27 @@ export function LiveDashboardHome() {
       <section className="panel sales-panel"><div className="panel-heading"><div><h2>Savdo dinamikasi</h2><p>{range.from} — {range.to}</p></div><span className="analytics-data-tag">Uzum finance</span></div>
         {trend.length ? <div className="main-chart"><ResponsiveContainer width="100%" height="100%"><AreaChart data={trend}><defs><linearGradient id="liveSalesFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#5278ed" stopOpacity={0.2}/><stop offset="100%" stopColor="#5278ed" stopOpacity={0.01}/></linearGradient></defs><CartesianGrid stroke="#edf0f5" vertical={false}/><XAxis dataKey="date" tickFormatter={(v)=>String(v).slice(5)} axisLine={false} tickLine={false}/><YAxis tickFormatter={(v)=>Math.round(v/1000000)+"m"} axisLine={false} tickLine={false}/><Tooltip formatter={(v)=>money(v)}/><Area dataKey="revenue_uzs" name="Sof tushum" stroke="#5278ed" fill="url(#liveSalesFill)"/><Area dataKey="seller_profit_uzs" name="Sotuvchi foydasi" stroke="#2ca77a" fill="transparent"/></AreaChart></ResponsiveContainer></div> : <div className="empty-state"><BarChart3 size={22}/><b>Trend ma’lumoti kutilmoqda</b><span>Finance order sync amalga oshgach grafik paydo bo‘ladi.</span></div>}
       </section>
-      <section className="panel"><div className="panel-heading"><div><h2>Ombor ogohlantirishlari</h2><p>Qoldiq va kunlik sotuv</p></div><span className="alert-count">{alerts.length}</span></div>
-        {alerts.slice(0,6).map((item)=><div className="analytics-stock-row" key={item.product_id+"-"+item.sku_id}><div><b>{item.product_title || item.sku_title}</b><small>{number(item.stock)} dona · {number(item.average_daily_sales)} dona/kun</small></div><span className={item.status === "out_of_stock" ? "critical" : "warning"}>{item.status === "out_of_stock" ? "Tugagan" : number(item.days_cover)+" kun"}</span></div>)}
+      <section className="panel dashboard-stock-panel">
+        <div className="panel-heading">
+          <div><h2>Ombor ogohlantirishlari</h2><p>Qoldiq va kunlik sotuv</p></div>
+          <span className="alert-count">{alerts.length}</span>
+        </div>
+        <div className="dashboard-stock-list">
+          {alerts.slice(0,6).map((item)=>(
+            <div className="dashboard-stock-row" key={item.product_id+"-"+item.sku_id}>
+              <div className="dashboard-stock-copy">
+                <b title={item.product_title || item.sku_title}>{item.product_title || item.sku_title}</b>
+                <div className="dashboard-stock-metrics">
+                  <span><small>Qoldiq</small><strong>{number(item.stock)} dona</strong></span>
+                  <span><small>Kunlik sotuv</small><strong>{number(item.average_daily_sales)} dona</strong></span>
+                </div>
+              </div>
+              <span className={`dashboard-stock-status ${item.status === "out_of_stock" ? "critical" : "warning"}`}>
+                <i />{item.status === "out_of_stock" ? "Tugagan" : number(item.days_cover)+" kun"}
+              </span>
+            </div>
+          ))}
+        </div>
         {alerts.length === 0 && <div className="empty-state"><Boxes size={22}/><b>Tanlangan snapshotda xavf aniqlanmadi</b></div>}
       </section>
     </div>
