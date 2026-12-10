@@ -118,10 +118,10 @@ export function LiveProductsPage() {
     <PageHeader title="Mahsulotlar" description="Uzum’dan olingan real SKU snapshotlari, narx va qoldiq." action="Yangilash" busy={status === "loading"} onAction={() => load()}/>
     {status === "not_configured" && <ConnectionPanel/>}
     <StateError error={error} onRetry={() => load()}/>
-    {status === "ready" && <div className="metric-grid">
+    {status === "ready" && <div className="metric-grid metric-grid">
       <Kpi label="Mahsulotlar" value={number(summary?.products)} hint="Oxirgi Uzum snapshotlari" icon={Package}/>
-      <Kpi label="Faol ombor qoldig‘i" value={number(summary?.active_stock)} hint="Uzum quantityActive" icon={Boxes} tone="green"/>
-      <Kpi label="FBS qoldig‘i" value={number(summary?.fbs_stock)} hint="Uzum quantityFbs" icon={Boxes} tone="violet"/>
+      <Kpi label="FBO qoldiq" value={number(summary?.active_stock)} hint="Uzum ombori · quantityActive" icon={Boxes} tone="green"/>
+      <Kpi label="FBS qoldig‘i" value={number(summary?.fbs_stock)} hint="Sotuvchi ombori · quantityFbs" icon={Boxes} tone="violet"/>
       <Kpi label="Sof foyda" value={money(summary?.seller_profit_uzs)} hint="Tanlangan davr · finance yozuvlari" icon={TrendingUp} tone="amber"/>
     </div>}
     <section className="panel data-panel">
@@ -134,7 +134,7 @@ export function LiveProductsPage() {
         {key:"product_title",label:"Mahsulot"},{key:"sku_title",label:"SKU"},{key:"category",label:"Kategoriya"},
         {key:"price",label:"Narx (UZS)",render:(v)=>number(v)},
         {key:"purchase_price",label:"Xarid narxi (UZS)",render:(v)=>v == null ? "—" : number(v)},
-        {key:"quantity_active",label:"Faol qoldiq",render:(v)=>number(v)},
+        {key:"quantity_active",label:"FBO qoldiq",render:(v)=>number(v)},
         {key:"quantity_fbs",label:"FBS qoldiq",render:(v)=>number(v)},
         {key:"average_daily_sales",label:"Kunlik o‘rtacha",render:(v)=>number(v)},
         {key:"turnover",label:"API aylanmasi",render:(v)=>number(v)}
@@ -183,7 +183,7 @@ export function LiveOrdersPage() {
     {status === "not_configured" && <ConnectionPanel/>}
     <StateError error={error} onRetry={() => load()}/>
     <section className="panel security-note"><Activity size={19}/><div><b>Ma’lumot manbasi haqida</b><p>Bu ro‘yxat Uzum Seller finance order-item yozuvlaridan tuziladi. U yetkazib berish navbati yoki buyurtmani o‘zgartirish endpointi emas; status va miqdorlar faqat manbadan o‘qiladi.</p></div></section>
-    {status === "ready" && <div className="metric-grid">
+    {status === "ready" && <div className="metric-grid metric-grid">
       <Kpi label="Buyurtmalar" value={number(summary?.orders)} hint={period + " · tanlangan davr"} icon={Package}/>
       <Kpi label="Sof sotilgan dona" value={number(summary?.sold_units)} hint={number(summary?.returned_units) + " dona qaytgan"} icon={Boxes} tone="green"/>
       <Kpi label="Tushum" value={money(summary?.revenue_uzs)} hint="Seller price × sof miqdor" icon={Wallet} tone="violet"/>
@@ -246,7 +246,7 @@ export function LiveFinancePage({ mode = "overview" }) {
     {status === "not_configured" && <ConnectionPanel/>}
     <StateError error={error} onRetry={() => load()}/>
     <section className="panel security-note"><Wallet size={19}/><div><b>To‘lov summasi haqida muhim izoh</b><p>Uzum finance paymentPrice maydoni uchun API sxemasida valyuta birligi aniq ko‘rsatilmagan. Shu sabab bu jadvaldagi to‘lov summalari “API birligi” sifatida beriladi; ularni so‘m deb talqin qilmang. Buyurtma tushumi va sellerProfit alohida UZS qiymatlaridir.</p></div></section>
-    {status === "ready" && <div className="metric-grid">
+    {status === "ready" && <div className="metric-grid metric-grid">
       {mode === "overview" ? <>
         <Kpi label="Sof tushum" value={money(summary?.summary?.revenue_uzs)} hint="Finance order yozuvlaridan" icon={TrendingUp}/>
         <Kpi label="Sotuvchi foydasi" value={money(summary?.summary?.seller_profit_uzs)} hint="Uzum sellerProfit" icon={Wallet} tone="green"/>
@@ -306,7 +306,7 @@ export function LiveProfitPage() {
     <PageHeader title="Foyda tahlili" description="Uzum finance buyurtmalaridan hisoblangan mahsulot darajasidagi foyda." action="Yangilash" busy={status === "loading"} onAction={() => load()}/>
     {status === "not_configured" && <ConnectionPanel/>}
     <StateError error={error} onRetry={() => load()}/>
-    {status === "ready" && <div className="metric-grid">
+    {status === "ready" && <div className="metric-grid metric-grid">
       <Kpi label="Sotuvchi foydasi" value={money(summary.seller_profit_uzs)} hint="Uzum sellerProfit" icon={TrendingUp}/>
       <Kpi label="O‘rtacha marja" value={number(averageMargin) + "%"} hint="Foyda / sof tushum" icon={Activity} tone="green"/>
       <Kpi label="Xarid tannarxi" value={money(summary.purchase_cost_estimate_uzs)} hint="Uzum purchasePrice maydoni" icon={Wallet} tone="violet"/>
@@ -358,43 +358,61 @@ export function LiveDashboardHome() {
   const summary = payload?.summary || {};
   const trend = payload?.trend || [];
   const products = payload?.top_products || [];
-  const alerts = payload?.stock_alerts || [];
+  const buildLegacyChannelAlerts = (field) => (payload?.stock_alerts || []).map((item) => {
+    const stock = Number(item[field] || 0);
+    const dailySales = Number(item.average_daily_sales || 0);
+    const daysCover = dailySales > 0 ? Math.round((stock / dailySales) * 10) / 10 : null;
+    return { ...item, stock, days_cover: daysCover, status: stock === 0 ? "out_of_stock" : daysCover !== null && daysCover <= 7 ? "low_stock" : "healthy" };
+  }).filter((item) => item.status !== "healthy");
+  const fboAlerts = payload?.stock_alerts_fbo ?? buildLegacyChannelAlerts("quantity_active");
+  const fbsAlerts = payload?.stock_alerts_fbs ?? buildLegacyChannelAlerts("quantity_fbs");
 
   return <div className="page-stack">
     <PageHeader title="Xush kelibsiz, sotuvchi 👋" description="Uzum Seller API’dan olingan tanlangan davr ko‘rsatkichlari." action="Yangilash" busy={status === "loading"} onAction={() => load()}/>
     <StateError error={error} onRetry={() => load()}/>
-    {status === "ready" && <div className="metric-grid">
+    {status === "ready" && <div className="metric-grid dashboard-metric-grid">
       <Kpi label="Sof tushum" value={money(summary.revenue_uzs)} hint={number(summary.sold_units) + " dona sof sotuv"} icon={Wallet}/>
       <Kpi label="Sotuvchi foydasi" value={money(summary.seller_profit_uzs)} hint={number(summary.seller_profit_margin_percent) + "% marja" } icon={TrendingUp} tone="green"/>
       <Kpi label="Buyurtmalar" value={number(summary.orders)} hint={number(summary.returned_units) + " dona qaytgan"} icon={Package} tone="violet"/>
-      <Kpi label="Ombor qoldig‘i" value={number((summary.active_stock || 0) + (summary.fbs_stock || 0))} hint={number(summary.products) + " ta mahsulot"} icon={Boxes} tone="amber"/>
+      <Kpi label="FBO qoldiq" value={number(summary.active_stock)} hint="Uzum ombori" icon={Boxes} tone="green"/><Kpi label="FBS qoldiq" value={number(summary.fbs_stock)} hint="Sotuvchi ombori" icon={Boxes} tone="violet"/>
     </div>}
     <div className="dashboard-grid-main">
       <section className="panel sales-panel"><div className="panel-heading"><div><h2>Savdo dinamikasi</h2><p>{range.from} — {range.to}</p></div><span className="analytics-data-tag">Uzum finance</span></div>
         {trend.length ? <div className="main-chart"><ResponsiveContainer width="100%" height="100%"><AreaChart data={trend}><defs><linearGradient id="liveSalesFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#5278ed" stopOpacity={0.2}/><stop offset="100%" stopColor="#5278ed" stopOpacity={0.01}/></linearGradient></defs><CartesianGrid stroke="#edf0f5" vertical={false}/><XAxis dataKey="date" tickFormatter={(v)=>String(v).slice(5)} axisLine={false} tickLine={false}/><YAxis tickFormatter={(v)=>Math.round(v/1000000)+"m"} axisLine={false} tickLine={false}/><Tooltip formatter={(v)=>money(v)}/><Area dataKey="revenue_uzs" name="Sof tushum" stroke="#5278ed" fill="url(#liveSalesFill)"/><Area dataKey="seller_profit_uzs" name="Sotuvchi foydasi" stroke="#2ca77a" fill="transparent"/></AreaChart></ResponsiveContainer></div> : <div className="empty-state"><BarChart3 size={22}/><b>Trend ma’lumoti kutilmoqda</b><span>Finance order sync amalga oshgach grafik paydo bo‘ladi.</span></div>}
       </section>
       <section className="panel dashboard-stock-panel">
-        <div className="panel-heading">
-          <div><h2>Ombor ogohlantirishlari</h2><p>Qoldiq va kunlik sotuv</p></div>
-          <span className="alert-count">{alerts.length}</span>
-        </div>
-        <div className="dashboard-stock-list">
-          {alerts.slice(0,6).map((item)=>(
-            <div className="dashboard-stock-row" key={item.product_id+"-"+item.sku_id}>
-              <div className="dashboard-stock-copy">
-                <b title={item.product_title || item.sku_title}>{item.product_title || item.sku_title}</b>
-                <div className="dashboard-stock-metrics">
-                  <span><small>Qoldiq</small><strong>{number(item.stock)} dona</strong></span>
-                  <span><small>Kunlik sotuv</small><strong>{number(item.average_daily_sales)} dona</strong></span>
+        <div className="panel-heading"><div><h2>Ombor ogohlantirishlari</h2><p>FBO va FBS qoldiqlari alohida</p></div></div>
+        <div className="dashboard-stock-schemes">
+          <section className="dashboard-stock-scheme">
+            <div className="dashboard-stock-scheme-heading"><b>FBO · Uzum ombori</b><span>{fboAlerts.length} ta xavf</span></div>
+            <div className="dashboard-stock-list">
+              {fboAlerts.slice(0,3).map((item)=>(
+                <div className="dashboard-stock-row" key={"fbo-"+item.product_id+"-"+item.sku_id}>
+                  <div className="dashboard-stock-copy"><b title={item.product_title || item.sku_title}>{item.product_title || item.sku_title}</b>
+                    <div className="dashboard-stock-metrics"><span><small>FBO qoldiq</small><strong>{number(item.stock)} dona</strong></span><span><small>Kunlik sotuv*</small><strong>{number(item.average_daily_sales)} dona</strong></span></div>
+                  </div>
+                  <span className={`dashboard-stock-status ${item.status === "out_of_stock" ? "critical" : "warning"}`}><i />{item.status === "out_of_stock" ? "Tugagan" : number(item.days_cover)+" kun"}</span>
                 </div>
-              </div>
-              <span className={`dashboard-stock-status ${item.status === "out_of_stock" ? "critical" : "warning"}`}>
-                <i />{item.status === "out_of_stock" ? "Tugagan" : number(item.days_cover)+" kun"}
-              </span>
+              ))}
             </div>
-          ))}
+            {fboAlerts.length === 0 && <div className="dashboard-stock-empty">FBO bo‘yicha xavf aniqlanmadi.</div>}
+          </section>
+          <section className="dashboard-stock-scheme">
+            <div className="dashboard-stock-scheme-heading"><b>FBS · Sotuvchi ombori</b><span>{fbsAlerts.length} ta xavf</span></div>
+            <div className="dashboard-stock-list">
+              {fbsAlerts.slice(0,3).map((item)=>(
+                <div className="dashboard-stock-row" key={"fbs-"+item.product_id+"-"+item.sku_id}>
+                  <div className="dashboard-stock-copy"><b title={item.product_title || item.sku_title}>{item.product_title || item.sku_title}</b>
+                    <div className="dashboard-stock-metrics"><span><small>FBS qoldiq</small><strong>{number(item.stock)} dona</strong></span><span><small>Kunlik sotuv*</small><strong>{number(item.average_daily_sales)} dona</strong></span></div>
+                  </div>
+                  <span className={`dashboard-stock-status ${item.status === "out_of_stock" ? "critical" : "warning"}`}><i />{item.status === "out_of_stock" ? "Tugagan" : number(item.days_cover)+" kun"}</span>
+                </div>
+              ))}
+            </div>
+            {fbsAlerts.length === 0 && <div className="dashboard-stock-empty">FBS bo‘yicha xavf aniqlanmadi.</div>}
+          </section>
         </div>
-        {alerts.length === 0 && <div className="empty-state"><Boxes size={22}/><b>Tanlangan snapshotda xavf aniqlanmadi</b></div>}
+        <p className="dashboard-stock-note">* Kunlik sotuv Uzum API bergan umumiy o‘rtacha ko‘rsatkich; kun qamrovi har bir ombor bo‘yicha alohida taxmin qilinadi.</p>
       </section>
     </div>
     <section className="panel"><div className="panel-heading"><div><h2>Eng daromadli mahsulotlar</h2><p>Tanlangan davrdagi finance order yozuvlari</p></div><Link className="subtle-link" to="/dashboard/finance/profit">Foyda tahlili →</Link></div>

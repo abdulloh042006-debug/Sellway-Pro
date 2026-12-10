@@ -205,6 +205,10 @@ class AnalyticsApiTest extends TestCase
             ->assertJsonPath('data.stock_alerts.0.quantity_active', 4)
             ->assertJsonPath('data.stock_alerts.0.quantity_fbs', 2)
             ->assertJsonPath('data.stock_alerts.0.stock', 6)
+            ->assertJsonPath('data.stock_alerts_fbo.0.stock', 4)
+            ->assertJsonPath('data.stock_alerts_fbo.0.fbo_stock', 4)
+            ->assertJsonPath('data.stock_alerts_fbs.0.stock', 2)
+            ->assertJsonPath('data.stock_alerts_fbs.0.fbs_stock', 2)
             ->assertJsonPath('data.data_status.market_data', 'not_connected');
         $this->assertStringContainsString('does not specify the reporting period', $response->json('data.metric_notes.categories'));
     }

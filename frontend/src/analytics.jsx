@@ -96,7 +96,14 @@ export function AnalyticsPage() {
   const topProducts = payload?.top_products || [];
   const abcXyz = payload?.abc_xyz || [];
   const categories = payload?.categories || [];
-  const stockAlerts = payload?.stock_alerts || [];
+  const buildLegacyChannelAlerts = (field) => (payload?.stock_alerts || []).map((item) => {
+    const stock = Number(item[field] || 0);
+    const dailySales = Number(item.average_daily_sales || 0);
+    const daysCover = dailySales > 0 ? Math.round((stock / dailySales) * 10) / 10 : null;
+    return { ...item, stock, days_cover: daysCover, status: stock === 0 ? "out_of_stock" : daysCover !== null && daysCover <= 7 ? "low_stock" : "healthy" };
+  }).filter((item) => item.status !== "healthy");
+  const stockAlertsFbo = payload?.stock_alerts_fbo ?? buildLegacyChannelAlerts("quantity_active");
+  const stockAlertsFbs = payload?.stock_alerts_fbs ?? buildLegacyChannelAlerts("quantity_fbs");
   const marketConnected = payload?.data_status?.market_data === "available";
   const connected = status === "connected";
   const loading = status === "loading";
@@ -177,7 +184,7 @@ export function AnalyticsPage() {
       <Kpi label="Sof tushum" value={connected ? money(summary.revenue_uzs) : "—"} hint={connected ? number(summary.sold_units) + " dona sof sotuv" : "API ulangach ko‘rinadi"} icon={TrendingUp} tone="blue"/>
       <Kpi label="Sotuvchi foydasi" value={connected ? money(summary.seller_profit_uzs) : "—"} hint={connected ? (summary.seller_profit_margin_percent ?? "—") + "% marja" : "Uzum finance yozuvlari"} icon={Activity} tone="green"/>
       <Kpi label="Buyurtmalar" value={connected ? number(summary.orders) : "—"} hint={connected ? number(summary.returned_units) + " dona qaytgan" : "Tanlangan davr"} icon={Package} tone="violet"/>
-      <Kpi label="Ombor qoldig‘i" value={connected ? number((summary.active_stock || 0) + (summary.fbs_stock || 0)) : "—"} hint={connected ? number(summary.products) + " ta mahsulot/SKU" : "Oxirgi snapshot bo‘yicha"} icon={Boxes} tone="amber"/>
+      <Kpi label="FBO qoldiq" value={connected ? number(summary.active_stock) : "—"} hint="Uzum ombori" icon={Boxes} tone="green"/><Kpi label="FBS qoldiq" value={connected ? number(summary.fbs_stock) : "—"} hint="Sotuvchi ombori" icon={Boxes} tone="violet"/>
     </div>
 
     <section className="panel analytics-chart-panel">
@@ -203,8 +210,16 @@ export function AnalyticsPage() {
         {connected && topProducts.length ? <div className="analytics-product-list">{topProducts.slice(0,8).map((item,index)=><div className="analytics-product-row" key={item.product_id}><span className="analytics-rank">{index+1}</span><div><b>{item.title || item.product_id}</b><small>{number(item.sold_units)} dona sotilgan</small></div><strong>{money(item.seller_profit_uzs)}</strong></div>)}</div> : <EmptyPanel icon={Package} title="Mahsulotlar ro‘yxati tayyor emas" detail="Ulangan do‘konning real SKU ko‘rsatkichlari shu yerda ko‘rinadi."/>}
       </section>
       <section className="panel">
-        <div className="panel-heading"><div><h2>Ombor xavflari</h2><p>Qoldiq necha kunga yetishi</p></div><button className="outline-button" onClick={() => exportData("stock")} disabled={!connected || !!exporting}><ArrowDownToLine size={14}/>Eksport</button></div>
-        {connected && stockAlerts.length ? <div className="analytics-stock-list">{stockAlerts.slice(0,8).map((item)=><div className="analytics-stock-row" key={item.product_id + "-" + item.sku_id}><div><b>{item.product_title || item.sku_title}</b><small>{number(item.stock)} dona qoldi</small></div><span className={item.status === "out_of_stock" ? "critical" : "warning"}>{item.status === "out_of_stock" ? "Tugagan" : (item.days_cover ?? "—") + " kun"}</span></div>)}</div> : <EmptyPanel icon={Boxes} title="Ombor xavflari aniqlanmadi" detail="Sinxronizatsiyadan so‘ng tugayotgan SKU’lar va zaxira kunlari hisoblanadi."/>}
+        <div className="panel-heading"><div><h2>Ombor xavflari</h2><p>FBO va FBS qoldiqlari mustaqil hisoblanadi</p></div><button className="outline-button" onClick={() => exportData("stock")} disabled={!connected || !!exporting}><ArrowDownToLine size={14}/>Eksport</button></div>
+        <div className="analytics-stock-schemes">
+          <div className="analytics-stock-scheme"><div className="analytics-stock-scheme-heading"><b>FBO · Uzum ombori</b><span>{stockAlertsFbo.length} ta xavf</span></div>
+            {connected && stockAlertsFbo.length ? <div className="analytics-stock-list">{stockAlertsFbo.slice(0,6).map((item)=><div className="analytics-stock-row" key={"fbo-"+item.product_id+"-"+item.sku_id}><div><b>{item.product_title || item.sku_title}</b><small>FBO: {number(item.stock)} dona · Kunlik sotuv*: {number(item.average_daily_sales)}</small></div><span className={item.status === "out_of_stock" ? "critical" : "warning"}>{item.status === "out_of_stock" ? "Tugagan" : (item.days_cover ?? "—") + " kun"}</span></div>)}</div> : <div className="analytics-stock-scheme-empty">FBO bo‘yicha xavf aniqlanmadi.</div>}
+          </div>
+          <div className="analytics-stock-scheme"><div className="analytics-stock-scheme-heading"><b>FBS · Sotuvchi ombori</b><span>{stockAlertsFbs.length} ta xavf</span></div>
+            {connected && stockAlertsFbs.length ? <div className="analytics-stock-list">{stockAlertsFbs.slice(0,6).map((item)=><div className="analytics-stock-row" key={"fbs-"+item.product_id+"-"+item.sku_id}><div><b>{item.product_title || item.sku_title}</b><small>FBS: {number(item.stock)} dona · Kunlik sotuv*: {number(item.average_daily_sales)}</small></div><span className={item.status === "out_of_stock" ? "critical" : "warning"}>{item.status === "out_of_stock" ? "Tugagan" : (item.days_cover ?? "—") + " kun"}</span></div>)}</div> : <div className="analytics-stock-scheme-empty">FBS bo‘yicha xavf aniqlanmadi.</div>}
+          </div>
+        </div>
+        <p className="dashboard-stock-note">* Kunlik sotuv Uzum API bergan umumiy o‘rtacha ko‘rsatkich; qamrov har bir ombor qoldig‘i bo‘yicha alohida taxmin qilinadi.</p>
       </section>
     </div>
 

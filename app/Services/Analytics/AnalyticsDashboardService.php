@@ -91,35 +91,45 @@ class AnalyticsDashboardService
             ->selectRaw('COUNT(DISTINCT product_id) as products, SUM(quantity_active) as active_stock, SUM(quantity_fbs) as fbs_stock')
             ->first();
 
-        $stockAlerts = (clone $snapshotQuery)
+        $stockAlertRows = (clone $snapshotQuery)
             ->where('average_daily_sales', '>', 0)
             ->limit(500)
             ->get([
                 'product_id', 'sku_id', 'product_title', 'sku_title',
                 'quantity_active', 'quantity_fbs', 'average_daily_sales',
-            ])
-            ->map(function ($item) {
-                $stock = (int) $item->quantity_active + (int) $item->quantity_fbs;
-                $dailySales = (float) $item->average_daily_sales;
-                $daysCover = $dailySales > 0 ? round($stock / $dailySales, 1) : null;
+            ]);
 
-                return [
-                    'product_id' => (string) $item->product_id,
-                    'sku_id' => (string) $item->sku_id,
-                    'product_title' => $item->product_title,
-                    'sku_title' => $item->sku_title,
-                    'quantity_active' => (int) $item->quantity_active,
-                    'quantity_fbs' => (int) $item->quantity_fbs,
-                    'stock' => $stock,
-                    'average_daily_sales' => $dailySales,
-                    'days_cover' => $daysCover,
-                    'status' => $stock === 0 ? 'out_of_stock' : ($daysCover !== null && $daysCover <= 7 ? 'low_stock' : 'healthy'),
-                ];
-            })
-            ->filter(fn ($item) => in_array($item['status'], ['out_of_stock', 'low_stock'], true))
-            ->sortBy('days_cover')
-            ->take(20)
-            ->values();
+        $buildStockAlerts = function (callable $stockFor) use ($stockAlertRows) {
+            return $stockAlertRows
+                ->map(function ($item) use ($stockFor) {
+                    $stock = max(0, (int) $stockFor($item));
+                    $dailySales = (float) $item->average_daily_sales;
+                    $daysCover = $dailySales > 0 ? round($stock / $dailySales, 1) : null;
+
+                    return [
+                        'product_id' => (string) $item->product_id,
+                        'sku_id' => (string) $item->sku_id,
+                        'product_title' => $item->product_title,
+                        'sku_title' => $item->sku_title,
+                        'quantity_active' => (int) $item->quantity_active,
+                        'quantity_fbs' => (int) $item->quantity_fbs,
+                        'fbo_stock' => (int) $item->quantity_active,
+                        'fbs_stock' => (int) $item->quantity_fbs,
+                        'stock' => $stock,
+                        'average_daily_sales' => $dailySales,
+                        'days_cover' => $daysCover,
+                        'status' => $stock === 0 ? 'out_of_stock' : ($daysCover !== null && $daysCover <= 7 ? 'low_stock' : 'healthy'),
+                    ];
+                })
+                ->filter(fn ($item) => in_array($item['status'], ['out_of_stock', 'low_stock'], true))
+                ->sortBy('days_cover')
+                ->take(20)
+                ->values();
+        };
+
+        $stockAlerts = $buildStockAlerts(fn ($item) => (int) $item->quantity_active + (int) $item->quantity_fbs);
+        $stockAlertsFbo = $buildStockAlerts(fn ($item) => (int) $item->quantity_active);
+        $stockAlertsFbs = $buildStockAlerts(fn ($item) => (int) $item->quantity_fbs);
 
         $revenueByCategory = (clone $snapshotQuery)
             ->whereNotNull('category')
@@ -176,6 +186,8 @@ class AnalyticsDashboardService
             'abc_xyz' => $abcXyz,
             'categories' => $revenueByCategory,
             'stock_alerts' => $stockAlerts,
+            'stock_alerts_fbo' => $stockAlertsFbo,
+            'stock_alerts_fbs' => $stockAlertsFbs,
             'data_status' => [
                 'finance_orders' => $orderCount > 0 ? 'available' : 'awaiting_sync',
                 'finance_expenses' => (int) ($paymentTotals->total_count ?? 0) > 0 ? 'available' : 'awaiting_sync',
@@ -193,6 +205,8 @@ class AnalyticsDashboardService
                 'market_data' => 'Competitor and category-market estimates require a separate market-data provider',
                 'categories' => 'category turnover and sold units are provider-reported SKU totals; Uzum API schema does not specify the reporting period, so do not treat them as selected-period revenue',
                 'stock_alerts' => 'stock is the sum of Uzum quantityActive (active warehouse units) and quantityFbs (seller-fulfilled available units); both source counts are retained separately on the product snapshot',
+                'stock_alerts_fbo' => 'FBO warnings use quantityActive as units held at the Uzum warehouse; the sales-cover estimate uses the API daily-sales rate.',
+                'stock_alerts_fbs' => 'FBS warnings use quantityFbs as units held at the seller warehouse; the sales-cover estimate uses the API daily-sales rate.',
             ],
         ];
     }
