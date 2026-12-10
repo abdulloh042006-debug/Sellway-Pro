@@ -535,3 +535,13 @@ input[type=checkbox]{accent-color:#5278ed;width:13px;height:13px;cursor:pointer}
 .telegram-code-form input{height:48px;width:100%;border:1px solid #e2e8f1;border-radius:9px;padding:0 14px;text-align:center;letter-spacing:8px;font-family:Manrope,sans-serif;font-size:22px;font-weight:800;outline:0}
 .telegram-code-form input:focus{border-color:#839cf0;box-shadow:0 0 0 3px #5278ed18}
 .dark-mode .auth-security-note{background:#202536;border-color:var(--border);color:var(--muted)}
+
+.settings-duration-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.settings-payment-form .settings-duration-controls>label{display:flex;flex-direction:column;gap:7px;padding:11px 12px;border:1px solid var(--border);border-radius:9px;color:var(--text);font-size:10px;font-weight:700}
+.settings-duration-controls input[type="number"]{height:38px;width:100%;padding:0 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font:inherit;font-weight:400}
+.settings-payment-form .settings-duration-lifetime{justify-content:center;gap:8px}
+.settings-duration-lifetime input[type="checkbox"]{width:16px;height:16px;margin:0;accent-color:#398dff}
+.settings-duration-lifetime span{font-size:11px}
+.settings-duration-lifetime small,.settings-payment-selected small{color:var(--muted);font-size:10px;font-weight:500}
+@media(max-width:560px){.settings-duration-controls{grid-template-columns:1fr}}
+.dark-mode .settings-duration-controls>label{background:var(--surface);border-color:var(--border)}

@@ -12,6 +12,7 @@ class SubscriptionPaymentRequest extends Model
         'requested_by',
         'reviewed_by',
         'plan_code',
+        'duration_months',
         'amount_uzs',
         'sender_name',
         'transfer_reference',
@@ -23,6 +24,7 @@ class SubscriptionPaymentRequest extends Model
     protected function casts(): array
     {
         return [
+            'duration_months' => 'integer',
             'amount_uzs' => 'integer',
             'reviewed_at' => 'datetime',
         ];

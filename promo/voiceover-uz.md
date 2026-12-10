@@ -1,53 +1,32 @@
-# Sellway Pro — o‘zbekcha diktor matni
+# Sellway Pro — diktor matni
 
-**01. Kirish**
+**Ovoz uslubi:** ishonchli, zamonaviy, tabiiy; shoshmasdan, aniq talaffuz. Video taxminan 67 soniya. Ovoz video faylga qo‘shilmagan.
 
-Sellway Pro — do‘koningiz uchun yagona boshqaruv markazi.
+## To‘liq matn
 
-**02. Dashboard**
+Onlayn savdoda natija — faqat mahsulotga bog‘liq emas. Muhimi, do‘koningizdagi jarayonlarni vaqtida ko‘rish va to‘g‘ri qaror qabul qilish.
 
-Dashboard savdo va kundalik ishlarni bir joyda ko‘rsatadi.
+Sellway Pro — Uzum Market sotuvchilari uchun boshqaruv va tahlil platformasi.
 
-**03. Analitika**
+Dashboard va analitika orqali asosiy ko‘rsatkichlarni bir joyda kuzating. Mahsulotlar hamda qoldiqlarni nazorat qiling. Buyurtmalar holati, tushum va xarajatlarni tahlil qiling.
 
-Analitika muhim ko‘rsatkichlarni tahlil qilishga yordam beradi.
+Uzum do‘konini ulash jarayoni ham sodda: Seller kabinetida API kalit yarating, kerakli do‘konni tanlang va faqat o‘qish ruxsatidan foydalaning. Tizim kalitga ruxsat berilgan do‘konlar ro‘yxatini aniqlaydi.
 
-**04. Mahsulotlar**
+Xavfsizlik muhim. API kaliti serverda shifrlangan holda saqlanadi. Integratsiya faqat o‘qish rejimida ishlaydi — Sellway Pro do‘koningizdagi mahsulot yoki buyurtmalarni o‘zgartirmaydi.
 
-Mahsulotlar assortimentini boshqaring.
+Telegram orqali hisobni bog‘lash va tasdiqlash jarayonini ham bajaring.
 
-**05. Buyurtmalar**
+Sellway Pro. Savdo ma’lumotlari — bir markazda. Nazorat — sizning qo‘lingizda.
 
-Buyurtmalar holatini kuzating va boshqaring.
+## Kadrlar bo‘yicha vaqt
 
-**06. Moliya**
+- **00:00–00:05 — Kirish:** savdo jarayonlarini nazorat qilish muammosi va Sellway Pro taqdimoti.
+- **00:05–00:15 — Dashboard va analitika:** asosiy ko‘rsatkichlar, tahlil.
+- **00:15–00:31 — Mahsulotlar, buyurtmalar, moliya:** kundalik nazorat va ko‘rsatkichlar.
+- **00:31–00:36 — Xaridorlar bilan aloqa:** interfeys ko‘rinishi; ortiqcha funksional va’da bermang.
+- **00:36–00:52 — Uzum Seller:** API kalit, ruxsat berilgan do‘konlarni aniqlash va demo ulash oqimi.
+- **00:52–00:57 — Xavfsizlik:** serverda shifrlangan saqlash va read-only rejim.
+- **00:57–01:02 — Telegram:** hisobni bog‘lash va tasdiqlash.
+- **01:02–01:07 — Yakun:** brend jumlasi.
 
-Moliya bo‘limida tushum, foyda va xarajatlarni ko‘ring.
-
-**07. Xaridorlar bilan aloqa**
-
-Xaridorlar bilan suhbatlarni yagona joyda yuriting.
-
-**08. Uzum do‘konini ulash**
-
-Do‘konni ulash tugmasi barcha sahifalarda mavjud. Yo‘riqnoma ulashni tushuntiradi.
-
-**09. API kaliti**
-
-Uzum Seller’da Profil, API kalitlari bo‘limidan kalit yarating. Do‘konni tanlab, “Faqat o‘qish” ruxsatini belgilang. Menejer qo‘shish shart emas.
-
-**10. Do‘konni aniqlash**
-
-Kalitni Sellway’ga kiriting. Tizim do‘konlarni aniqlaydi.
-
-**11. Xavfsiz ulanish**
-
-Kalit serverda shifrlanadi. Integratsiya faqat o‘qiydi. Bu demo kadr.
-
-**12. Telegram**
-
-Telegram bot hisobni bog‘lash, tasdiqlash va bildirishnomalar uchun.
-
-**13. Yakun**
-
-Uzum va Telegram — bitta Sellway Pro’da. Ishni soddalashtiring.
+*Eslatma: Uzum kadrlarida DEMO belgisi bor. Haqiqiy Seller akkauntidagi API kalit va do‘kon ruxsati hali tasdiqlanmagan. Videoda real ulanish muvaffaqiyatli bo‘lgani haqida da’vo qilmang.*

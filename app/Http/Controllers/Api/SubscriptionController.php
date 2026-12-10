@@ -7,6 +7,7 @@ use App\Models\SubscriptionPaymentRequest;
 use App\Models\Workspace;
 use App\Models\WorkspaceSubscription;
 use App\Services\AuditLogger;
+use App\Services\SubscriptionPricing;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -19,7 +20,12 @@ class SubscriptionController extends Controller
             'currency' => 'UZS',
             'plans' => config('sellway.plans'),
             'addons' => config('sellway.addons'),
-            'note' => 'Narxlar Sellway tariflari bo‘yicha konfiguratsiyadan boshqariladi.',
+            'billing' => [
+                'annual_billing_months_charged' => (int) config('sellway.marketing.annual_billing_months_charged', 10),
+                'maximum_months' => 1200,
+                'lifetime_price_required' => true,
+            ],
+            'note' => 'Narxlar va umrbod tarif qiymati Sellway konfiguratsiyasidan boshqariladi.',
         ]);
     }
 
@@ -89,6 +95,7 @@ class SubscriptionController extends Controller
             ->get([
                 'id',
                 'plan_code',
+                'duration_months',
                 'amount_uzs',
                 'sender_name',
                 'transfer_reference',
@@ -101,7 +108,7 @@ class SubscriptionController extends Controller
         return response()->json(['data' => $items]);
     }
 
-    public function createPaymentRequest(Request $request, AuditLogger $audit)
+    public function createPaymentRequest(Request $request, AuditLogger $audit, SubscriptionPricing $pricing)
     {
         $workspace = $request->attributes->get('currentWorkspace');
         abort_unless($request->attributes->get('workspaceMembership')?->canManage(), 403);
@@ -121,12 +128,22 @@ class SubscriptionController extends Controller
         $plans = config('sellway.plans', []);
         $validated = $request->validate([
             'plan_code' => ['required', 'string', Rule::in(array_keys($plans))],
+            'duration_months' => ['present', 'nullable', 'integer', 'min:1', 'max:1200'],
             'sender_name' => ['required', 'string', 'min:3', 'max:120'],
             'transfer_reference' => ['required', 'string', 'min:3', 'max:120'],
         ]);
 
-        $plan = $plans[$validated['plan_code']];
-        $payment = DB::transaction(function () use ($workspace, $request, $validated, $plan) {
+        $durationMonths = $validated['duration_months'];
+        $amount = $pricing->amountFor($validated['plan_code'], $durationMonths);
+
+        if ($amount === null) {
+            return response()->json([
+                'message' => 'Umrbod tarif narxi hali admin tomonidan sozlanmagan.',
+                'code' => 'lifetime_price_not_configured',
+            ], 422);
+        }
+
+        $payment = DB::transaction(function () use ($workspace, $request, $validated, $durationMonths, $amount) {
             // Lock the workspace row to avoid two simultaneous pending requests for one workspace.
             Workspace::query()->whereKey($workspace->id)->lockForUpdate()->firstOrFail();
 
@@ -142,7 +159,8 @@ class SubscriptionController extends Controller
                 'workspace_id' => $workspace->id,
                 'requested_by' => $request->user()->id,
                 'plan_code' => $validated['plan_code'],
-                'amount_uzs' => (int) $plan['price_uzs'],
+                'duration_months' => $durationMonths,
+                'amount_uzs' => $amount,
                 'sender_name' => trim($validated['sender_name']),
                 'transfer_reference' => trim($validated['transfer_reference']),
                 'status' => 'pending',
@@ -151,6 +169,7 @@ class SubscriptionController extends Controller
 
         $audit->record($workspace, $request->user(), 'subscription.manual_payment.submitted', $payment, [
             'plan_code' => $payment->plan_code,
+            'duration_months' => $payment->duration_months,
             'amount_uzs' => $payment->amount_uzs,
             'status' => $payment->status,
         ]);
@@ -159,6 +178,7 @@ class SubscriptionController extends Controller
             'data' => [
                 'id' => $payment->id,
                 'plan_code' => $payment->plan_code,
+                'duration_months' => $payment->duration_months,
                 'amount_uzs' => $payment->amount_uzs,
                 'status' => $payment->status,
                 'created_at' => $payment->created_at,

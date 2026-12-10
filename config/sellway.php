@@ -5,6 +5,7 @@ return [
         'start' => [
             'name' => 'Sellway Start',
             'price_uzs' => 100000,
+            'lifetime_price_uzs' => (int) env('SELLWAY_START_LIFETIME_PRICE_UZS', 0),
             'history_days' => 0,
             'ai_requests_monthly' => 0,
             'features' => [
@@ -22,6 +23,7 @@ return [
         'growth' => [
             'name' => 'Sellway Growth',
             'price_uzs' => 250000,
+            'lifetime_price_uzs' => (int) env('SELLWAY_GROWTH_LIFETIME_PRICE_UZS', 0),
             'history_days' => 90,
             'ai_requests_monthly' => 100,
             'features' => [
@@ -39,6 +41,7 @@ return [
         'business' => [
             'name' => 'Sellway Business',
             'price_uzs' => 400000,
+            'lifetime_price_uzs' => (int) env('SELLWAY_BUSINESS_LIFETIME_PRICE_UZS', 0),
             'history_days' => 365,
             'ai_requests_monthly' => 400,
             'features' => [

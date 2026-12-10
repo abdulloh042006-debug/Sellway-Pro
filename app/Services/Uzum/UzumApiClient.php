@@ -45,7 +45,7 @@ class UzumApiClient
             'orders' => $this->get('/v2/fbs/orders', $pagination + [
                 'shopIds' => $this->shopIds($shopId),
                 'status' => 'CREATED',
-            ] + $this->dateRange($dateFromMs, $dateToMs)),
+            ] + $this->dateRangeSeconds($dateFromMs, $dateToMs)),
             'finance_orders' => $this->get('/v1/finance/orders', $pagination + [
                 'shopIds' => $this->shopIds($shopId),
             ] + $this->dateRange($dateFromMs, $dateToMs)),
@@ -57,7 +57,7 @@ class UzumApiClient
     }
 
     /**
-     * Uzum date filters are Unix timestamps in milliseconds.
+     * Finance endpoints currently receive the millisecond timestamps produced by UzumSyncWindow.
      *
      * @return array{dateFrom?:int,dateTo?:int}
      */
@@ -72,6 +72,26 @@ class UzumApiClient
         return [
             'dateFrom' => $dateFromMs,
             'dateTo' => $dateToMs,
+        ];
+    }
+
+    /**
+     * The FBS orders OpenAPI schema explicitly defines dateFrom/dateTo as Unix seconds.
+     * UzumSyncWindow supplies milliseconds, so convert only for this endpoint.
+     *
+     * @return array{dateFrom?:int,dateTo?:int}
+     */
+    private function dateRangeSeconds(?int $dateFromMs, ?int $dateToMs): array
+    {
+        if ($dateFromMs === null || $dateToMs === null) {
+            return [];
+        }
+
+        abort_unless($dateFromMs > 0 && $dateToMs >= $dateFromMs, 422, 'Invalid Uzum date range.');
+
+        return [
+            'dateFrom' => intdiv($dateFromMs, 1000),
+            'dateTo' => intdiv($dateToMs, 1000),
         ];
     }
 

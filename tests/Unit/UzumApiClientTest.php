@@ -44,7 +44,7 @@ class UzumApiClientTest extends TestCase
         }
     }
 
-    public function test_date_filters_are_sent_as_unix_milliseconds_to_shop_scoped_resources(): void
+    public function test_finance_date_filters_preserve_the_millisecond_window_from_sync(): void
     {
         Http::preventStrayRequests();
         Http::fake([
@@ -55,14 +55,13 @@ class UzumApiClientTest extends TestCase
         $dateFrom = 1796428800000;
         $dateTo = 1796515200000;
 
-        foreach (['orders', 'finance_orders', 'finance_expenses'] as $resource) {
+        foreach (['finance_orders', 'finance_expenses'] as $resource) {
             $client->page($resource, '12345', 0, 50, $dateFrom, $dateTo);
         }
 
-        Http::assertSentCount(3);
+        Http::assertSentCount(2);
 
         foreach ([
-            '/v2/fbs/orders',
             '/v1/finance/orders',
             '/v1/finance/expenses',
         ] as $expectedPath) {
@@ -76,6 +75,31 @@ class UzumApiClientTest extends TestCase
                     && ($query['shopIds'] ?? null) === '12345';
             });
         }
+    }
+
+    public function test_fbs_order_date_filters_are_converted_from_milliseconds_to_unix_seconds(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake([
+            UzumApiClient::BASE_URL.'/*' => Http::response([], 200),
+        ]);
+
+        $dateFromMs = 1796428800000;
+        $dateToMs = 1796515200000;
+
+        (new UzumApiClient('read-only-uzum-api-token-123456789'))
+            ->page('orders', '12345', 0, 50, $dateFromMs, $dateToMs);
+
+        Http::assertSent(function (ClientRequest $request) use ($dateFromMs, $dateToMs): bool {
+            $parts = parse_url($request->url());
+            parse_str($parts['query'] ?? '', $query);
+
+            return str_ends_with($parts['path'] ?? '', '/v2/fbs/orders')
+                && ($query['dateFrom'] ?? null) === (string) intdiv($dateFromMs, 1000)
+                && ($query['dateTo'] ?? null) === (string) intdiv($dateToMs, 1000)
+                && ($query['shopIds'] ?? null) === '12345'
+                && ($query['status'] ?? null) === 'CREATED';
+        });
     }
 
     public function test_stocks_endpoint_uses_only_documented_pagination_parameters(): void

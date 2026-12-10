@@ -45,11 +45,14 @@ export function SettingsPage() {
   const [subscription, setSubscription] = useState(null);
   const [plans, setPlans] = useState([]);
   const [addons, setAddons] = useState([]);
+  const [billing, setBilling] = useState({ annual_billing_months_charged: 10, maximum_months: 1200 });
   const [paymentMethod, setPaymentMethod] = useState(null);
   const [paymentMethodStatus, setPaymentMethodStatus] = useState(authApi.isAuthenticated() ? "loading" : "demo");
   const [paymentRequests, setPaymentRequests] = useState([]);
   const [paymentRequestsStatus, setPaymentRequestsStatus] = useState("idle");
   const [selectedPlan, setSelectedPlan] = useState("start");
+  const [durationMonths, setDurationMonths] = useState("1");
+  const [lifetime, setLifetime] = useState(false);
   const [senderName, setSenderName] = useState("");
   const [transferReference, setTransferReference] = useState("");
   const [paymentBusy, setPaymentBusy] = useState(false);
@@ -91,6 +94,7 @@ export function SettingsPage() {
         if (!mounted) return;
         setPlans(normalizeCatalog(result.plans));
         setAddons(normalizeCatalog(result.addons));
+        setBilling(result.billing || { annual_billing_months_charged: 10, maximum_months: 1200 });
         setCatalogStatus("ready");
       } catch (err) {
         if (!mounted) return;
@@ -180,6 +184,21 @@ export function SettingsPage() {
     }
   };
 
+  const selectedPlanDetails = plans.find((plan) => plan.code === selectedPlan);
+  const safeDurationMonths = Math.min(
+    Number(billing.maximum_months || 1200),
+    Math.max(1, Math.trunc(Number(durationMonths) || 1))
+  );
+  const lifetimePrice = Number(selectedPlanDetails?.lifetime_price_uzs || 0);
+  const annualMonthsCharged = Number(billing.annual_billing_months_charged || 10);
+  const billableMonths = Math.floor(safeDurationMonths / 12) * annualMonthsCharged + (safeDurationMonths % 12);
+  const selectedAmount = lifetime
+    ? lifetimePrice
+    : Number(selectedPlanDetails?.price_uzs || 0) * billableMonths;
+  const selectedTermLabel = lifetime
+    ? "Umrbod"
+    : safeDurationMonths + " oy";
+
   const resendVerification = async () => {
     setBusy(true);
     setError("");
@@ -202,6 +221,7 @@ export function SettingsPage() {
     try {
       const result = await marketplaceApi.createPaymentRequest({
         plan_code: selectedPlan,
+        duration_months: lifetime ? null : Number(durationMonths),
         sender_name: senderName,
         transfer_reference: transferReference
       });
@@ -333,7 +353,9 @@ export function SettingsPage() {
             <div className="settings-live-field"><span>Tarif narxi</span><b>{money(subscription.price_uzs)}</b></div>
             <div className="settings-live-field"><span>Ma’lumotlar tarixi</span><b>{subscription.history_days || "—"} kun</b></div>
             {subscription.trial_ends_at && <div className="settings-live-field"><span>Sinov muddati tugashi</span><b>{new Date(subscription.trial_ends_at).toLocaleString("uz-UZ")}</b></div>}
-            {subscription.valid_until && <div className="settings-live-field"><span>Amal qilish muddati</span><b>{new Date(subscription.valid_until).toLocaleString("uz-UZ")}</b></div>}
+            {subscription.valid_until
+              ? <div className="settings-live-field"><span>Amal qilish muddati</span><b>{new Date(subscription.valid_until).toLocaleString("uz-UZ")}</b></div>
+              : subscription.active && <div className="settings-live-field"><span>Amal qilish muddati</span><b>Umrbod</b></div>}
             {subscription.features && <div className="settings-live-features"><b>Tarif imkoniyatlari</b>{Object.entries(subscription.features).map(([key, enabled]) => <span key={key}><CheckCircle2 size={14}/>{featureLabels[key] || key.replaceAll("_", " ")}: {enabled ? "mavjud" : "yo‘q"}</span>)}</div>}
           </div>}
           {catalogStatus === "loading" && <div className="empty-state"><RefreshCw size={18}/><b>Tariflar ro‘yxati yuklanmoqda</b></div>}
@@ -345,7 +367,7 @@ export function SettingsPage() {
               <small>Konfiguratsiyadagi narx</small>
               <div className="settings-plan-limits">{plan.history_days || 0} kun tarix · {plan.limits?.shops ?? "—"} do‘kon · {plan.limits?.team_members ?? "—"} a’zo</div>
               <div className="settings-live-features">{Object.entries(plan.features || {}).filter(([, enabled]) => enabled).slice(0, 5).map(([key]) => <span key={key}><CheckCircle2 size={14}/>{featureLabels[key] || key.replaceAll("_", " ")}</span>)}</div>
-              <button type="button" className={selectedPlan === plan.code ? "primary-button settings-plan-select" : "outline-button settings-plan-select"} onClick={() => { setSelectedPlan(plan.code); setPaymentNotice(""); setPaymentError(""); }}>{selectedPlan === plan.code ? "Tanlangan tarif" : "Shu tarifni tanlash"}</button>
+              <button type="button" className={selectedPlan === plan.code ? "primary-button settings-plan-select" : "outline-button settings-plan-select"} onClick={() => { setSelectedPlan(plan.code); setLifetime(false); setPaymentNotice(""); setPaymentError(""); }}>{selectedPlan === plan.code ? "Tanlangan tarif" : "Shu tarifni tanlash"}</button>
             </article>)}</div>
           </div>}
           {catalogStatus === "error" && <p className="settings-live-help">Tariflar katalogini yuklab bo‘lmadi. Keyinroq qayta urinib ko‘ring.</p>}
@@ -381,9 +403,36 @@ export function SettingsPage() {
               {paymentRequests.some((item) => item.status === "pending") && <div className="settings-payment-pending"><RefreshCw size={16}/> Sizda to‘lov so‘rovi tekshiruvda. Yangi so‘rov yuborish uchun avval mavjud so‘rov ko‘rib chiqilishi kerak.</div>}
               <form className="settings-payment-form" onSubmit={submitPaymentRequest}>
                 <div className="settings-payment-selected">
-                  <span>Tanlangan tarif</span>
-                  <b>{plans.find((plan) => plan.code === selectedPlan)?.name || selectedPlan} · {money(plans.find((plan) => plan.code === selectedPlan)?.price_uzs)} / oy</b>
+                  <span>Tanlangan tarif va muddat</span>
+                  <b>{selectedPlanDetails?.name || selectedPlan} · {selectedTermLabel}</b>
+                  <b>{money(selectedAmount)}</b>
+                  {!lifetime && safeDurationMonths >= 12 && <small>{Math.floor(safeDurationMonths / 12)} to‘liq yil uchun har 12 oylik davrning 10 oyi hisoblanadi.</small>}
                 </div>
+                <div className="settings-duration-controls">
+                  <label>Obuna muddati (oy)
+                    <input
+                      type="number"
+                      min="1"
+                      max={Number(billing.maximum_months || 1200)}
+                      step="1"
+                      value={durationMonths}
+                      onChange={(event) => { setDurationMonths(event.target.value); setLifetime(false); }}
+                      disabled={lifetime}
+                      required={!lifetime}
+                    />
+                  </label>
+                  <label className="settings-duration-lifetime">
+                    <input
+                      type="checkbox"
+                      checked={lifetime}
+                      disabled={lifetimePrice <= 0}
+                      onChange={(event) => setLifetime(event.target.checked)}
+                    />
+                    <span>Umrbod foydalanish</span>
+                    <small>{lifetimePrice > 0 ? money(lifetimePrice) : "Umrbod narx admin tomonidan sozlanmagan"}</small>
+                  </label>
+                </div>
+                <p className="settings-live-help">Muddatni 1 oydan 1 200 oygacha tanlang. Umrbod tarif faqat unga alohida narx belgilangandan keyin to‘lovga yuboriladi.</p>
                 <label>Karta egasining ismi
                   <input value={senderName} onChange={(event) => setSenderName(event.target.value)} minLength={3} maxLength={120} required placeholder="Pul yuborgan shaxs ismi"/>
                 </label>
@@ -393,7 +442,7 @@ export function SettingsPage() {
                 <p className="settings-live-help">Karta PIN-kodi, CVV yoki SMS tasdiqlash kodini hech qachon kiritmang. Faqat pul o‘tkazmasi amalga oshgach bank bergan tranzaksiya raqamini yozing.</p>
                 {paymentError && <div className="settings-live-notice error"><AlertCircle size={16}/>{paymentError}</div>}
                 {paymentNotice && <div className="settings-live-notice success"><CheckCircle2 size={16}/>{paymentNotice}</div>}
-                <button type="submit" className="primary-button" disabled={paymentBusy || paymentRequests.some((item) => item.status === "pending") || !selectedPlan || !senderName.trim() || !transferReference.trim()}>
+                <button type="submit" className="primary-button" disabled={paymentBusy || paymentRequests.some((item) => item.status === "pending") || !selectedPlan || selectedAmount <= 0 || (!lifetime && (Number(durationMonths) !== safeDurationMonths || Number(durationMonths) < 1 || Number(durationMonths) > Number(billing.maximum_months || 1200))) || !senderName.trim() || !transferReference.trim()}>
                   {paymentBusy ? "Yuborilmoqda..." : "To‘lovni tekshiruvga yuborish"}
                 </button>
               </form>
@@ -401,7 +450,7 @@ export function SettingsPage() {
             {paymentRequestsStatus === "ready" && paymentRequests.length > 0 && <div className="settings-payment-history">
               <h4>To‘lov so‘rovlari</h4>
               {paymentRequests.map((item) => <div className="settings-payment-history-item" key={item.id}>
-                <div><b>#{item.id} · {item.plan_code}</b><small>{money(item.amount_uzs)} · {new Date(item.created_at).toLocaleString("uz-UZ")}</small></div>
+                <div><b>#{item.id} · {item.plan_code} · {item.duration_months === null ? "Umrbod" : (item.duration_months || 1) + " oy"}</b><small>{money(item.amount_uzs)} · {new Date(item.created_at).toLocaleString("uz-UZ")}</small></div>
                 <span className={"live-status " + (item.status === "approved" ? "success" : item.status === "rejected" ? "warning" : "pending")}>{item.status === "approved" ? "Tasdiqlangan" : item.status === "rejected" ? "Rad etilgan" : "Tekshiruvda"}</span>
                 {item.review_note && <small>{item.review_note}</small>}
               </div>)}
