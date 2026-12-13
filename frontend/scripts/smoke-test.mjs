@@ -3,6 +3,8 @@ import { chromium } from "playwright-core";
 const edgePath = process.env.EDGE_PATH || "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe";
 const browser = await chromium.launch({ headless: true, executablePath: edgePath });
 const page = await browser.newPage({ viewport: { width: 1440, height: 960 } });
+// Keep the suite independent of external font delivery.
+await page.route("https://fonts.googleapis.com/**", route => route.fulfill({ contentType: "text/css", body: "" }));
 const failures = [];
 page.on("pageerror", (error) => failures.push("PAGE: " + error.message));
 page.on("console", (message) => {
@@ -208,7 +210,12 @@ results.push({ interaction: "Haqiqiy sessiya profilini API’dan ko‘rsatish", 
 if (!profileFromApi) failures.push("Authenticated profile did not render API user data");
 
 await page.getByRole("button", { name: "Do‘konlar" }).click();
-await page.locator("#active-workspace").selectOption("702");
+await Promise.all([
+  page.waitForResponse(response =>
+    response.url().endsWith("/api/subscription") && response.request().headers()["x-workspace-id"] === "702" && response.ok(),
+    { timeout: 5000 }),
+  page.locator("#active-workspace").selectOption("702")
+]);
 await page.getByText("Faol ish maydoni Secondary workspace ga almashtirildi.", { exact: false }).waitFor({ state: "visible", timeout: 5000 });
 const selectedWorkspaceId = await page.evaluate(() => sessionStorage.getItem("sellway_workspace_id"));
 const workspaceSwitchWorks = selectedWorkspaceId === "702" && subscriptionWorkspaceHeaders.includes("702");

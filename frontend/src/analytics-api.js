@@ -1,5 +1,7 @@
+import { apiBase } from "./auth-api";
+
 const apiConfig = () => ({
-  baseUrl: (import.meta.env.VITE_API_BASE_URL || "").replace(/\/+$/, ""),
+  baseUrl: apiBase(),
   token: sessionStorage.getItem("sellway_access_token") || "",
   workspaceId: sessionStorage.getItem("sellway_workspace_id") || ""
 });

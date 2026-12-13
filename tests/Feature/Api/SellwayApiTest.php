@@ -87,9 +87,9 @@ class SellwayApiTest extends TestCase
             ->assertJsonPath('data.history_days', 30);
     }
 
-    public function test_password_registration_endpoint_is_not_exposed(): void
+    public function test_registration_requires_email(): void
     {
-        $this->postJson('/api/auth/register', [])->assertNotFound();
+        $this->postJson('/api/auth/register', [])->assertUnprocessable();
         $this->assertDatabaseCount('users', 0);
     }
 
@@ -590,10 +590,10 @@ class SellwayApiTest extends TestCase
         ]);
     }
 
-    public function test_password_reset_email_endpoints_are_not_exposed(): void
+    public function test_unknown_email_and_incomplete_reset(): void
     {
-        $this->postJson('/api/auth/forgot-password', ['email' => 'user@example.test'])->assertNotFound();
-        $this->postJson('/api/auth/reset-password', [])->assertNotFound();
+        $this->postJson('/api/auth/forgot-password', ['email' => 'user@example.test'])->assertAccepted();
+        $this->postJson('/api/auth/reset-password', [])->assertUnprocessable();
     }
 
     public function test_unverified_user_cannot_create_an_additional_workspace(): void
@@ -607,11 +607,11 @@ class SellwayApiTest extends TestCase
         $this->assertDatabaseCount('workspaces', 0);
     }
 
-    public function test_password_registration_is_not_available_even_with_invalid_device_name(): void
+    public function test_device_name_alone_cannot_register(): void
     {
         $this->postJson('/api/auth/register', [
             'device_name' => str_repeat('x', 301),
-        ])->assertNotFound();
+        ])->assertUnprocessable();
 
         $this->assertDatabaseMissing('users', ['email' => 'device-name@example.test']);
     }

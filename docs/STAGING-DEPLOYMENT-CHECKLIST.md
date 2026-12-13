@@ -1,3 +1,5 @@
+> Historical deployment notes. For the current archive, use the README authentication settings and acceptance report. The changes in this archive have not been deployed.
+
 # Sellway Pro — staging and release checklist
 
 Updated: 2026-12-08

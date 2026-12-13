@@ -3,13 +3,11 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Http\Resources\WorkspaceResource;
 use App\Models\User;
-use App\Models\Workspace;
 use App\Services\Google\GoogleIdTokenVerifier;
-use App\Services\Telegram\TelegramLinkService;
-use App\Services\Telegram\TelegramLoginCodeService;
+use App\Services\LoginSession;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -22,9 +20,26 @@ class GoogleAuthController extends Controller
     public function __invoke(
         Request $request,
         GoogleIdTokenVerifier $google,
-        TelegramLinkService $telegramLinks,
-        TelegramLoginCodeService $telegramCodes,
-    ) {
+        LoginSession $sessions,
+    ): JsonResponse {
+        $claims = $this->claims($request, $google);
+
+        return $this->login($claims, $sessions);
+    }
+
+    public function link(Request $request, GoogleIdTokenVerifier $google): JsonResponse
+    {
+        $claims = $this->claims($request, $google);
+        $user = $request->user();
+        abort_unless(Str::lower($claims['email']) === $user->email, 409, 'Email manzillari bir xil bo‘lishi kerak.');
+        abort_if(User::where('google_id', $claims['sub'])->exists(), 409);
+        abort_unless(User::whereKey($user->id)->whereNull('google_id')->update(['google_id' => $claims['sub']]), 409);
+
+        return response()->json(['message' => 'Google hisobi bog‘landi.']);
+    }
+
+    private function claims(Request $request, GoogleIdTokenVerifier $google): array
+    {
         $validated = $request->validate([
             'credential' => ['required', 'string', 'max:8192'],
             'nonce' => ['required', 'string', 'min:16', 'max:128'],
@@ -33,21 +48,22 @@ class GoogleAuthController extends Controller
         try {
             $claims = $google->verify($validated['credential'], $validated['nonce']);
         } catch (RuntimeException|ConnectionException $exception) {
-            report($exception);
-
-            return response()->json([
-                'message' => 'Google orqali kirish hozircha sozlanmagan yoki vaqtincha ishlamayapti.',
-            ], 503);
+            abort(503, 'Google vaqtincha ishlamayapti.');
         }
-
-        $nonceWasIssued = Cache::pull('google-login-nonce:'.hash('sha256', $validated['nonce']));
+        $key = 'google-login-nonce:'.hash('sha256', $validated['nonce']);
+        $nonceWasIssued = Cache::lock($key.':lock', 10)->get(fn () => Cache::pull($key));
         if (! $nonceWasIssued) {
             throw ValidationException::withMessages([
                 'nonce' => ['Google login sessiyasi eskirgan. Qayta urinib ko‘ring.'],
             ]);
         }
 
-        $user = DB::transaction(function () use ($claims) {
+        return $claims;
+    }
+
+    private function login(array $claims, LoginSession $sessions): JsonResponse
+    {
+        $user = DB::transaction(function () use ($claims, $sessions) {
             $email = Str::lower(trim($claims['email']));
             $googleUser = User::query()
                 ->where('google_id', $claims['sub'])
@@ -62,7 +78,8 @@ class GoogleAuthController extends Controller
                 abort(409, 'Bu Google hisobi boshqa Sellway foydalanuvchisiga bog‘langan. Yordam xizmatiga murojaat qiling.');
             }
 
-            $user = $googleUser ?? $emailUser;
+            abort_if(! $googleUser && $emailUser, 409, 'Avval mavjud hisobingizga kiring va profil orqali Google hisobini bog‘lang.');
+            $user = $googleUser;
 
             if ($user && $user->google_id && ! hash_equals($user->google_id, $claims['sub'])) {
                 abort(409, 'Bu email boshqa Google hisobiga bog‘langan. Yordam xizmatiga murojaat qiling.');
@@ -83,66 +100,16 @@ class GoogleAuthController extends Controller
                 $user->forceFill(['email_verified_at' => now()])->save();
             } else {
                 $user->forceFill([
-                    'email' => $email,
                     'google_id' => $claims['sub'],
                     'email_verified_at' => $user->email_verified_at ?? now(),
                 ])->save();
             }
 
-            $workspace = $user->workspaces()->first();
-
-            if (! $workspace) {
-                $baseName = trim((string) ($claims['name'] ?? '')) ?: 'Mening do‘konim';
-                $workspaceName = $baseName.' — Sellway';
-                $baseSlug = Str::slug($workspaceName) ?: 'sellway';
-                $slug = $baseSlug;
-
-                while (Workspace::query()->where('slug', $slug)->exists()) {
-                    $slug = $baseSlug.'-'.Str::lower(Str::random(5));
-                }
-
-                $workspace = Workspace::create([
-                    'name' => $workspaceName,
-                    'slug' => $slug,
-                    'owner_id' => $user->id,
-                    'timezone' => 'Asia/Tashkent',
-                ]);
-
-                $workspace->memberships()->create([
-                    'user_id' => $user->id,
-                    'role' => 'owner',
-                ]);
-            }
+            $sessions->ensureWorkspace($user);
 
             return $user;
         });
 
-        $token = $user->createToken('Sellway Web', ['telegram:pending'])->plainTextToken;
-        $telegramLinked = $user->telegramAccount()->exists();
-        $telegramLink = $telegramLinked ? null : $telegramLinks->createFor($user);
-        $challenge = null;
-        $codeSent = false;
-
-        if ($telegramLinked) {
-            try {
-                $challenge = $telegramCodes->sendFor($user);
-                $codeSent = true;
-            } catch (\Throwable $exception) {
-                report($exception);
-            }
-        }
-
-        return response()->json([
-            'user' => $user,
-            'token' => $token,
-            'token_type' => 'Bearer',
-            'email_verified' => true,
-            'telegram_verified' => false,
-            'telegram_linked' => $telegramLinked,
-            'telegram_code_sent' => $codeSent,
-            'telegram_challenge' => $challenge,
-            'telegram' => $telegramLink,
-            'workspaces' => WorkspaceResource::collection(collect()),
-        ]);
+        return $sessions->issue($user, 'google');
     }
 }

@@ -6,11 +6,13 @@ Laravel 13 / PHP 8.5 JSON API. The React/Vite dashboard remains a separate front
 
 ## Authentication
 
+See README for email verification, recovery and independent Telegram OIDC. Bot linking and OIDC identity linking are separate operations.
+
 - Laravel Sanctum personal access tokens; send as `Authorization: Bearer <SANCTUM_TOKEN>` from the frontend.
-- Google Identity Services supplies the ID token. The API verifies its RS256 signature against Google's published keys, checks issuer/audience/expiry/verified email and a single-use five-minute nonce, then creates or securely links the user and ensures an owner workspace exists.
+- Google Identity Services supplies the ID token. The API verifies its RS256 signature against Google's published keys, checks issuer/audience/expiry/verified email and a single-use five-minute nonce, then matches the provider subject or creates a user and ensures an owner workspace exists.
 - The public OAuth Web Client ID is configured on the backend as `GOOGLE_CLIENT_ID` and on the frontend as `VITE_GOOGLE_CLIENT_ID`. No Gmail API scope, refresh token, client secret or outgoing email is part of this login flow.
-- Google sessions receive a Sanctum token with only `telegram:pending` ability. The auth cutover migration also downgrades every previously issued user token to pending so old sessions cannot bypass the new flow. Workspace routes use `telegram.verified` middleware and deny access until a six-digit Telegram code is verified. Pending `/auth/me` and Telegram-status responses omit workspace details and linked Telegram profile fields until OTP succeeds.
-- Login codes are random, hashed at rest, single-use, expire after five minutes and allow at most five attempts. On success, the current token is upgraded to `*`; unlinking Telegram downgrades that token to pending.
+- When TELEGRAM_REQUIRE_VERIFICATION=true, new sessions receive a Sanctum token with only `telegram:pending` ability. The auth cutover migration also downgrades every previously issued user token to pending so old sessions cannot bypass the new flow. Workspace routes use `telegram.verified` middleware and deny access until a six-digit Telegram code is verified. Pending `/auth/me` and Telegram-status responses omit workspace details and linked Telegram profile fields until OTP succeeds.
+- Login codes are random, hashed at rest, single-use, expire after five minutes and allow at most five attempts. On success, the current token is upgraded to `*`; unlinking the bot downgrades the token only when OTP is required.
 - Logout revokes only the current Sanctum token. Configure canonical `APP_URL`, CORS origins and trusted proxy settings for the frontend host and API.
 
 ## Multi-tenant isolation
@@ -90,7 +92,7 @@ The bot runs inside the Laravel web service as an incoming webhook (not a separa
 - `telegram_accounts` enforces one Telegram account per Sellway user and globally unique Telegram user/chat IDs.
 - Webhook updates are deduplicated in `telegram_webhook_updates`. The handler only processes private chats and known bot commands; it does not send unsolicited messages.
 - `/start <payload>` links the account, `/status` reports link state, and `/help` describes the commands.
-- After linking, Google login sends a six-digit OTP using the bot's private chat. The hashed code/challenge is stored in `telegram_login_challenges`, expires after five minutes and permits at most five attempts. Successful verification upgrades the current pending Sanctum token to `*`.
+- After linking, when OTP is required, login sends a six-digit OTP using the bot's private chat. The hashed code/challenge is stored in `telegram_login_challenges`, expires after five minutes and permits at most five attempts. Successful verification upgrades the current pending Sanctum token to `*`.
 - `GET/POST/DELETE /api/auth/telegram/status|link`, `POST /api/auth/telegram/send-code` and `POST /api/auth/telegram/verify-code` are Sanctum-protected. Pending sessions may only access auth/Telegram endpoints until the OTP is verified.
 - `php artisan telegram:webhook:set` registers the webhook at `APP_URL/api/telegram/webhook` using HTTPS and a URL-safe secret.
 - `telegram:prune-links` deletes expired link tokens, expired/old login challenges and old webhook update IDs daily.

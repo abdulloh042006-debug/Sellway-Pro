@@ -4,7 +4,7 @@ Updated: 2026-12-08
 
 ## Google account sign-in
 
-Sellway Pro uses Google Identity Services for sign-in. It does not send verification or password-reset email and does not use the Gmail API.
+Sellway Pro uses Google Identity Services for sign-in. The separate email sign-in flow uses Laravel mail for verification and recovery.
 
 The web OAuth client is configured as an External Web application. The public OAuth client ID is used by both the frontend widget and the Laravel API:
 - Frontend: `VITE_GOOGLE_CLIENT_ID`
@@ -13,12 +13,12 @@ The web OAuth client is configured as an External Web application. The public OA
 Only the public Client ID is used. Do not create or store a Gmail API refresh token, Gmail API scope, or OAuth client secret for this sign-in flow. The Laravel API verifies Google ID-token signature against Google's published public keys and checks issuer, audience, expiry, issue time, verified email and a one-time server-issued nonce. The nonce expires after five minutes and is consumed on first use.
 
 Google Cloud Console Authorized JavaScript origins:
-- `https://sellway-pro-dashboard-git-feature-anal-e76fba-cerifynowapp-1972.vercel.app`
+- `https://sellway-pro-dashboard-v2-git-feature-a-bc2721-cerifynowapp-1972.vercel.app`
 - `http://localhost:5173`
 
-`VITE_GOOGLE_CLIENT_ID` is saved in Vercel Preview and Development environments; a Preview rebuild is still needed once the project can deploy. `GOOGLE_CLIENT_ID` and the Preview/localhost origins are saved in Render staging without triggering a deployment. Add your Google account to the OAuth consent screen's Test users while the app remains External / Testing. The app is not public for all users until the Google OAuth publishing/verification requirements are completed.
+Check that Vercel Preview and Laravel use the same Google client ID. Verify the current preview origin in Google Cloud before external acceptance testing.
 
-On a first Google login, Sellway creates or securely links the user to an existing verified-email account, creates a default workspace if needed, and issues a restricted pending token. The auth cutover also downgrades previously issued user sessions to pending. Pending sessions cannot read workspace details or linked Telegram profile fields; full data becomes available only after the Telegram one-time code is verified.
+A matching email alone cannot link an existing user. Use Settings → Profil to link Google or Telegram Login from a verified session. See README for independent OIDC login and SMTP settings.
 
 ## Existing Telegram bot
 
@@ -27,7 +27,7 @@ Do not create another bot. Sellway already supports one-time account linking, ve
 Render staging:
 - `APP_URL=https://sellway-pro-staging-zq40.onrender.com`
 - `TELEGRAM_WEBHOOK_SECRET` is already generated and stored directly in Render.
-- `TELEGRAM_REQUIRE_VERIFICATION=false` is retained as a secondary linked-account guard; Google sessions are restricted until their OTP succeeds.
+- `TELEGRAM_REQUIRE_VERIFICATION=false` allows independent logins. Set true only to require a bot code after sign-in.
 
 The bot owner must add the existing bot settings directly in Render:
 - `TELEGRAM_BOT_TOKEN` — the existing BotFather token
@@ -37,7 +37,7 @@ Never put the token in frontend environment variables, public logs, Git or chat.
 
 `php artisan telegram:webhook:set`
 
-New account flow:
+Optional bot verification flow when enabled:
 1. Sign in with Google.
 2. If Telegram is not linked yet, open the one-time bot link and press Start.
 3. Return to Sellway and request a sign-in code.

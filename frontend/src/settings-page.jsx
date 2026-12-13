@@ -1,7 +1,8 @@
+import { Providers } from "./auth";
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  AlertCircle, ArrowRight, Bell, CheckCircle2, CreditCard, Mail,
+  AlertCircle, ArrowRight, Bell, CheckCircle2, CreditCard,
   RefreshCw, ShieldCheck, Store, UserRound, Users
 } from "lucide-react";
 import { authApi } from "./auth-api";
@@ -61,8 +62,8 @@ export function SettingsPage() {
   const [members, setMembers] = useState([]);
   const [memberError, setMemberError] = useState(null);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
-  const [busy, setBusy] = useState(false);
+
+
 
   useEffect(() => {
     let mounted = true;
@@ -79,7 +80,7 @@ export function SettingsPage() {
         const result = await authApi.refresh();
         if (!mounted) return;
         const available = collection(result.workspaces);
-        setUser(result.user || null);
+        setUser({ ...result.user, googleLinked: result.google_login_enabled, telegramLinked: result.telegram_login_enabled });
         setWorkspaces(available);
         setActiveWorkspaceId(sessionStorage.getItem("sellway_workspace_id") || String(available[0]?.id || ""));
         setAccountStatus("ready");
@@ -154,33 +155,11 @@ export function SettingsPage() {
     return () => controller.abort();
   }, [accountStatus, active, activeWorkspaceId]);
 
-  const changeWorkspace = async (event) => {
-    const nextId = event.target.value;
-    setError("");
-    setNotice("");
+  const changeWorkspace = (event) => {
     try {
-      const selected = authApi.selectWorkspace(nextId, workspaces);
-      setActiveWorkspaceId(String(selected.id));
-      setBusy(true);
-      setSubscriptionStatus("loading");
-      const [subscriptionResult, methodResult, requestResult] = await Promise.all([
-        marketplaceApi.subscription(),
-        marketplaceApi.paymentMethod(),
-        marketplaceApi.paymentRequests()
-      ]);
-      setSubscription(subscriptionResult?.data || null);
-      setSelectedPlan(subscriptionResult?.data?.plan_code || "start");
-      setSubscriptionStatus("ready");
-      setPaymentMethod(methodResult?.data || null);
-      setPaymentMethodStatus("ready");
-      setPaymentRequests(collection(requestResult));
-      setPaymentRequestsStatus("ready");
-      setNotice("Faol ish maydoni " + selected.name + " ga almashtirildi.");
+      authApi.selectWorkspace(event.target.value, workspaces);
     } catch (err) {
-      setError(err.message || "Ish maydonini almashtirib bo‘lmadi.");
-      setSubscriptionStatus("error");
-    } finally {
-      setBusy(false);
+      setError(err.message);
     }
   };
 
@@ -198,20 +177,6 @@ export function SettingsPage() {
   const selectedTermLabel = lifetime
     ? "Umrbod"
     : safeDurationMonths + " oy";
-
-  const resendVerification = async () => {
-    setBusy(true);
-    setError("");
-    setNotice("");
-    try {
-      await authApi.resendEmailVerification();
-      setNotice("Tasdiqlash xati yuborish so‘rovi qabul qilindi. Email pochtangizni tekshiring.");
-    } catch (err) {
-      setError(err.message || "Tasdiqlash xatini yuborib bo‘lmadi.");
-    } finally {
-      setBusy(false);
-    }
-  };
 
   const submitPaymentRequest = async (event) => {
     event.preventDefault();
@@ -256,7 +221,6 @@ export function SettingsPage() {
       </button>
     </div>
 
-    {notice && <div className="settings-live-notice success"><CheckCircle2 size={17}/>{notice}</div>}
     {error && <div className="settings-live-notice error"><AlertCircle size={17}/>{error}</div>}
 
     <div className="settings-layout panel settings-live-layout">
@@ -264,7 +228,7 @@ export function SettingsPage() {
         {sections.map(([label, Icon]) => <button
           className={active === label ? "active" : ""}
           key={label}
-          onClick={() => { setActive(label); setError(""); setNotice(""); }}
+          onClick={() => { setActive(label); setError(""); }}
         ><Icon size={16}/>{label}</button>)}
       </aside>
 
@@ -290,8 +254,9 @@ export function SettingsPage() {
             <div className="settings-live-field"><span>Email manzil</span><b>{user?.email || "—"}</b></div>
             <div className="settings-live-field"><span>Email tasdiqlash</span><b className={user?.email_verified_at ? "live-status success" : "live-status warning"}>{user?.email_verified_at ? "Tasdiqlangan" : "Tasdiqlanmagan"}</b></div>
             <div className="settings-live-field"><span>Hisob ID</span><b>{user?.id || "—"}</b></div>
-            {!user?.email_verified_at && <button className="outline-button" onClick={resendVerification} disabled={busy}><Mail size={15}/>{busy ? "Yuborilmoqda..." : "Tasdiqlash xatini yuborish"}</button>}
           </div>
+          <b>Kirish usullarini bog‘lash</b>
+          <Providers linking googleLinked={user?.googleLinked} telegramLinked={user?.telegramLinked}/>
           <p className="settings-live-help">Profil nomi va emailni o‘zgartirish API’si hali qo‘shilmagan. Shuning uchun bu maydonlar hisobdan o‘qiladi va o‘zgartirib saqlashga ruxsat berilmaydi.</p>
           <Link to="/verify-phone" className="subtle-link">Email va Telegram tasdiqlash holati <ArrowRight size={14}/></Link>
         </div>}
@@ -299,7 +264,7 @@ export function SettingsPage() {
         {accountStatus === "ready" && active === "Do‘konlar" && <div className="settings-live-stack">
           <div className="settings-live-card">
             <label className="settings-live-select-label" htmlFor="active-workspace">Faol ish maydoni</label>
-            <select id="active-workspace" value={activeWorkspaceId} onChange={changeWorkspace} disabled={busy || workspaces.length === 0}>
+            <select id="active-workspace" value={activeWorkspaceId} onChange={changeWorkspace} disabled={workspaces.length === 0}>
               {workspaces.map((workspace) => <option key={workspace.id} value={String(workspace.id)}>{workspace.name} · {workspace.role || "a’zo"}</option>)}
             </select>
             <div className="settings-live-field"><span>Jami ish maydonlari</span><b>{workspaces.length}</b></div>

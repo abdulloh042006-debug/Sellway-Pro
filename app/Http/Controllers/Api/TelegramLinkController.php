@@ -64,7 +64,7 @@ class TelegramLinkController extends Controller
             abort(401, 'Sessiyani yangilash uchun qayta Google orqali kiring.');
         }
 
-        $accessToken->forceFill(['abilities' => ['*']])->save();
+        $accessToken->forceFill(['abilities' => ['*'], 'expires_at' => now()->addDays(7)])->save();
 
         return response()->json([
             'message' => 'Telegram tasdiqlandi. Sellway Pro hisobingizga xush kelibsiz.',
@@ -78,15 +78,17 @@ class TelegramLinkController extends Controller
     public function destroy(Request $request)
     {
         $user = $request->user();
+        $accessToken = $user->currentAccessToken();
+        $requiresOtp = config('services.telegram.require_verification');
+        abort_if($requiresOtp && ! $accessToken?->can('*'), 403);
         $user->telegramLinkTokens()->whereNull('used_at')->delete();
         $user->telegramAccount()->delete();
         $user->telegramLoginChallenges()->whereNull('consumed_at')->update(['consumed_at' => now()]);
 
-        $accessToken = $user->currentAccessToken();
-        if ($accessToken && method_exists($accessToken, 'forceFill')) {
+        if ($requiresOtp && $accessToken && method_exists($accessToken, 'forceFill')) {
             $accessToken->forceFill(['abilities' => ['telegram:pending']])->save();
         }
 
-        return response()->json(['message' => 'Telegram account unlinked.']);
+        return response()->json(['message' => 'Telegram account unlinked.', 'telegram_verified' => ! $requiresOtp && (bool) $accessToken?->can('*')]);
     }
 }

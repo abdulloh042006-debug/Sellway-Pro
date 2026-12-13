@@ -11,9 +11,19 @@ class GoogleIdTokenVerifier
 {
     public function verify(string $token, string $expectedNonce): array
     {
-        $clientId = trim((string) config('services.google.client_id'));
+        return $this->validateIdentity($token, $expectedNonce, false);
+    }
+
+    public function verifyTelegram(string $token, string $expectedNonce): array
+    {
+        return $this->validateIdentity($token, $expectedNonce, true);
+    }
+
+    private function validateIdentity(string $token, string $expectedNonce, bool $telegram): array
+    {
+        $clientId = trim((string) config($telegram ? 'services.telegram.client_id' : 'services.google.client_id'));
         if ($clientId === '') {
-            throw new RuntimeException('Google sign-in is not configured on the server.');
+            throw new RuntimeException('Provider sign-in is not configured on the server.');
         }
 
         $segments = explode('.', $token);
@@ -32,7 +42,7 @@ class GoogleIdTokenVerifier
         $verified = openssl_verify(
             $encodedHeader.'.'.$encodedPayload,
             $this->base64UrlDecode($encodedSignature),
-            $this->googlePublicKey($header['kid']),
+            $this->publicKey($header['kid'], $telegram),
             OPENSSL_ALGO_SHA256,
         );
 
@@ -42,14 +52,17 @@ class GoogleIdTokenVerifier
 
         $now = time();
         $audience = $claims['aud'] ?? null;
+        if ($telegram && is_int($audience)) {
+            $audience = (string) $audience;
+        }
         $audienceMatches = is_string($audience)
             ? hash_equals($clientId, $audience)
             : (is_array($audience) && in_array($clientId, $audience, true));
 
         if (
             ! $audienceMatches
-            || (is_array($audience) && ($claims['azp'] ?? null) !== $clientId)
-            || ! in_array($claims['iss'] ?? null, ['accounts.google.com', 'https://accounts.google.com'], true)
+            || ((is_array($audience) || isset($claims['azp'])) && ($claims['azp'] ?? null) !== $clientId)
+            || ! in_array($claims['iss'] ?? null, $telegram ? ['https://oauth.telegram.org'] : ['accounts.google.com', 'https://accounts.google.com'], true)
             || ! is_numeric($claims['exp'] ?? null)
             || (int) $claims['exp'] <= $now
             || ! is_numeric($claims['iat'] ?? null)
@@ -60,7 +73,14 @@ class GoogleIdTokenVerifier
             || trim($claims['sub']) === ''
             || ! is_string($claims['nonce'] ?? null)
             || ! hash_equals($expectedNonce, $claims['nonce'])
-            || ! is_string($claims['email'] ?? null)
+            || strlen($claims['sub']) > 255
+        ) {
+            $this->invalidToken();
+        }
+        if ($telegram) {
+            return $claims;
+        }
+        if (! is_string($claims['email'] ?? null)
             || filter_var($claims['email'], FILTER_VALIDATE_EMAIL) === false
             || ! in_array($claims['email_verified'] ?? false, [true, 'true', 1, '1'], true)
         ) {
@@ -70,53 +90,30 @@ class GoogleIdTokenVerifier
         return $claims;
     }
 
-    private function googlePublicKey(string $keyId): string
+    private function publicKey(string $keyId, bool $telegram): string
     {
-        $keys = Cache::remember('google-oidc-public-keys', now()->addHour(), function () {
-            $response = Http::acceptJson()->connectTimeout(5)->timeout(10)
-                ->get('https://www.googleapis.com/oauth2/v3/certs');
+        $url = $telegram ? 'https://oauth.telegram.org/.well-known/jwks.json' : 'https://www.googleapis.com/oauth2/v3/certs';
+        $cache = $telegram ? 'telegram-oidc-public-keys' : 'google-oidc-public-keys';
+        for ($attempt = 0; $attempt < 2; $attempt++) {
+            $keys = Cache::remember($cache, now()->addHour(), function () use ($url): array {
+                $response = Http::acceptJson()->connectTimeout(5)->timeout(10)->get($url);
+                if (! $response->successful() || ! is_array($response->json('keys'))) {
+                    throw new RuntimeException('OIDC public keys unavailable.');
+                }
 
-            if (! $response->successful() || ! is_array($response->json('keys'))) {
-                throw new RuntimeException('Google public keys could not be retrieved.');
+                return $response->json('keys');
+            });
+            foreach ($keys as $jwk) {
+                if (($jwk['kid'] ?? null) === $keyId && ($jwk['kty'] ?? null) === 'RSA'
+                    && ($jwk['alg'] ?? 'RS256') === 'RS256' && ($jwk['use'] ?? 'sig') === 'sig') {
+                    return $this->jwkToPem($jwk);
+                }
             }
-
-            return $response->json('keys');
-        });
-
-        foreach ($keys as $jwk) {
-            if (
-                ($jwk['kid'] ?? null) === $keyId
-                && ($jwk['kty'] ?? null) === 'RSA'
-                && ($jwk['alg'] ?? 'RS256') === 'RS256'
-                && ($jwk['use'] ?? 'sig') === 'sig'
-            ) {
-                return $this->jwkToPem($jwk);
+            if ($attempt || ! Cache::add($cache.':refresh', true, 30)) {
+                break;
             }
+            Cache::forget($cache);
         }
-
-        Cache::forget('google-oidc-public-keys');
-        $keys = Cache::remember('google-oidc-public-keys', now()->addHour(), function () {
-            $response = Http::acceptJson()->connectTimeout(5)->timeout(10)
-                ->get('https://www.googleapis.com/oauth2/v3/certs');
-
-            if (! $response->successful() || ! is_array($response->json('keys'))) {
-                throw new RuntimeException('Google public keys could not be refreshed.');
-            }
-
-            return $response->json('keys');
-        });
-
-        foreach ($keys as $jwk) {
-            if (
-                ($jwk['kid'] ?? null) === $keyId
-                && ($jwk['kty'] ?? null) === 'RSA'
-                && ($jwk['alg'] ?? 'RS256') === 'RS256'
-                && ($jwk['use'] ?? 'sig') === 'sig'
-            ) {
-                return $this->jwkToPem($jwk);
-            }
-        }
-
         $this->invalidToken();
     }
 
@@ -189,7 +186,7 @@ class GoogleIdTokenVerifier
     private function invalidToken(): never
     {
         throw ValidationException::withMessages([
-            'credential' => ['Google hisobini tasdiqlash amalga oshmadi. Qayta urinib ko‘ring.'],
+            'credential' => ['Kirish ma’lumotlarini tasdiqlash amalga oshmadi. Qayta urinib ko‘ring.'],
         ]);
     }
 }

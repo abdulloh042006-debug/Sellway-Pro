@@ -3,10 +3,12 @@
 use App\Http\Controllers\Api\AnalyticsAiConsentController;
 use App\Http\Controllers\Api\AnalyticsController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\EmailAuthController;
 use App\Http\Controllers\Api\GoogleAuthController;
 use App\Http\Controllers\Api\GoogleAuthNonceController;
 use App\Http\Controllers\Api\MarketplaceConnectionController;
 use App\Http\Controllers\Api\SubscriptionController;
+use App\Http\Controllers\Api\TelegramAuthController;
 use App\Http\Controllers\Api\TelegramLinkController;
 use App\Http\Controllers\Api\TelegramWebhookController;
 use App\Http\Controllers\Api\WorkspaceController;
@@ -16,6 +18,18 @@ Route::post('/telegram/webhook', TelegramWebhookController::class)
     ->middleware('throttle:120,1');
 
 Route::prefix('auth')->group(function () {
+    Route::post('/register', [EmailAuthController::class, 'register'])->middleware('throttle:5,1,register');
+    Route::post('/verify-email', [EmailAuthController::class, 'verify'])->middleware('throttle:8,1,verify');
+    Route::post('/login', [EmailAuthController::class, 'login'])->middleware('throttle:8,1,login');
+    Route::post('/forgot-password', [EmailAuthController::class, 'forgot'])->middleware('throttle:5,1,forgot');
+    Route::post('/reset-password', [EmailAuthController::class, 'reset'])->middleware('throttle:8,1,reset');
+    Route::get('/telegram/nonce', [TelegramAuthController::class, 'nonce'])->middleware('throttle:15,1,tgnonce');
+    Route::post('/telegram/login', [TelegramAuthController::class, 'login'])->middleware('throttle:8,1,tglogin');
+    Route::middleware(['auth:sanctum', 'verified', 'telegram.verified', 'throttle:6,1,link'])->group(function () {
+        Route::post('/telegram/identity', [TelegramAuthController::class, 'link']);
+        Route::delete('/telegram/identity', [TelegramAuthController::class, 'unlink']);
+        Route::post('/google/link', [GoogleAuthController::class, 'link']);
+    });
     Route::get('/google/nonce', GoogleAuthNonceController::class)->middleware('throttle:12,1');
     Route::post('/google', GoogleAuthController::class)->middleware('throttle:8,1');
 

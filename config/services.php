@@ -21,6 +21,7 @@ return [
         'sync_min_interval_minutes' => (int) env('UZUM_SYNC_MIN_INTERVAL_MINUTES', 60),
     ],
     'telegram' => [
+        'client_id' => env('TELEGRAM_CLIENT_ID'),
         'bot_token' => env('TELEGRAM_BOT_TOKEN'),
         'bot_username' => env('TELEGRAM_BOT_USERNAME'),
         'webhook_secret' => env('TELEGRAM_WEBHOOK_SECRET'),

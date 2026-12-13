@@ -21,6 +21,6 @@ class GoogleAuthNonceController extends Controller
         return response()->json([
             'nonce' => $nonce,
             'expires_in' => 300,
-        ]);
+        ])->header('Cache-Control', 'no-store');
     }
 }

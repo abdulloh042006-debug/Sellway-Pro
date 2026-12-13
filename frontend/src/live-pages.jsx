@@ -122,18 +122,9 @@ export function LiveProductsPage() {
       <Kpi label="Mahsulotlar" value={number(summary?.products)} hint="Oxirgi Uzum snapshotlari" icon={Package}/>
       <Kpi label="FBO qoldiq" value={number(summary?.active_stock)} hint="Uzum ombori · quantityActive" icon={Boxes} tone="green"/>
       <Kpi label="FBS qoldig‘i" value={number(summary?.fbs_stock)} hint="Sotuvchi ombori · quantityFbs" icon={Boxes} tone="violet"/>
-      <Kpi label="Sof foyda" value={money(summary?.seller_profit_uzs)} hint="Tanlangan davr · finance yozuvlari" icon={TrendingUp} tone="amber"/>
+      <Kpi label="Uzum sellerProfit" value={money(summary?.seller_profit_uzs)} hint="Tanlangan davr · finance yozuvlari" icon={TrendingUp} tone="amber"/>
     </div>}
-    {(mode === "overview" || mode === "expenses") && status === "ready" && <section className="panel finance-breakdown-panel">
-      <div className="panel-heading"><div><h2>Xarajatlar tarkibi</h2><p>Tasdiqlangan OUTCOME to‘lovlari bo‘yicha guruhlangan</p></div><span className="analytics-data-tag">API birligi</span></div>
-      {expenseBreakdown.length ? <div className="finance-breakdown-list">
-        {expenseBreakdown.map((item) => <div className="finance-breakdown-row" key={item.category}>
-          <div className="finance-breakdown-label"><b>{item.category}</b><span>{number(item.payment_count)} ta to‘lov</span><strong>{number(item.total_api_units)} API birligi</strong></div>
-          <div className="finance-breakdown-track"><i style={{width:(Number(item.total_api_units || 0)/maxExpenseTotal*100)+"%"}}/></div>
-        </div>)}
-      </div> : <div className="empty-state">Tanlangan davrda tasdiqlangan xarajatlar topilmadi.</div>}
-      <small className="management-insight-note">Uzum OpenAPI paymentPrice valyutasini ko‘rsatmaydi. Shu sabab summalar UZS deb belgilanmaydi.</small>
-    </section>}
+
     <section className="panel data-panel">
       <div className="panel-toolbar"><div className="panel-toolbar-title"><h2>Uzum SKU katalogi</h2><span>{number(meta.total ?? rows.length)} ta yozuv</span></div>
         <div className="toolbar-actions"><div className="search-box"><span>⌕</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Mahsulot yoki SKU qidirish..."/></div>
@@ -199,16 +190,7 @@ export function LiveOrdersPage() {
       <Kpi label="Tushum" value={money(summary?.revenue_uzs)} hint="Seller price × sof miqdor" icon={Wallet} tone="violet"/>
       <Kpi label="Sotuvchi foydasi" value={money(summary?.seller_profit_uzs)} hint="Uzum sellerProfit maydoni" icon={TrendingUp} tone="amber"/>
     </div>}
-    {(mode === "overview" || mode === "expenses") && status === "ready" && <section className="panel finance-breakdown-panel">
-      <div className="panel-heading"><div><h2>Xarajatlar tarkibi</h2><p>Tasdiqlangan OUTCOME to‘lovlari bo‘yicha guruhlangan</p></div><span className="analytics-data-tag">API birligi</span></div>
-      {expenseBreakdown.length ? <div className="finance-breakdown-list">
-        {expenseBreakdown.map((item) => <div className="finance-breakdown-row" key={item.category}>
-          <div className="finance-breakdown-label"><b>{item.category}</b><span>{number(item.payment_count)} ta to‘lov</span><strong>{number(item.total_api_units)} API birligi</strong></div>
-          <div className="finance-breakdown-track"><i style={{width:(Number(item.total_api_units || 0)/maxExpenseTotal*100)+"%"}}/></div>
-        </div>)}
-      </div> : <div className="empty-state">Tanlangan davrda tasdiqlangan xarajatlar topilmadi.</div>}
-      <small className="management-insight-note">Uzum OpenAPI paymentPrice valyutasini ko‘rsatmaydi. Shu sabab summalar UZS deb belgilanmaydi.</small>
-    </section>}
+
     <section className="panel data-panel">
       <div className="panel-toolbar"><div className="panel-toolbar-title"><h2>Finance buyurtma pozitsiyalari</h2><span>{number(meta.total ?? rows.length)} ta yozuv</span></div><div className="toolbar-actions"><div className="search-box"><span>⌕</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buyurtma, mahsulot yoki SKU..."/></div><button className="outline-button" onClick={() => analyticsApi.exportCsv("orders", range)} disabled={status !== "ready"}><ArrowDownToLine size={14}/>CSV eksport</button></div></div>
       <RecordTable columns={[
@@ -397,16 +379,7 @@ export function LiveProfitPage() {
       ]} rows={returns.products || []} emptyText="Tanlangan davrda qaytarilgan mahsulot yo‘q."/>
       <div className="table-footer"><span>Qiymat sellPrice × amountReturns asosida hisoblanadi.</span><span>To‘liq summa uchun moliyaviy yozuvlarni yangilang.</span></div>
     </section>}
-    {(mode === "overview" || mode === "expenses") && status === "ready" && <section className="panel finance-breakdown-panel">
-      <div className="panel-heading"><div><h2>Xarajatlar tarkibi</h2><p>Tasdiqlangan OUTCOME to‘lovlari bo‘yicha guruhlangan</p></div><span className="analytics-data-tag">API birligi</span></div>
-      {expenseBreakdown.length ? <div className="finance-breakdown-list">
-        {expenseBreakdown.map((item) => <div className="finance-breakdown-row" key={item.category}>
-          <div className="finance-breakdown-label"><b>{item.category}</b><span>{number(item.payment_count)} ta to‘lov</span><strong>{number(item.total_api_units)} API birligi</strong></div>
-          <div className="finance-breakdown-track"><i style={{width:(Number(item.total_api_units || 0)/maxExpenseTotal*100)+"%"}}/></div>
-        </div>)}
-      </div> : <div className="empty-state">Tanlangan davrda tasdiqlangan xarajatlar topilmadi.</div>}
-      <small className="management-insight-note">Uzum OpenAPI paymentPrice valyutasini ko‘rsatmaydi. Shu sabab summalar UZS deb belgilanmaydi.</small>
-    </section>}
+
     <section className="panel data-panel">
       <div className="panel-toolbar"><div className="panel-toolbar-title"><h2>Mahsulotlar bo‘yicha foyda</h2><span>{products.length} ta mahsulot</span></div><button className="outline-button" onClick={() => analyticsApi.exportCsv("orders", range)} disabled={status !== "ready"}><ArrowDownToLine size={14}/>Buyurtmalar CSV</button></div>
       <RecordTable columns={[

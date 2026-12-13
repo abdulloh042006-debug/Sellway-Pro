@@ -641,3 +641,22 @@ input[type=checkbox]{accent-color:#5278ed;width:13px;height:13px;cursor:pointer}
 @media(max-width:1150px){.profit-insights-kpi-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:850px){.management-insights-grid{grid-template-columns:1fr}.profit-insights-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){.management-insight-card{padding:11px}.finance-breakdown-label{grid-template-columns:1fr auto;row-gap:4px}.finance-breakdown-label span{grid-column:1}.finance-breakdown-label strong{grid-column:2;grid-row:1/3}}
+.email-auth,.identity-options{display:grid;gap:10px;margin:12px 0;min-width:0}
+.identity-options small{font-size:12px;color:#64748b}
+.email-auth label{display:grid;gap:6px;font-size:13px;margin:0}
+.email-auth input{font:inherit;font-size:15px;font-weight:400;padding:11px;border-radius:9px;border:1px solid #ccd6e2;min-width:0}
+.email-auth .primary-button,.identity-options button{justify-content:center;min-height:42px}
+.identity-options button:disabled{opacity:.65;cursor:not-allowed}
+.auth-toggle{color:#265fca;border:0;background:none;font-size:13px;margin:4px auto;cursor:pointer}
+.sample-banner{padding:10px 14px;background:#fff7de;color:#754808;border:1px solid #f4df99;border-radius:9px;font-size:13px;margin-bottom:14px}
+@media(max-width:720px){
+  .topbar-left,.breadcrumb,.settings-live-content,.settings-live-stack,.settings-live-card{min-width:0}
+  .breadcrumb>span,.topbar-actions>.primary-button{display:none}
+  .breadcrumb strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .topbar-actions{flex-shrink:0}
+  .settings-live-layout{grid-template-columns:minmax(0,1fr)}
+  .settings-live-layout .settings-nav{overflow-x:auto;flex-direction:row}
+  .settings-nav button{flex-shrink:0}
+  .settings-live-content{padding:14px}
+  .identity-options{max-width:100%}
+}

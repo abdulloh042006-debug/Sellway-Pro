@@ -201,12 +201,7 @@ export function DataPage({config}) {
   const [modal,setModal] = useState(false);
   const [filterOpen,setFilterOpen] = useState(false);
   const [selected,setSelected] = useState([]);
-  const storageKey = "sellway-demo:rows:" + config.title;
-  const [rows,setRows] = useState(()=>{
-    try { const saved=window.localStorage.getItem(storageKey); return saved?JSON.parse(saved):(config.rows||[]); }
-    catch { return config.rows||[]; }
-  });
-  useEffect(()=>{ window.localStorage.setItem(storageKey,JSON.stringify(rows)); },[storageKey,rows]);
+  const [rows,setRows] = useState(() => config.rows || []);
   const filtered = useMemo(()=>rows.filter((row)=>Object.values(row).join(" ").toLowerCase().includes(search.toLowerCase())).filter((row)=>{
     const status=String(row.status||"").toLowerCase();
     if (["Barchasi","All"].includes(tab)) return true;
@@ -258,11 +253,7 @@ function Modal({title,onClose,children}) {
 export function ChatPage() {
   const {notify}=useContext(UIContext);
   const [active,setActive]=useState(chatThreads[0].id);
-  const [threads,setThreads]=useState(()=>{
-    try { const saved=window.localStorage.getItem("sellway-demo:chat-threads"); return saved?JSON.parse(saved):chatThreads; }
-    catch { return chatThreads; }
-  });
-  useEffect(()=>{ window.localStorage.setItem("sellway-demo:chat-threads",JSON.stringify(threads)); },[threads]);
+  const [threads,setThreads]=useState(() => chatThreads);
   const [message,setMessage]=useState("");
   const current=threads.find(t=>t.id===active)||threads[0];
   const send=()=>{if(!message.trim())return;setThreads(prev=>prev.map(t=>t.id===active?{...t,messages:[...t.messages,{from:"me",text:message.trim()}],unread:false}:t));setMessage("");};

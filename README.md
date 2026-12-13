@@ -2,6 +2,26 @@
 
 Laravel 13 / PHP 8.5 API with the React/Vite Sellway seller dashboard in `frontend/`.
 
+## Tekshiruv hisoboti · 2026-12-13
+
+Asosiy kod `feature/analytics-gemini` branchining `5ab12233d556b2122aaaa8ce96ca2ecca4321e44` commitidan olindi. Ushbu arxivdagi o‘zgarishlar serverga yuborilmadi.
+
+| Bo‘lim | Koddagi holat |
+|---|---|
+| Dashboard | Ulangan hisobda overview API ishlatiladi. Sessiyasiz panel demo sifatida belgilanadi. |
+| Products, Orders, Finance, Profit | API so‘rovlari mavjud. Uch sahifani to‘xtatgan begona xarajat bloklari olib tashlandi. Orders moliyaviy pozitsiyalarni ko‘rsatadi. |
+| Analytics, CSV | Tarif va workspace tekshiriladi. sellerProfit barcha biznes xarajatlaridan keyingi sof foydani kafolatlamaydi. |
+| Uzum | Faqat o‘qish. Avtomatik FBS so‘rovi CREATED bilan cheklangan. Real sotuvchi kaliti ishlatilmadi. |
+| Integrations, Settings | Ulanishlar, jamoa, tarif va workspace uchun API bor. Workspace almashganda sahifa holati yangilanadi. |
+| Marketing, Reviews, Tasks, Reports, Chats, Support va boshqa DataPage sahifalari | Demo. O‘zgarishlar serverga yozilmaydi. Demo jadval va chat yozuvlari faqat joriy sahifa xotirasida saqlanadi. |
+| Gemini va qo‘lda to‘lov | Standart holatda o‘chiq. Real so‘rov yoki to‘lov bajarilmadi. |
+
+**Mahalliy natijalar.** PHP 8.5.5, Laravel 13.45, SQLite. 111 test va 570 tasdiq o‘tdi. Vite build va 45 Chromium tekshiruvi o‘tdi. UI sinovida autentifikatsiyalangan profil, workspace va to‘lov so‘rovlari sun’iy javoblar bilan tekshirildi. Alohida mobil Chromium sinovida haqiqiy lokal Laravel, SQLite va xatlarni tashqariga yubormaydigan lokal SMTP orqali ro‘yxat, email tasdig‘i, login, profil, parol tiklash va qayta login bajarildi. 390 px kenglikdagi profil sahifasining gorizontal chiqib ketishi tuzatildi.
+
+**Tashqi muhit.** Avvalgi Vercel Preview login va register sahifalari, Render /up va Google nonce HTTP 200 qaytardi. Brauzer sinovida proksi sertifikati sabab faqat ochiq Preview uchun sertifikat tekshiruvi vaqtincha o‘tkazib yuborildi. Hech qanday login ma’lumoti kiritilmadi. OAuth origin xatosi mustaqil qayta tasdiqlanmadi. Tashqi Google va Telegram akkauntlari, bot OTP, haqiqiy pochta, Neon/PostgreSQL, Docker va real Uzum bilan yakuniy sinov qolgan. Koddagi testlar to‘liq xavfsizlik auditi o‘rnini bosmaydi.
+
+**Staging uchun.** Google Cloud Web Client ichida Authorized JavaScript origins ro‘yxatiga `https://sellway-pro-dashboard-v2-git-feature-a-bc2721-cerifynowapp-1972.vercel.app` ni kiriting. Render FRONTEND_URL va FRONTEND_ORIGINS qiymatlarini ham tekshiring. Vercel Preview uchun VITE_API_BASE_URL qiymati `https://sellway-pro-staging-zq40.onrender.com`. Backend va frontend uchun bir xil provayder client ID laridan foydalaning. Mavjud bazaga faqat oddiy `php artisan migrate` ishlating. Yangi migratsiya users jadvaliga nullable unique telegram_subject qo‘shadi. Telegram orqali kirish botni ulashdan alohida. Avval sinov hisobida Profil sahifasida Telegram Login’ni bog‘lang, hisobdan chiqing va Telegram orqali qayta kiring.
+
 ## Stack
 
 - Laravel 13, PHP 8.5
@@ -23,6 +43,9 @@ Copy-Item .env.example .env.local
 # Set VITE_API_BASE_URL in .env.local to the HTTPS Laravel API base URL (no trailing /api).
 npm run dev
 npm run build
+# Start npm run preview in another terminal on 127.0.0.1:4173.
+# For the synthetic suite build with a local VITE_API_BASE_URL and no OAuth IDs.
+# Set EDGE_PATH to a local Chromium executable if the default Edge path is unavailable.
 npm run test:ui
 ```
 
@@ -58,14 +81,20 @@ Scheduled read-only Uzum sync is queued every 15 minutes. Production needs a per
 ## Authentication
 
 - `GET /api/auth/google/nonce` — creates a five-minute one-time nonce for Google Identity Services.
-- `POST /api/auth/google` — verifies the Google ID token signature, issuer, audience, verified email and one-time nonce; creates/links the user and default workspace.
+- `POST /api/auth/google` — verifies the Google ID token signature, issuer, audience, verified email and one-time nonce; uses an existing Google subject or creates a new account and default workspace.
 - `GET /api/auth/me`
 - `POST /api/auth/logout` — revokes only the current Sanctum token.
 - `GET /api/auth/telegram/status`, `POST /api/auth/telegram/link`, `DELETE /api/auth/telegram/link`
 - `POST /api/auth/telegram/send-code` — sends a six-digit, five-minute code to the linked Telegram chat.
 - `POST /api/auth/telegram/verify-code` — verifies the single-use code and upgrades the current pending token.
 
-Every Google login receives a limited `telegram:pending` Sanctum token. The auth cutover migration also downgrades previously issued user tokens so an old session cannot bypass the new verification. Pending sessions cannot read workspace details or Telegram account profile data; these become available only after the Telegram code is verified. Codes are hashed at rest, expire after five minutes, and allow at most five attempts. No email/password signup, email verification email, password-reset email, or Gmail API mailer is used.
+- `POST /api/auth/register` takes an email. `POST /api/auth/verify-email` consumes the email link with name, password and password_confirmation. Passwords require at least 12 characters and at most 72 bytes.
+- `POST /api/auth/login`, `POST /api/auth/forgot-password` and `POST /api/auth/reset-password` handle verified accounts. A reset revokes existing Sanctum tokens. Email links expire in 20 minutes and are consumed once. Configure a shared cache that supports locks.
+- Configure Laravel SMTP and a verified sender. The log mailer intentionally returns 503 for signup and recovery. Keep mail credentials exclusively on the server. Set FRONTEND_URL to the HTTPS frontend origin without a trailing path.
+- Set TELEGRAM_CLIENT_ID on Laravel and VITE_TELEGRAM_CLIENT_ID on Vite to the public Telegram Login client ID. Register the exact frontend origin with BotFather. Link a Telegram identity under Settings → Profil after initial Google or email sign-in. The Telegram Login library sends a signed ID token to `POST /api/auth/telegram/login` using a five-minute nonce from `GET /api/auth/telegram/nonce`. The server accepts RS256 and matches by Telegram OIDC subject. Bot chat IDs do not grant access.
+- A full session is required for `POST /api/auth/google/link` (matching verified email) and `POST` or `DELETE /api/auth/telegram/identity`. An email match alone never merges accounts.
+
+TELEGRAM_REQUIRE_VERIFICATION defaults to false. Enabling it requires a working bot for all login methods. Pending tokens expire after 15 minutes and cannot access workspace data. The legacy telegram_verified response flag means the session has passed the configured access gate. Use telegram_linked for the bot and telegram_login_enabled from /auth/me for the OIDC binding.
 
 Send the Sellway API's Sanctum access token as `Authorization: Bearer <token>`. Workspace-scoped routes additionally require `X-Workspace-ID`. The workspace must be a membership of the authenticated user.
 
@@ -168,7 +197,7 @@ Never add a real API token to `.env.example`, source files, React/Vite variables
 ## Tests and quality checks
 
 ```powershell
-php artisan migrate:fresh --force
+ # PHPUnit uses an isolated in-memory SQLite database. Never reset staging.
 php artisan test
 php vendor/bin/pint --test
 php artisan route:list --path=api
@@ -218,7 +247,7 @@ The Telegram bot is part of the Laravel API and uses an **incoming Telegram webh
 
 ### User flow
 
-1. After Google sign-in, the API includes a private Telegram deep link when both the bot token and username are configured and the account has not linked Telegram yet.
+1. When OTP is required after sign-in, the API includes a private Telegram deep link when both the bot token and username are configured and the account has not linked Telegram yet.
 2. The user opens the link and presses **Start** in the bot's private chat.
 3. The webhook validates Telegram's secret header, consumes the short-lived one-time token and links the Telegram user ID to the Sellway account.
 4. `/status` checks the link; `/help` lists supported bot commands.
@@ -251,7 +280,7 @@ The staging Blueprint generates `APP_KEY_GENERATED` as a base64-encoded 256-bit 
 For local development, `FRONTEND_URL` and `FRONTEND_ORIGINS` use `http://localhost:4173`. Before browser end-to-end tests against Vercel, add the exact HTTPS preview origin to both Render values. The local-only default intentionally does not open CORS to arbitrary sites.
 
 - `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, and `TELEGRAM_WEBHOOK_SECRET` remain unconfigured; enable `TELEGRAM_REQUIRE_VERIFICATION` only after webhook verification succeeds.
-- No email delivery is required for authentication. Google verifies the email claim in the signed ID token; the existing Telegram bot sends the six-digit login code.
+- Configure SMTP for email signup and recovery before staging acceptance. Test delivery to a dedicated test inbox.
 - Keep `GEMINI_ENABLED=false` until the owner intentionally configures the API key and reviews the data-processing consent.
 
 The repository now contains both parts: the Laravel API at the root and the React/Vite dashboard under `frontend/`. The Render Blueprint deploys the Laravel API; Vercel should build the `frontend/` root as a separate static site.

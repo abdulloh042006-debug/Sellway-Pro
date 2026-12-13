@@ -1,4 +1,13 @@
-const apiBase = () => (import.meta.env.VITE_API_BASE_URL || "").replace(/\/+$/, "");
+export function apiBase() {
+  const base = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/+$/, "");
+  if (!base) return "";
+  try {
+    const url = new URL(base);
+    if (url.username || url.password || url.search || url.hash) return "";
+    if (url.protocol === "https:" || (url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname))) return base;
+  } catch { return ""; }
+  return "";
+}
 const readToken = () => sessionStorage.getItem("sellway_access_token") || "";
 
 async function request(path, { method = "GET", body, authenticated = false, signal } = {}) {
@@ -37,6 +46,11 @@ async function request(path, { method = "GET", body, authenticated = false, sign
 }
 
 function saveSession(payload) {
+  if (payload.token) {
+    for (const key of Object.keys(sessionStorage)) {
+      if (key.startsWith("sellway_") || key === "sellway-demo-session") sessionStorage.removeItem(key);
+    }
+  }
   if (payload.token) sessionStorage.setItem("sellway_access_token", payload.token);
   if (payload.user) sessionStorage.setItem("sellway_user", JSON.stringify(payload.user));
   if (Object.prototype.hasOwnProperty.call(payload, "workspaces")) {
@@ -74,6 +88,12 @@ export const authApi = {
     window.dispatchEvent(new Event("sellway:workspace-changed"));
     return selected;
   },
+  async submit(path, body, authenticated = false, method = "POST") {
+    const result = await request("/auth/" + path, { method, body, authenticated });
+    if (result.token) saveSession(result);
+    return result;
+  },
+  telegramNonce: () => request("/auth/telegram/nonce"),
   async googleNonce() {
     return request("/auth/google/nonce");
   },
@@ -93,7 +113,7 @@ export const authApi = {
   },
   async unlinkTelegram() {
     const result = await request("/auth/telegram/link", { method: "DELETE", authenticated: true });
-    sessionStorage.setItem("sellway_telegram_verified", "false");
+    sessionStorage.setItem("sellway_telegram_verified", String(result.telegram_verified));
     sessionStorage.setItem("sellway_telegram_linked", "false");
     ["sellway_telegram_deep_link", "sellway_telegram_challenge"].forEach((key) => sessionStorage.removeItem(key));
     return result;

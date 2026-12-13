@@ -132,7 +132,7 @@ PEM);
         $this->postJson('/api/auth/google', [
             'credential' => $this->signedCredential($nonce),
             'nonce' => $nonce,
-        ])->assertOk()->assertJsonPath('user.id', $existing->id);
+        ])->assertOk()->assertJsonPath('user.id', $existing->id)->assertJsonCount(1, 'workspaces');
 
         $this->assertDatabaseCount('users', 1);
         $this->assertDatabaseHas('users', [
@@ -200,6 +200,7 @@ PEM);
     public function test_google_login_creates_a_verified_user_workspace_and_limited_pending_session(): void
     {
         config([
+            'services.telegram.require_verification' => true,
             'services.google.client_id' => 'sellway-client-id.apps.googleusercontent.com',
             'services.telegram.bot_username' => '',
             'services.telegram.bot_token' => '',
@@ -219,7 +220,7 @@ PEM);
             ->assertJsonPath('telegram_linked', false)
             ->assertJsonPath('telegram.configured', false)
             ->assertJsonCount(0, 'workspaces')
-            ->assertJsonStructure(['token', 'user' => ['id', 'email', 'google_id'], 'workspaces']);
+            ->assertJsonMissingPath('user.google_id')->assertJsonStructure(['token', 'user' => ['id', 'email'], 'workspaces']);
 
         $user = User::where('email', 'google-owner@example.test')->firstOrFail();
 
@@ -459,5 +460,58 @@ PEM);
 
         $this->expectException(ValidationException::class);
         app(TelegramLoginCodeService::class)->verify($user, $challenge['challenge_id'], '123456');
+    }
+
+    public function test_telegram_oidc_uses_provider_subject_and_rejects_replay(): void
+    {
+        config(['services.telegram.client_id' => '123456']);
+        Http::fake(['https://oauth.telegram.org/.well-known/jwks.json' => Http::response(['keys' => [$this->googleTestKey()]])]);
+        $user = User::factory()->create(['telegram_subject' => 'tg-sub']);
+        $nonce = $this->getJson('/api/auth/telegram/nonce')->assertOk()->json('nonce');
+        $credential = $this->signedCredential($nonce, ['iss' => 'https://oauth.telegram.org', 'aud' => 123456, 'sub' => 'tg-sub', 'email' => null]);
+        $this->postJson('/api/auth/telegram/login', compact('credential', 'nonce'))->assertOk()
+            ->assertJsonPath('user.id', $user->id)->assertJsonMissingPath('user.telegram_subject');
+        $this->postJson('/api/auth/telegram/login', compact('credential', 'nonce'))->assertUnprocessable();
+        $nonce = $this->getJson('/api/auth/telegram/nonce')->json('nonce');
+        $credential = $this->signedCredential($nonce, ['aud' => '123456', 'sub' => 'tg-sub']);
+        $this->postJson('/api/auth/telegram/login', compact('credential', 'nonce'))->assertUnprocessable();
+    }
+
+    public function test_google_email_match_requires_explicit_link(): void
+    {
+        config(['services.google.client_id' => 'sellway-client-id.apps.googleusercontent.com']);
+        $this->fakeGoogleKeys();
+        $user = User::factory()->create(['email' => 'google-owner@example.test']);
+        $nonce = $this->getJson('/api/auth/google/nonce')->json('nonce');
+        $credential = $this->signedCredential($nonce);
+        $this->postJson('/api/auth/google', compact('credential', 'nonce'))->assertConflict();
+        $this->assertNull($user->refresh()->google_id);
+        $nonce = $this->getJson('/api/auth/google/nonce')->json('nonce');
+        $credential = $this->signedCredential($nonce);
+        $this->withToken($user->createToken('session')->plainTextToken)
+            ->postJson('/api/auth/google/link', compact('credential', 'nonce'))->assertOk();
+        $this->assertSame('google-user-subject-123', $user->refresh()->google_id);
+    }
+
+    public function test_telegram_identity_binding_is_explicit_unique_and_revocable(): void
+    {
+        config(['services.telegram.client_id' => '123456']);
+        Http::fake(['https://oauth.telegram.org/.well-known/jwks.json' => Http::response(['keys' => [$this->googleTestKey()]])]);
+        $first = User::factory()->create();
+        $other = User::factory()->create();
+        $credentials = function (): array {
+            $nonce = $this->getJson('/api/auth/telegram/nonce')->json('nonce');
+            $credential = $this->signedCredential($nonce, ['iss' => 'https://oauth.telegram.org', 'aud' => '123456', 'sub' => 'telegram-owner']);
+
+            return compact('credential', 'nonce');
+        };
+        $this->postJson('/api/auth/telegram/login', $credentials())->assertForbidden();
+        $this->actingAs($first, 'sanctum')->postJson('/api/auth/telegram/identity', $credentials())->assertOk();
+        $this->actingAs($other, 'sanctum')->postJson('/api/auth/telegram/identity', $credentials())->assertConflict();
+        $this->assertNull($other->refresh()->telegram_subject);
+        $this->postJson('/api/auth/telegram/login', $credentials())->assertOk()->assertJsonPath('user.id', $first->id);
+        $this->actingAs($first, 'sanctum')->deleteJson('/api/auth/telegram/identity')->assertOk();
+        $this->assertNull($first->refresh()->telegram_subject);
+        $this->assertSame(0, $first->tokens()->count());
     }
 }

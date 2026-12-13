@@ -187,12 +187,16 @@ function readAccountInfo() {
   return {
     userName,
     initials,
+    workspaceId: sessionStorage.getItem("sellway_workspace_id"),
     workspaceName: sessionStorage.getItem("sellway_workspace_name") || "Demo do‘kon",
     isDemo: !sessionStorage.getItem("sellway_access_token")
   };
 }
 
 function DashboardLayout() {
+  const { pathname } = useLocation();
+  const sample = Boolean(pageConfigs[pathname]) && !/^\/dashboard\/(products|orders|finance(\/(cash-flow|profit|expenses|payouts))?)$/.test(pathname)
+    || ["/dashboard/support", "/dashboard/chats"].includes(pathname);
   const navigate = useNavigate();
   const [accountInfo, setAccountInfo] = useState(readAccountInfo);
   const [period, setPeriod] = useState("30 kun");
@@ -206,7 +210,11 @@ function DashboardLayout() {
     window.__sellwayToast = window.setTimeout(() => setToast(""), 2800);
   };
   useEffect(() => {
-    const refreshAccount = () => setAccountInfo(readAccountInfo());
+    const refreshAccount = () => {
+      const account = readAccountInfo();
+      setAccountInfo(account);
+      notify("Faol ish maydoni " + account.workspaceName + " ga almashtirildi.");
+    };
     window.addEventListener("sellway:workspace-changed", refreshAccount);
     return () => window.removeEventListener("sellway:workspace-changed", refreshAccount);
   }, []);
@@ -218,12 +226,16 @@ function DashboardLayout() {
     notify("Sellway sessiyasi yakunlandi.");
     navigate("/login");
   };
+  if (!accountInfo.isDemo && sessionStorage.getItem("sellway_telegram_verified") === "false") {
+    return <Navigate to="/verify-phone" replace/>;
+  }
   return <UIContext.Provider value={{ period, setPeriod, notify, dark }}>
     <div className={`dashboard-shell ${dark ? "dark-mode" : ""}`}>
       <Sidebar collapsed={collapsed} mobileOpen={mobileOpen} onToggle={() => setCollapsed(!collapsed)} onClose={() => setMobileOpen(false)} onLogout={logout} accountInfo={accountInfo}/>
       <div className="dashboard-main">
         <Topbar onMenu={() => setMobileOpen(true)} dark={dark} onTheme={() => setDark(!dark)} accountInfo={accountInfo}/>
-        <main className="page-content"><Outlet/></main>
+        <main className="page-content">{(sample || accountInfo.isDemo) && <aside className="sample-banner">Demo rejimi · Namunaviy ma’lumotlar. O‘zgarishlar serverga saqlanmaydi.</aside>}
+          <Outlet key={accountInfo.workspaceId}/></main>
       </div>
       {toast && <div className="toast"><span className="toast-check">✓</span>{toast}</div>}
     </div>
@@ -252,7 +264,7 @@ export default function App() {
         "/dashboard/finance/cash-flow", "/dashboard/finance/profit",
         "/dashboard/finance/expenses", "/dashboard/finance/payouts"
       ].includes(route)).map(([route, config]) => (
-        <Route key={route} path={route.replace("/dashboard/", "")} element={<DataPage config={config}/>}/>
+        <Route key={route} path={route.replace("/dashboard/", "")} element={<DataPage key={route} config={config}/>}/>
       ))}
       <Route path="chats" element={<ChatPage/>}/>
       <Route path="integrations" element={<IntegrationsPage/>}/>

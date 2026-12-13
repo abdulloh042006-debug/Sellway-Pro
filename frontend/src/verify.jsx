@@ -92,7 +92,7 @@ export function VerifyPhonePage() {
       <section className="verify-card">
         <div className="verify-icon"><ShieldCheck size={28}/></div>
         <h1>Telegram orqali tasdiqlash</h1>
-        <p>Google hisobingiz tasdiqlandi. Sellway Pro’ga kirishni yakunlash uchun Telegram botga yuborilgan 6 xonali kodni kiriting.</p>
+        <p>Qo‘shimcha tasdiqlash yoqilgan. Sellway Pro’ga kirishni yakunlash uchun Telegram botga yuborilgan 6 xonali kodni kiriting.</p>
 
         {hasSession ? <>
           <div className="verify-status-row">
@@ -111,8 +111,8 @@ export function VerifyPhonePage() {
           </form>}
           <button className="secondary-button verify-secondary" type="button" onClick={refreshStatus} disabled={busy}><RefreshCw size={16}/>{busy ? "Tekshirilmoqda..." : "Telegram holatini yangilash"}</button>
         </> : <>
-          <div className="empty-state"><CheckCircle2 size={24}/><b>{demoSession ? "Demo rejim" : "Google sessiyasi topilmadi"}</b><span>{demoSession ? "Demo panelni ochishingiz mumkin." : "Qayta Google orqali kiring."}</span></div>
-          <button className="primary-button verify-primary" type="button" onClick={() => navigate(demoSession ? "/dashboard" : "/login")}>{demoSession ? "Demo panelga o‘tish" : "Google orqali kirish"} <ArrowRight size={15}/></button>
+          <div className="empty-state"><CheckCircle2 size={24}/><b>{demoSession ? "Demo rejim" : "Kirish sessiyasi topilmadi"}</b><span>{demoSession ? "Demo panelni ochishingiz mumkin." : "Qayta kiring."}</span></div>
+          <button className="primary-button verify-primary" type="button" onClick={() => navigate(demoSession ? "/dashboard" : "/login")}>{demoSession ? "Demo panelga o‘tish" : "Tizimga kirish"} <ArrowRight size={15}/></button>
         </>}
 
         {verified && <div className="auth-feedback">Telegram tasdiqlangan.</div>}

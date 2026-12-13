@@ -16,6 +16,8 @@ class AuthController extends Controller
 
         return response()->json([
             'user' => $user,
+            'telegram_login_enabled' => filled($user->telegram_subject),
+            'google_login_enabled' => filled($user->google_id),
             'telegram_verified' => $telegramVerified,
             'telegram_linked' => $user->telegramAccount()->exists(),
             'workspaces' => WorkspaceResource::collection(
