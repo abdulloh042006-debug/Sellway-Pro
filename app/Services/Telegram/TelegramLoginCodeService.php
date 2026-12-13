@@ -44,7 +44,18 @@ class TelegramLoginCodeService
         try {
             $this->bot->sendMessage(
                 $account->chat_id,
-                "Sellway Pro kirish kodi: {$code}\n\nKod 5 daqiqa amal qiladi. Uni hech kimga bermang."
+                "🔐 <b>Sellway Pro kirish kodi:</b>\n\n<code>{$code}</code>\n\n⏳ Amal qilish muddati: <b>5 daqiqa</b>.\n🔒 Xavfsizlik uchun bu kodni hech kimga bermang.",
+                'HTML',
+                [
+                    'inline_keyboard' => [
+                        [
+                            [
+                                'text' => '📋 Kodni nusxalash',
+                                'copy_text' => ['text' => $code],
+                            ],
+                        ],
+                    ],
+                ],
             );
         } catch (TelegramApiException $exception) {
             $challenge->delete();

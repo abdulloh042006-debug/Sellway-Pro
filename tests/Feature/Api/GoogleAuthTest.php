@@ -315,7 +315,7 @@ PEM);
         $deliveredCode = null;
         Http::fake(function (ClientRequest $request) use (&$deliveredCode) {
             if (str_ends_with($request->url(), '/sendMessage')) {
-                preg_match('/kirish kodi: (\d{6})/', (string) ($request['text'] ?? ''), $matches);
+                preg_match('/<code>(\d{6})<\/code>/', (string) ($request['text'] ?? ''), $matches);
                 $deliveredCode = $matches[1] ?? null;
             }
 
@@ -345,6 +345,16 @@ PEM);
         $challenge = app(TelegramLoginCodeService::class)->sendFor($user);
 
         $this->assertNotNull($deliveredCode);
+
+        Http::assertSent(function (ClientRequest $request) use ($deliveredCode): bool {
+            $copyButton = $request['reply_markup']['inline_keyboard'][0][0] ?? [];
+
+            return str_ends_with($request->url(), '/sendMessage')
+                && ($request['parse_mode'] ?? null) === 'HTML'
+                && ($copyButton['text'] ?? null) === '📋 Kodni nusxalash'
+                && ($copyButton['copy_text']['text'] ?? null) === $deliveredCode;
+        });
+
         $storedChallenge = TelegramLoginChallenge::firstOrFail();
         $this->assertNotSame($challenge['challenge_id'], $storedChallenge->challenge_hash);
         $this->assertNotSame($deliveredCode, $storedChallenge->code_hash);
