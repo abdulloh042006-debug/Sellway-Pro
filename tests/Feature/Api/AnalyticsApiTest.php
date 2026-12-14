@@ -216,6 +216,63 @@ class AnalyticsApiTest extends TestCase
         $this->assertStringContainsString('does not specify the reporting period', $response->json('data.metric_notes.categories'));
     }
 
+    public function test_finance_order_status_uses_scoped_item_availability_not_identified_orders(): void
+    {
+        $user = User::factory()->create(['email_verified_at' => now()]);
+        $workspace = $this->workspaceFor($user);
+        $connection = $this->connectionFor($workspace, $user);
+        $otherConnection = $this->connectionFor($workspace, $user, '23456');
+        WorkspaceSubscription::create([
+            'workspace_id' => $workspace->id,
+            'plan_code' => 'business',
+            'analytics_addon' => true,
+            'status' => 'active',
+        ]);
+
+        foreach ([
+            ['selected-null', $connection->id, '2026-12-01', null, 12000, 2500],
+            ['selected-blank', $connection->id, '2026-12-01', ' ', 3000, 500],
+            ['other-shop', $otherConnection->id, '2026-12-02', 'order-1', 70000, 8000],
+        ] as [$itemId, $shopId, $date, $orderId, $profit, $withdrawn]) {
+            AnalyticsOrderItem::create([
+                'workspace_id' => $workspace->id,
+                'marketplace_connection_id' => $shopId,
+                'external_item_id' => $itemId,
+                'order_id' => $orderId,
+                'event_at' => $date.' 08:00:00',
+                'event_date' => $date,
+                'status' => 'TO_WITHDRAW',
+                'quantity' => 1,
+                'seller_price' => 100000,
+                'seller_profit' => $profit,
+                'withdrawn_profit' => $withdrawn,
+                'last_seen_at' => now(),
+            ]);
+        }
+
+        $overviewUrl = '/api/analytics/overview?connection_id='.$connection->id;
+        $this->actingAs($user, 'sanctum')->withHeaders($this->workspaceHeaders($workspace));
+
+        $this->getJson($overviewUrl.'&from=2026-12-01&to=2026-12-01')
+            ->assertOk()
+            ->assertJsonPath('data.summary.orders', 0)
+            ->assertJsonPath('data.summary.seller_profit_uzs', 15000)
+            ->assertJsonPath('data.summary.withdrawn_profit_uzs', 3000)
+            ->assertJsonPath('data.data_status.finance_orders', 'available');
+
+        $this->getJson($overviewUrl.'&from=2026-12-02&to=2026-12-02')
+            ->assertOk()
+            ->assertJsonPath('data.summary.orders', 0)
+            ->assertJsonPath('data.summary.seller_profit_uzs', 0)
+            ->assertJsonPath('data.data_status.finance_orders', 'awaiting_sync');
+
+        $this->getJson('/api/analytics/overview?connection_id='.$otherConnection->id.'&from=2026-12-02&to=2026-12-02')
+            ->assertOk()
+            ->assertJsonPath('data.summary.orders', 1)
+            ->assertJsonPath('data.summary.seller_profit_uzs', 70000)
+            ->assertJsonPath('data.data_status.finance_orders', 'available');
+    }
+
     public function test_slow_stock_only_shows_latest_eligible_skus_in_the_selected_shop(): void
     {
         $user = User::factory()->create(['email_verified_at' => now()]);

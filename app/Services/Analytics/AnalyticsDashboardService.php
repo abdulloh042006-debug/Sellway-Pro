@@ -218,7 +218,7 @@ class AnalyticsDashboardService
             'slow_stock' => $slowStock,
             'slow_stock_days_threshold' => self::SLOW_STOCK_DAYS,
             'data_status' => [
-                'finance_orders' => $orderCount > 0 ? 'available' : 'awaiting_sync',
+                'finance_orders' => (clone $orders)->exists() ? 'available' : 'awaiting_sync',
                 'finance_expenses' => (int) ($paymentTotals->total_count ?? 0) > 0 ? 'available' : 'awaiting_sync',
                 'product_snapshots' => $latestSnapshotDate ? 'available' : 'awaiting_sync',
                 'product_snapshot_date' => $latestSnapshotDate,
