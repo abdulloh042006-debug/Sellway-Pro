@@ -10,7 +10,7 @@ class SetTelegramWebhook extends Command
 {
     protected $signature = 'telegram:webhook:set';
 
-    protected $description = 'Register the Sellway Pro Telegram webhook with Telegram';
+    protected $description = 'Register the SavdoPilot Telegram webhook with Telegram';
 
     public function handle(TelegramBotClient $bot): int
     {

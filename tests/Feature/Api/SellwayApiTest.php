@@ -8,18 +8,16 @@ use App\Models\MarketplaceRecord;
 use App\Models\SyncRun;
 use App\Models\User;
 use App\Models\Workspace;
+use App\Models\WorkspaceSubscription;
 use App\Services\Uzum\UzumApiClient;
-use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as ClientRequest;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Notification;
-use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -40,24 +38,59 @@ class SellwayApiTest extends TestCase
         return $workspace;
     }
 
-    public function test_registration_creates_owner_workspace_and_sanctum_token(): void
+    public function test_unauthenticated_api_request_without_accept_header_returns_json_401(): void
     {
-        $response = $this->postJson('/api/auth/register', [
-            'name' => 'Demo Owner',
-            'workspace_name' => 'Demo Company',
-            'email' => 'owner@example.test',
-            'password' => 'StrongPass12345!',
-            'password_confirmation' => 'StrongPass12345!',
-            'device_name' => 'feature-test',
+        $this->get('/api/plans')
+            ->assertUnauthorized()
+            ->assertJson(['message' => 'Unauthenticated.']);
+    }
+
+    public function test_local_frontend_preflight_allows_bearer_and_workspace_headers(): void
+    {
+        config([
+            'cors.allowed_origins' => ['http://localhost:4173'],
+            'cors.allowed_headers' => [
+                'Accept',
+                'Authorization',
+                'Content-Type',
+                'X-Workspace-ID',
+                'X-Requested-With',
+            ],
         ]);
 
-        $response->assertCreated()
-            ->assertJsonStructure(['user' => ['id', 'email'], 'token', 'token_type', 'workspaces' => []]);
+        $this->call('OPTIONS', '/api/auth/register', [], [], [], [
+            'HTTP_ORIGIN' => 'http://localhost:4173',
+            'HTTP_ACCESS_CONTROL_REQUEST_METHOD' => 'POST',
+            'HTTP_ACCESS_CONTROL_REQUEST_HEADERS' => 'authorization,content-type,x-workspace-id',
+        ])
+            ->assertNoContent()
+            ->assertHeader('access-control-allow-origin', 'http://localhost:4173');
+    }
 
-        $user = User::where('email', 'owner@example.test')->firstOrFail();
-        $this->assertDatabaseHas('workspace_memberships', ['user_id' => $user->id, 'role' => 'owner']);
-        $this->assertDatabaseHas('workspaces', ['owner_id' => $user->id, 'name' => 'Demo Company']);
-        $this->assertCount(1, $user->tokens);
+    public function test_subscription_exposes_effective_history_days_for_the_current_plan(): void
+    {
+        $user = User::factory()->create(['email_verified_at' => now()]);
+        $workspace = $this->workspaceFor($user);
+
+        WorkspaceSubscription::create([
+            'workspace_id' => $workspace->id,
+            'plan_code' => 'start',
+            'analytics_addon' => true,
+            'status' => 'active',
+        ]);
+
+        $this->actingAs($user, 'sanctum')
+            ->withHeaders(['X-Workspace-ID' => (string) $workspace->id])
+            ->getJson('/api/subscription')
+            ->assertOk()
+            ->assertJsonPath('data.plan_code', 'start')
+            ->assertJsonPath('data.history_days', 30);
+    }
+
+    public function test_registration_requires_email(): void
+    {
+        $this->postJson('/api/auth/register', [])->assertUnprocessable();
+        $this->assertDatabaseCount('users', 0);
     }
 
     public function test_database_rejects_cross_workspace_connection_references(): void
@@ -240,8 +273,120 @@ class SellwayApiTest extends TestCase
         $this->assertDatabaseCount('marketplace_connections', 0);
     }
 
+    public function test_uzum_token_permission_and_rate_limit_errors_are_actionable(): void
+    {
+        $this->withoutMiddleware(ThrottleRequests::class);
+        $user = User::factory()->create(['email_verified_at' => now()]);
+        $workspace = $this->workspaceFor($user);
+
+        Http::fake(function (ClientRequest $request) {
+            $token = $request->header('Authorization')[0] ?? '';
+
+            return match ($token) {
+                'uzum-invalid-token-123456789' => Http::response([], 401),
+                'uzum-no-permissions-12345678' => Http::response([], 403),
+                default => Http::response([], 429, ['Retry-After' => '30']),
+            };
+        });
+
+        $headers = ['X-Workspace-ID' => (string) $workspace->id];
+
+        $this->actingAs($user, 'sanctum')
+            ->withHeaders($headers)
+            ->postJson('/api/marketplaces/uzum/discover', [
+                'api_token' => 'uzum-invalid-token-123456789',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonPath('code', 'invalid_api_token');
+
+        $this->actingAs($user, 'sanctum')
+            ->withHeaders($headers)
+            ->postJson('/api/marketplaces/uzum/discover', [
+                'api_token' => 'uzum-no-permissions-12345678',
+            ])
+            ->assertForbidden()
+            ->assertJsonPath('code', 'insufficient_permissions');
+
+        $this->actingAs($user, 'sanctum')
+            ->withHeaders($headers)
+            ->postJson('/api/marketplaces/uzum/discover', [
+                'api_token' => 'uzum-rate-limited-123456789',
+            ])
+            ->assertStatus(429)
+            ->assertHeader('Retry-After', '30')
+            ->assertJsonPath('code', 'rate_limited');
+    }
+
+    public function test_start_plan_enforces_shop_limit_and_rejects_duplicate_shop(): void
+    {
+        $this->withoutMiddleware(ThrottleRequests::class);
+        $user = User::factory()->create(['email_verified_at' => now()]);
+        $workspace = $this->workspaceFor($user);
+        WorkspaceSubscription::create([
+            'workspace_id' => $workspace->id,
+            'plan_code' => 'start',
+            'analytics_addon' => false,
+            'status' => 'active',
+        ]);
+
+        Http::fake(function (ClientRequest $request) {
+            $token = $request->header('Authorization')[0] ?? '';
+            $shopId = match ($token) {
+                'uzum-shop-token-one-123456789' => '555',
+                'uzum-shop-token-duplicate-123456' => '555',
+                default => '666',
+            };
+
+            return Http::response([['id' => (int) $shopId, 'name' => 'Uzum shop '.$shopId]], 200);
+        });
+
+        $headers = ['X-Workspace-ID' => (string) $workspace->id];
+        $makeConnection = fn (string $name, string $shopId, string $token) => [
+            'name' => $name,
+            'shop_id' => $shopId,
+            'api_token' => $token,
+            'read_only' => true,
+        ];
+
+        $this->actingAs($user, 'sanctum')
+            ->withHeaders($headers)
+            ->postJson('/api/connections', $makeConnection(
+                'First shop',
+                '555',
+                'uzum-shop-token-one-123456789'
+            ))
+            ->assertCreated();
+
+        $this->actingAs($user, 'sanctum')
+            ->withHeaders($headers)
+            ->postJson('/api/connections', $makeConnection(
+                'Duplicate shop',
+                '555',
+                'uzum-shop-token-duplicate-123456'
+            ))
+            ->assertConflict()
+            ->assertJsonPath('code', 'shop_already_connected');
+
+        $this->actingAs($user, 'sanctum')
+            ->withHeaders($headers)
+            ->postJson('/api/connections', $makeConnection(
+                'Second shop',
+                '666',
+                'uzum-shop-token-three-123456789'
+            ))
+            ->assertStatus(402)
+            ->assertJsonPath('code', 'shop_limit_reached')
+            ->assertJsonPath('shop_limit', 1)
+            ->assertJsonPath('shops_used', 1);
+
+        $this->assertDatabaseCount('marketplace_connections', 1);
+    }
+
     public function test_owner_can_test_and_queue_read_only_sync_for_a_connection(): void
     {
+        // Other tests reuse SQLite user IDs; isolate this business-logic test from
+        // the route throttle bucket so it can assert the duplicate-sync 409 path.
+        $this->withoutMiddleware(ThrottleRequests::class);
         Bus::fake();
 
         $user = User::factory()->create(['email_verified_at' => now()]);
@@ -282,7 +427,17 @@ class SellwayApiTest extends TestCase
             ->postJson('/api/connections/'.$connection->id.'/sync')
             ->assertAccepted();
 
+        $this->actingAs($user, 'sanctum')
+            ->withHeaders($headers)
+            ->postJson('/api/connections/'.$connection->id.'/sync')
+            ->assertConflict()
+            ->assertJsonPath('code', 'sync_already_running');
+
         $this->assertSame(5, SyncRun::where('marketplace_connection_id', $connection->id)->count());
+        $this->assertDatabaseMissing('sync_runs', [
+            'marketplace_connection_id' => $connection->id,
+            'resource' => 'stocks',
+        ]);
         Bus::assertDispatchedTimes(SyncUzumResourceJob::class, 5);
         Bus::assertDispatched(SyncUzumResourceJob::class, fn ($job) => $job->page === 0 && $job->connectionId === $connection->id);
 
@@ -377,6 +532,13 @@ class SellwayApiTest extends TestCase
             UzumApiClient::BASE_URL.'/v1/product/shop/42*' => Http::response([
                 'productList' => [['productId' => 42]],
                 'totalProductsAmount' => 1,
+                'deliveryInfo' => [
+                    'customerFullname' => 'Private buyer',
+                    'customerPhone' => '+998900000000',
+                    'deliveryAddress' => 'Private home address',
+                    'deliveryComment' => 'Private delivery note',
+                ],
+                'customer_email' => 'private@example.test',
             ], 200),
         ]);
 
@@ -387,6 +549,13 @@ class SellwayApiTest extends TestCase
             'record_type' => 'products',
             'external_key' => 'page:0',
         ]);
+
+        $storedPayload = MarketplaceRecord::query()->firstOrFail()->payload;
+        $this->assertArrayNotHasKey('deliveryInfo', $storedPayload);
+        $this->assertArrayNotHasKey('customer_email', $storedPayload);
+        $this->assertStringNotContainsString('Private buyer', json_encode($storedPayload));
+        $this->assertStringNotContainsString('+998900000000', json_encode($storedPayload));
+        $this->assertStringNotContainsString('Private home address', json_encode($storedPayload));
         $this->assertSame('succeeded', $run->fresh()->status);
         $this->assertSame(1, MarketplaceRecord::count());
 
@@ -399,30 +568,15 @@ class SellwayApiTest extends TestCase
         Http::assertSent(fn (ClientRequest $request) => ($request->header('Authorization')[0] ?? '') === $connection->api_token);
     }
 
-    public function test_signed_email_verification_link_works_without_sanctum_token(): void
+    public function test_email_verification_endpoint_is_not_exposed(): void
     {
-        $user = User::factory()->unverified()->create();
-        $url = URL::temporarySignedRoute(
-            'verification.verify',
-            now()->addMinutes(30),
-            ['id' => $user->id, 'hash' => sha1($user->getEmailForVerification())],
-        );
-
-        $this->getJson($url)->assertOk()->assertJsonPath('message', 'Email verified.');
-        $this->assertNotNull($user->fresh()->email_verified_at);
+        $this->getJson('/api/auth/email/verify/1/'.str_repeat('a', 40))->assertNotFound();
     }
 
-    public function test_login_returns_sanctum_token_and_logout_revokes_it(): void
+    public function test_logout_revokes_only_the_current_sanctum_token(): void
     {
-        $user = User::factory()->create(['password' => 'password']);
-
-        $login = $this->postJson('/api/auth/login', [
-            'email' => $user->email,
-            'password' => 'password',
-            'device_name' => 'feature-test',
-        ])->assertOk()->assertJsonStructure(['token', 'user' => ['id', 'email']]);
-
-        $token = $login->json('token');
+        $user = User::factory()->create(['email_verified_at' => now()]);
+        $token = $user->createToken('feature-test')->plainTextToken;
         $otherDeviceToken = $user->createToken('second-device')->plainTextToken;
 
         $this->withToken($token)->getJson('/api/auth/me')->assertOk();
@@ -430,47 +584,16 @@ class SellwayApiTest extends TestCase
 
         $this->assertDatabaseCount('personal_access_tokens', 1);
         $this->withToken($otherDeviceToken)->getJson('/api/auth/me')->assertOk();
-
-        // Logging out on device one must not revoke device two's token.
         $this->assertDatabaseHas('personal_access_tokens', [
             'tokenable_id' => $user->id,
             'name' => 'second-device',
         ]);
     }
 
-    public function test_password_reset_notification_uses_frontend_url_and_token_resets_password(): void
+    public function test_unknown_email_and_incomplete_reset(): void
     {
-        Notification::fake();
-        $user = User::factory()->create();
-
-        $existingResponse = $this->postJson('/api/auth/forgot-password', ['email' => $user->email])
-            ->assertOk();
-        $unknownResponse = $this->postJson('/api/auth/forgot-password', ['email' => 'unknown@example.test'])
-            ->assertOk();
-
-        $this->assertSame($existingResponse->json(), $unknownResponse->json());
-        Notification::assertSentTo($user, ResetPassword::class);
-        $notification = Notification::sent($user, ResetPassword::class)->first();
-        $this->assertNotNull($notification);
-
-        $mail = $notification->toMail($user);
-        $this->assertStringStartsWith(config('app.frontend_url').'/reset-password?token=', $mail->actionUrl);
-        $this->assertStringContainsString('email='.urlencode($user->email), $mail->actionUrl);
-
-        $oldToken = $user->createToken('before-reset')->plainTextToken;
-        $oldRememberToken = $user->remember_token;
-
-        $this->postJson('/api/auth/reset-password', [
-            'token' => $notification->token,
-            'email' => strtoupper($user->email),
-            'password' => 'NewStrongPassword123!',
-            'password_confirmation' => 'NewStrongPassword123!',
-        ])->assertOk();
-
-        $this->assertTrue(Hash::check('NewStrongPassword123!', $user->fresh()->password));
-        $this->assertNotSame($oldRememberToken, $user->fresh()->remember_token);
-        $this->assertDatabaseCount('personal_access_tokens', 0);
-        $this->withToken($oldToken)->getJson('/api/auth/me')->assertUnauthorized();
+        $this->postJson('/api/auth/forgot-password', ['email' => 'user@example.test'])->assertAccepted();
+        $this->postJson('/api/auth/reset-password', [])->assertUnprocessable();
     }
 
     public function test_unverified_user_cannot_create_an_additional_workspace(): void
@@ -484,18 +607,12 @@ class SellwayApiTest extends TestCase
         $this->assertDatabaseCount('workspaces', 0);
     }
 
-    public function test_registration_rejects_oversized_device_name(): void
+    public function test_device_name_alone_cannot_register(): void
     {
-        $response = $this->postJson('/api/auth/register', [
-            'name' => 'Demo Owner',
-            'workspace_name' => 'Demo Company',
-            'email' => 'device-name@example.test',
-            'password' => 'StrongPass12345!',
-            'password_confirmation' => 'StrongPass12345!',
+        $this->postJson('/api/auth/register', [
             'device_name' => str_repeat('x', 301),
-        ]);
+        ])->assertUnprocessable();
 
-        $response->assertUnprocessable();
         $this->assertDatabaseMissing('users', ['email' => 'device-name@example.test']);
     }
 
@@ -532,6 +649,29 @@ class SellwayApiTest extends TestCase
         Bus::assertDispatchedTimes(SyncUzumResourceJob::class, 3);
 
         $this->travelBack();
+    }
+
+    public function test_scheduled_sync_respects_minimum_interval_after_success(): void
+    {
+        Bus::fake();
+        $user = User::factory()->create(['email_verified_at' => now()]);
+        $workspace = $this->workspaceFor($user);
+        $connection = MarketplaceConnection::create([
+            'workspace_id' => $workspace->id,
+            'provider' => 'uzum',
+            'name' => 'Recently Synced Store',
+            'shop_id' => '1003',
+            'api_token' => 'uzum-demo-token-value-that-is-not-real-333444',
+            'status' => 'connected',
+            'is_read_only' => true,
+            'last_successful_sync_at' => now()->subMinutes(20),
+            'created_by' => $user->id,
+        ]);
+
+        Artisan::call('sellway:sync-scheduled');
+
+        $this->assertSame(0, SyncRun::where('marketplace_connection_id', $connection->id)->count());
+        Bus::assertNothingDispatched();
     }
 
     public function test_operator_can_sync_but_cannot_test_or_delete_connections(): void

@@ -4,6 +4,7 @@ namespace App\Services\Uzum;
 
 use App\Exceptions\UzumApiException;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -30,10 +31,10 @@ class UzumApiClient
      * Uzum pages are zero-indexed. shopIds uses OpenAPI style=form, explode=false,
      * therefore it must be serialized as one comma-separated query value.
      */
-    public function page(string $resource, string $shopId, int $page = 0, int $size = 50): array
+    public function page(string $resource, string $shopId, int $page = 0, int $size = 50, ?int $dateFromMs = null, ?int $dateToMs = null): array
     {
         abort_unless($page >= 0, 422, 'Page must be zero or greater.');
-        $maxSize = $resource === 'stocks' ? 100 : ($resource === 'orders' ? 50 : 100);
+        $maxSize = $resource === 'stocks' ? 100 : (in_array($resource, ['orders', 'fbs_orders'], true) ? 50 : 100);
         abort_unless($size >= 1 && $size <= $maxSize, 422, "Page size must be between 1 and {$maxSize}.");
 
         $pagination = ['page' => $page, 'size' => $size];
@@ -44,11 +45,59 @@ class UzumApiClient
             'orders' => $this->get('/v2/fbs/orders', $pagination + [
                 'shopIds' => $this->shopIds($shopId),
                 'status' => 'CREATED',
-            ]),
-            'finance_orders' => $this->get('/v1/finance/orders', $pagination + ['shopIds' => $this->shopIds($shopId)]),
-            'finance_expenses' => $this->get('/v1/finance/expenses', $pagination + ['shopIds' => $this->shopIds($shopId)]),
+            ] + $this->dateRangeSeconds($dateFromMs, $dateToMs)),
+            'fbs_orders' => $this->get('/v2/fbs/orders', $pagination + [
+                'shopIds' => $this->shopIds($shopId),
+                'scheme' => 'FBS',
+            ] + $this->dateRangeSeconds($dateFromMs, $dateToMs)),
+            'fbo_invoices' => $this->get('/v1/shop/'.rawurlencode($shopId).'/invoice', $pagination),
+            'finance_orders' => $this->get('/v1/finance/orders', $pagination + [
+                'shopIds' => $this->shopIds($shopId),
+            ] + $this->dateRange($dateFromMs, $dateToMs)),
+            'finance_expenses' => $this->get('/v1/finance/expenses', $pagination + [
+                'shopIds' => $this->shopIds($shopId),
+            ] + $this->dateRange($dateFromMs, $dateToMs)),
             default => throw new UzumApiException('unsupported_resource', 'Unsupported Uzum read resource.'),
         };
+    }
+
+    /**
+     * Finance endpoints currently receive the millisecond timestamps produced by UzumSyncWindow.
+     *
+     * @return array{dateFrom?:int,dateTo?:int}
+     */
+    private function dateRange(?int $dateFromMs, ?int $dateToMs): array
+    {
+        if ($dateFromMs === null || $dateToMs === null) {
+            return [];
+        }
+
+        abort_unless($dateFromMs > 0 && $dateToMs >= $dateFromMs, 422, 'Invalid Uzum date range.');
+
+        return [
+            'dateFrom' => $dateFromMs,
+            'dateTo' => $dateToMs,
+        ];
+    }
+
+    /**
+     * The FBS orders OpenAPI schema explicitly defines dateFrom/dateTo as Unix seconds.
+     * UzumSyncWindow supplies milliseconds, so convert only for this endpoint.
+     *
+     * @return array{dateFrom?:int,dateTo?:int}
+     */
+    private function dateRangeSeconds(?int $dateFromMs, ?int $dateToMs): array
+    {
+        if ($dateFromMs === null || $dateToMs === null) {
+            return [];
+        }
+
+        abort_unless($dateFromMs > 0 && $dateToMs >= $dateFromMs, 422, 'Invalid Uzum date range.');
+
+        return [
+            'dateFrom' => intdiv($dateFromMs, 1000),
+            'dateTo' => intdiv($dateToMs, 1000),
+        ];
     }
 
     private function shopIds(string $shopId): string
@@ -66,7 +115,15 @@ class UzumApiClient
                 ->withHeaders(['Authorization' => $this->apiToken])
                 ->connectTimeout(5)
                 ->timeout(30)
-                ->retry(3, 300, null, false)
+                ->retry(3, 300, function ($exception): bool {
+                    if ($exception instanceof ConnectionException) {
+                        return true;
+                    }
+
+                    // Do not retry invalid-key, permission, or rate-limit responses.
+                    return $exception instanceof RequestException
+                        && ($exception->response?->serverError() ?? false);
+                }, false)
                 ->get($path, $query);
         } catch (ConnectionException) {
             Log::warning('Uzum API connection failed', ['path' => $path]);
@@ -80,11 +137,19 @@ class UzumApiClient
         }
 
         if (! $response->successful()) {
+            $status = $response->status();
             Log::warning('Uzum API returned an unsuccessful response', [
                 'path' => $path,
-                'status' => $response->status(),
+                'status' => $status,
             ]);
-            throw new UzumApiException('upstream_error', 'Uzum Seller API request failed.', $response->status());
+
+            [$errorCode, $safeMessage] = match ($status) {
+                401 => ['invalid_api_token', 'Uzum rejected this API key. Check that it is active and copied correctly.'],
+                403 => ['insufficient_permissions', 'Uzum denied access. Check the key permissions and selected shop access.'],
+                default => ['upstream_error', 'Uzum Seller API request failed.'],
+            };
+
+            throw new UzumApiException($errorCode, $safeMessage, $status);
         }
 
         $json = $response->json();

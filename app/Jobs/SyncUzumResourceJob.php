@@ -6,8 +6,10 @@ use App\Exceptions\UzumApiException;
 use App\Models\MarketplaceConnection;
 use App\Models\MarketplaceRecord;
 use App\Models\SyncRun;
+use App\Services\Analytics\UzumAnalyticsNormalizer;
 use App\Services\Uzum\UzumApiClient;
 use App\Services\Uzum\UzumPageInspector;
+use App\Services\Uzum\UzumPayloadSanitizer;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -30,6 +32,8 @@ class SyncUzumResourceJob implements ShouldQueue
         public readonly int $connectionId,
         public readonly string $resource,
         public readonly int $page = 0,
+        public readonly ?int $dateFromMs = null,
+        public readonly ?int $dateToMs = null,
     ) {}
 
     public function backoff(): array
@@ -46,8 +50,11 @@ class SyncUzumResourceJob implements ShouldQueue
         ];
     }
 
-    public function handle(UzumPageInspector $inspector): void
-    {
+    public function handle(
+        UzumPageInspector $inspector,
+        UzumAnalyticsNormalizer $normalizer,
+        UzumPayloadSanitizer $payloadSanitizer,
+    ): void {
         $run = SyncRun::query()->find($this->syncRunId);
         $connection = MarketplaceConnection::query()->find($this->connectionId);
 
@@ -61,12 +68,10 @@ class SyncUzumResourceJob implements ShouldQueue
         try {
             $size = (int) ($connection->settings['page_size'] ?? config('services.uzum.page_size', 50));
             $body = (new UzumApiClient($connection->api_token))
-                ->page($this->resource, $connection->shop_id, $this->page, $size);
+                ->page($this->resource, $connection->shop_id, $this->page, $size, $this->dateFromMs, $this->dateToMs);
 
             $pageInfo = $inspector->inspect($this->resource, $body, $this->page, $size);
 
-            // Store the complete documented response envelope as an opaque JSON snapshot.
-            // The schema-aware inspector only reads collection counts for pagination.
             MarketplaceRecord::query()->updateOrCreate(
                 [
                     'marketplace_connection_id' => $connection->id,
@@ -76,10 +81,12 @@ class SyncUzumResourceJob implements ShouldQueue
                 [
                     'workspace_id' => $connection->workspace_id,
                     'page_number' => $this->page,
-                    'payload' => $body,
+                    'payload' => $payloadSanitizer->sanitize($body),
                     'fetched_at' => now(),
                 ],
             );
+
+            $normalizer->normalize($connection, $this->resource, $body);
 
             $run->increment('pages_processed');
             if ($pageInfo['item_count'] !== null) {
@@ -88,8 +95,14 @@ class SyncUzumResourceJob implements ShouldQueue
 
             $maxPages = (int) config('services.uzum.max_pages_per_run', 500);
             if ($pageInfo['has_more'] === true && $this->page + 1 < $maxPages) {
-                self::dispatch($this->syncRunId, $this->connectionId, $this->resource, $this->page + 1)
-                    ->onQueue('integrations');
+                self::dispatch(
+                    $this->syncRunId,
+                    $this->connectionId,
+                    $this->resource,
+                    $this->page + 1,
+                    $this->dateFromMs,
+                    $this->dateToMs
+                )->onQueue('integrations');
 
                 return;
             }

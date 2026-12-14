@@ -1,6 +1,6 @@
 <?php
 
-$origins = array_filter(array_map('trim', explode(',', env('FRONTEND_ORIGINS', 'http://localhost:5173'))));
+$origins = array_filter(array_map('trim', explode(',', env('FRONTEND_ORIGINS', 'http://localhost:4173'))));
 
 return [
     'paths' => ['api/*', 'sanctum/csrf-cookie'],

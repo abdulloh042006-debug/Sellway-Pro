@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 112" role="img" aria-labelledby="title">
+  <title id="title">SavdoPilot</title>
+  <rect x="4" y="4" width="104" height="104" rx="24" fill="#0b9585"/>
+  <path d="M25 75 43 57 55 67 80 39" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="m66 37 18-3-3 18" fill="none" stroke="#f9ca62" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="130" y="75" fill="#fff" font-family="Arial, sans-serif" font-size="55" font-weight="700">Savdo<tspan fill="#6ee2c7">Pilot</tspan></text>
+</svg>
