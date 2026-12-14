@@ -12,9 +12,10 @@ button:disabled{cursor:not-allowed;opacity:.5}
 .sidebar{width:256px;flex:0 0 256px;background:var(--sidebar);border-right:1px solid var(--border);height:100vh;position:sticky;top:0;display:flex;flex-direction:column;z-index:20;transition:width .2s,flex-basis .2s}
 .sidebar.collapsed{width:76px;flex-basis:76px}
 .brand-row{height:76px;display:flex;align-items:center;padding:0 19px;gap:11px;border-bottom:1px solid var(--border);flex-shrink:0}
-.brand-mark{width:36px;height:36px;display:grid;place-items:center;border-radius:11px;background:linear-gradient(135deg,#5278ed,#6a8af3);color:#fff;box-shadow:0 5px 12px #5278ed35;flex-shrink:0}
+.sidebar-brand{display:inline-flex;align-items:center;gap:8px;flex-shrink:0}
+.sidebar-brand img{display:block;flex-shrink:0}
 .brand-word{font-family:Manrope,sans-serif;font-size:17px;font-weight:800;letter-spacing:-.7px;white-space:nowrap}
-.brand-word span,.brand-mini{color:#6685eb;font-size:9px;letter-spacing:1.1px;margin-left:4px;font-weight:800}
+.brand-word span{color:#087f72}
 .sidebar-collapse{margin-left:auto}
 .icon-button{width:36px;height:36px;border:1px solid transparent;border-radius:10px;background:transparent;color:#66748a;display:inline-flex;align-items:center;justify-content:center;transition:.16s}
 .icon-button:hover{background:#f0f4fb;color:#4168df;border-color:#e5ebf6}
@@ -292,7 +293,8 @@ input[type=checkbox]{accent-color:#5278ed;width:13px;height:13px;cursor:pointer}
 .dark-mode .tab-bar button.active,.dark-mode .segmented button.active{background:#354763;color:#b9c9ff}
 .landing-page{background:#fff;min-height:100vh;color:#202b3d}
 .landing-nav{height:74px;max-width:1220px;margin:auto;padding:0 25px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #f0f2f6}
-.brand-lockup{display:inline-flex;align-items:center;gap:9px;font-family:Manrope,sans-serif;font-size:16px;font-weight:800;letter-spacing:-.6px}
+.brand-lockup{display:inline-flex;align-items:center;flex-shrink:0}
+.brand-lockup img{display:block;width:clamp(128px,22vw,178px);height:auto}
 .landing-nav nav{display:flex;gap:30px;color:#788497;font-size:11px;font-weight:600}
 .landing-nav nav a:hover{color:#5278ed}
 .landing-nav-actions{display:flex;align-items:center;gap:16px}
@@ -360,7 +362,6 @@ input[type=checkbox]{accent-color:#5278ed;width:13px;height:13px;cursor:pointer}
 .landing-footer>span{font-size:9px;color:#a0a9b6}
 .login-page{min-height:100vh;display:grid;grid-template-columns:1fr 1fr;background:#fff}
 .login-aside{background:linear-gradient(145deg,#1e3152,#334f86);padding:42px clamp(25px,7vw,100px);color:#fff;display:flex;flex-direction:column;justify-content:space-between}
-.login-aside .brand-lockup{color:#fff}.login-aside .brand-mark{background:#6e8df0;box-shadow:none}
 .login-aside>div h1{font-family:Manrope,sans-serif;font-size:48px;line-height:1.15;letter-spacing:-2px;margin:13px 0}
 .login-aside>div p{font-size:12px;line-height:1.75;color:#c0cde1;max-width:370px}
 .login-aside .eyebrow{color:#9eb5ee}.login-footnote{font-size:9px;color:#b2c0d6}
@@ -386,7 +387,6 @@ input[type=checkbox]{accent-color:#5278ed;width:13px;height:13px;cursor:pointer}
 /* Auth pages inspired by Sellway public sign-in/sign-up flow */
 .auth-register .login-aside{grid-column:2;grid-row:1;background:linear-gradient(145deg,#17152f,#30205e)}
 .auth-register .login-form-wrap{grid-column:1;grid-row:1;padding:34px 28px}
-.auth-register .login-aside .brand-mark{background:#a135e9}
 .auth-register .login-aside>div h1{font-size:clamp(34px,3.2vw,48px)}
 .auth-benefits{display:flex;flex-direction:column;gap:13px;margin-top:24px}
 .auth-benefits span{display:flex;align-items:center;gap:10px;color:#e1d8f7;font-size:12px}

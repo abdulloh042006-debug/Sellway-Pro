@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 112" role="img" aria-labelledby="title">
+  <title id="title">SavdoPilot</title>
+  <style>
+    .route { stroke-dasharray: 90; stroke-dashoffset: 90; animation: draw 1s ease-out forwards; }
+    .arrow { opacity: 0; animation: appear .35s .7s ease-out forwards; }
+    @keyframes draw { to { stroke-dashoffset: 0; } }
+    @keyframes appear { to { opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) { .route, .arrow { animation: none; stroke-dashoffset: 0; opacity: 1; } }
+  </style>
+  <rect x="4" y="4" width="104" height="104" rx="24" fill="#087f72"/>
+  <path class="route" d="M25 75 43 57 55 67 80 39" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path class="arrow" d="m66 37 18-3-3 18" fill="none" stroke="#f9ca62" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="130" y="75" fill="#142a2c" font-family="Arial, sans-serif" font-size="55" font-weight="700">Savdo<tspan fill="#087f72">Pilot</tspan></text>
+</svg>

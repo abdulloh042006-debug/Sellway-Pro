@@ -10,6 +10,7 @@ import {
 import { pageConfigs } from "./data";
 import { UIContext } from "./context";
 import { authApi } from "./auth-api";
+import { SidebarBrand } from "./brand";
 const LandingPage = React.lazy(() => import("./pages").then((module) => ({ default: module.LandingPage })));
 const DataPage = React.lazy(() => import("./pages").then((module) => ({ default: module.DataPage })));
 const ChatPage = React.lazy(() => import("./pages").then((module) => ({ default: module.ChatPage })));
@@ -84,8 +85,7 @@ function Sidebar({ collapsed, mobileOpen, onToggle, onClose, onLogout, accountIn
     {mobileOpen && <button className="mobile-backdrop" onClick={onClose} aria-label="Menyuni yopish" />}
     <aside className={`sidebar ${collapsed ? "collapsed" : ""} ${mobileOpen ? "mobile-open" : ""}`}>
       <div className="brand-row">
-        <div className="brand-mark"><Activity size={20} /></div>
-        {!collapsed && <div className="brand-word">SAVDO<span>PILOT</span></div>}
+        <SidebarBrand collapsed={collapsed}/>
         <button className="icon-button sidebar-collapse" onClick={onToggle} title={collapsed ? "Menyuni ochish" : "Menyuni yig‘ish"}>
           {collapsed ? <ChevronRight size={17}/> : <ChevronLeft size={17}/>}
         </button>

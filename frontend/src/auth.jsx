@@ -1,6 +1,7 @@
+import { BrandLink } from "./brand";
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Activity, CheckCircle2, ShieldCheck } from "lucide-react";
+import { CheckCircle2, ShieldCheck } from "lucide-react";
 import { authApi } from "./auth-api";
 
 const identityScriptLoads = new Map();
@@ -34,13 +35,9 @@ function loadIdentityScript(id, url, isReady) {
   return pending;
 }
 
-function Brand() {
-  return <Link to="/" className="brand-lockup"><span className="brand-mark"><Activity size={20}/></span>SAVDO<span className="brand-mini">PILOT</span></Link>;
-}
-
 function AuthAside({ register = false }) {
   return <aside className="login-aside">
-    <Brand/>
+    <BrandLink appearance="dark"/>
     <div>
       <span className="eyebrow">SAVDOPILOT — MARKETPLACE BOSHQARUVI</span>
       <h1>{register ? <>Savdoni emas,<br/>biznesni boshqaring.</> : <>Raqamlaringiz<br/>bir joyda.</>}</h1>

@@ -96,6 +96,39 @@ for (const [route, expected] of routes) {
   }
 }
 
+const brandChecks = [
+  ["/", ".landing-nav .brand-lockup img", "savdopilot-logo-animated.svg"],
+  ["/login", ".brand-lockup img", "savdopilot-logo-dark.svg"],
+  ["/verify-phone", ".brand-lockup img", "savdopilot-logo-light.svg"],
+  ["/dashboard", ".sidebar-brand img", "favicon.svg"],
+];
+for (const [path, selector, asset] of brandChecks) {
+  await page.goto("http://127.0.0.1:4173" + path);
+  const logo = page.locator(selector).first();
+  await logo.waitFor({ timeout: 5000 });
+  const loaded = await logo.evaluate((image) => image.complete && image.naturalWidth > 0);
+  const ok = loaded && (await logo.getAttribute("src"))?.endsWith(asset);
+  results.push({ interaction: path + " logosi", ok });
+  if (!ok) failures.push("Wrong or unloaded logo at " + path);
+}
+
+const mobileBrand = await browser.newPage({ viewport: { width: 360, height: 740 }, reducedMotion: "reduce" });
+await mobileBrand.route("https://fonts.googleapis.com/**", route => route.fulfill({ contentType: "text/css", body: "" }));
+await mobileBrand.goto("http://127.0.0.1:4173");
+const mobileLogo = mobileBrand.locator(".brand-lockup img").first();
+const position = await mobileLogo.boundingBox();
+const mobileLogoFits = position && position.width > 100 && position.x >= 0 && position.x + position.width <= 360;
+const icon = await mobileBrand.locator('link[rel="icon"]').getAttribute("href");
+await mobileBrand.goto("http://127.0.0.1:4173/savdopilot-logo-animated.svg");
+const motionDisabled = await mobileBrand.locator(".route").evaluate((route) => {
+  const style = window.getComputedStyle(route);
+  return style.animationName === "none" && style.strokeDashoffset === "0px";
+});
+const mobileBrandOk = mobileLogoFits && motionDisabled && icon === "/favicon.svg";
+results.push({ interaction: "Telefon logosi, favicon va harakatni kamaytirish", ok: mobileBrandOk });
+if (!mobileBrandOk) failures.push("Responsive or reduced-motion logo check failed");
+await mobileBrand.close();
+
 await page.goto("http://127.0.0.1:4173/dashboard/products");
 await page.getByText("Uzum SKU katalogi", { exact: false }).waitFor({ state: "visible", timeout: 5000 });
 const productSearch = page.locator(".search-box input");

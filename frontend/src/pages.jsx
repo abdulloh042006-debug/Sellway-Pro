@@ -1,3 +1,4 @@
+import { BrandLink } from "./brand";
 import React, { useMemo, useState, useContext, useEffect } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
@@ -74,7 +75,7 @@ export function LandingPage() {
   const navigate = useNavigate();
   return <div className="landing-page">
     <header className="landing-nav">
-      <Link to="/" className="brand-lockup"><span className="brand-mark"><Activity size={20}/></span>SAVDO<span className="brand-mini">PILOT</span></Link>
+      <BrandLink appearance="animated"/>
       <nav><a href="#features">Imkoniyatlar</a><a href="#workflow">Qanday ishlaydi</a><a href="#security">Xavfsizlik</a></nav>
       <div className="landing-nav-actions"><button className="text-button" onClick={() => navigate("/login")}>Kirish</button><button className="primary-button" onClick={() => navigate("/register")}>Ro‘yxatdan o‘tish <ArrowRight size={16}/></button><button className="secondary-button" onClick={() => navigate("/dashboard")}>Demo</button></div>
     </header>
@@ -126,7 +127,7 @@ export function LandingPage() {
       <section className="workflow-section" id="workflow"><div><span className="eyebrow">SODDA BOSHLASH</span><h2>Bir joydan boshqarish.</h2><p>Avval demo rejimda tanishing, keyin o‘z do‘koningiz uchun integratsiyalarni ulang.</p></div><div className="workflow-steps"><div><b>01</b><strong>Demo panelni oching</strong><span>Modullar va ish jarayonini sinab ko‘ring.</span></div><div><b>02</b><strong>Do‘konni ulang</strong><span>O‘zingizga tegishli API ruxsatlari bilan ulang.</span></div><div><b>03</b><strong>Natijani kuzating</strong><span>SKU, buyurtma va moliya ko‘rsatkichlarini boshqaring.</span></div></div></section>
       <section className="landing-cta" id="security"><div><span className="eyebrow">SINOV MUHITI</span><h2>Avval tanishib chiqing.</h2><p>Hozirgi lokal nusxa demo ma’lumotlardan foydalanadi. Haqiqiy do‘kon integratsiyasi alohida, sizning roziligingiz bilan sozlanadi.</p></div><button className="primary-button large" onClick={() => navigate("/dashboard")}>Dashboardni ochish <ArrowRight size={18}/></button></section>
     </main>
-    <footer className="landing-footer"><Link to="/" className="brand-lockup"><span className="brand-mark"><Activity size={18}/></span>SAVDO<span className="brand-mini">PILOT</span></Link><span>Mustaqil demo interfeys · 2026</span></footer>
+    <footer className="landing-footer"><BrandLink appearance="light"/><span>Mustaqil demo interfeys · 2026</span></footer>
   </div>;
 }
 
@@ -135,7 +136,7 @@ export function LoginPage() {
   const [email,setEmail] = useState("");
   const [password,setPassword] = useState("");
   const [show,setShow] = useState(false);
-  return <div className="login-page"><div className="login-aside"><Link to="/" className="brand-lockup"><span className="brand-mark"><Activity/></span>SAVDO<span className="brand-mini">PILOT</span></Link><div><span className="eyebrow">MARKETPLACE BOSHQARUVI</span><h1>Raqamlaringiz<br/>bir joyda.</h1><p>Demo nusxa mustaqil ishlaydi. Bu sahifaga haqiqiy SavdoPilot hisobingiz parolini kiritmang.</p></div><span className="login-footnote">Xavfsiz lokal demo muhit</span></div><div className="login-form-wrap"><div className="login-card"><span className="eyebrow">XUSH KELIBSIZ</span><h2>Demo rejimga kirish</h2><p>Sinov panelini ochish uchun quyidagi tugmadan foydalaning.</p><label>Email manzil</label><input value={email} onChange={e=>setEmail(e.target.value)} placeholder="email@example.com" autoComplete="off"/><label>Parol</label><div className="password-field"><input type={show?"text":"password"} value={password} onChange={e=>setPassword(e.target.value)} placeholder="Demo uchun ixtiyoriy" autoComplete="off"/><button onClick={()=>setShow(!show)} type="button">{show?"Yashirish":"Ko‘rsatish"}</button></div><button className="primary-button login-submit" onClick={()=>navigate("/dashboard")}>Demo panelga kirish <ArrowRight size={17}/></button><div className="login-divider"><span>yoki</span></div><button className="secondary-button login-submit" onClick={()=>navigate("/")}>Bosh sahifaga qaytish</button><small className="login-privacy">Kiritgan ma’lumotlaringiz yuborilmaydi va saqlanmaydi. Login maydonlari faqat interfeys ko‘rinishini namoyish etadi.</small></div></div></div>;
+  return <div className="login-page"><div className="login-aside"><BrandLink appearance="dark"/><div><span className="eyebrow">MARKETPLACE BOSHQARUVI</span><h1>Raqamlaringiz<br/>bir joyda.</h1><p>Demo nusxa mustaqil ishlaydi. Bu sahifaga haqiqiy SavdoPilot hisobingiz parolini kiritmang.</p></div><span className="login-footnote">Xavfsiz lokal demo muhit</span></div><div className="login-form-wrap"><div className="login-card"><span className="eyebrow">XUSH KELIBSIZ</span><h2>Demo rejimga kirish</h2><p>Sinov panelini ochish uchun quyidagi tugmadan foydalaning.</p><label>Email manzil</label><input value={email} onChange={e=>setEmail(e.target.value)} placeholder="email@example.com" autoComplete="off"/><label>Parol</label><div className="password-field"><input type={show?"text":"password"} value={password} onChange={e=>setPassword(e.target.value)} placeholder="Demo uchun ixtiyoriy" autoComplete="off"/><button onClick={()=>setShow(!show)} type="button">{show?"Yashirish":"Ko‘rsatish"}</button></div><button className="primary-button login-submit" onClick={()=>navigate("/dashboard")}>Demo panelga kirish <ArrowRight size={17}/></button><div className="login-divider"><span>yoki</span></div><button className="secondary-button login-submit" onClick={()=>navigate("/")}>Bosh sahifaga qaytish</button><small className="login-privacy">Kiritgan ma’lumotlaringiz yuborilmaydi va saqlanmaydi. Login maydonlari faqat interfeys ko‘rinishini namoyish etadi.</small></div></div></div>;
 }
 
 export function DashboardHome() {

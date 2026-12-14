@@ -1,6 +1,7 @@
+import { BrandLink } from "./brand";
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Activity, ArrowRight, CheckCircle2, ExternalLink, RefreshCw, Send, ShieldCheck } from "lucide-react";
+import { ArrowRight, CheckCircle2, ExternalLink, RefreshCw, Send, ShieldCheck } from "lucide-react";
 import { authApi } from "./auth-api";
 
 export function VerifyPhonePage() {
@@ -85,7 +86,7 @@ export function VerifyPhonePage() {
 
   return <div className="verify-page">
     <header className="verify-header">
-      <Link to="/" className="brand-lockup"><span className="brand-mark"><Activity size={20}/></span>SAVDO<span className="brand-mini">PILOT</span></Link>
+      <BrandLink/>
       <div className="language-switch"><button className="active">UZ</button><button>RU</button></div>
     </header>
     <main className="verify-main">
