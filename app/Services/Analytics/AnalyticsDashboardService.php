@@ -12,6 +12,8 @@ use Illuminate\Support\Facades\DB;
 
 class AnalyticsDashboardService
 {
+    private const int SLOW_STOCK_DAYS = 90;
+
     public function overview(
         Workspace $workspace,
         Carbon $from,
@@ -49,7 +51,7 @@ class AnalyticsDashboardService
         $logistics = (int) (clone $orders)->sum('logistic_delivery_fee');
         $sellerProfit = (int) (clone $orders)->sum('seller_profit');
         $withdrawnProfit = (int) (clone $orders)->sum('withdrawn_profit');
-        $orderCount = (int) (clone $orders)->whereNotNull('order_id')->distinct()->count('order_id');
+        $orderCount = (int) (clone $orders)->whereRaw("NULLIF(TRIM(order_id), '') IS NOT NULL")->distinct()->count('order_id');
         $calculatedContribution = $revenue - $purchaseCost - $commission - $logistics;
 
         $trend = (clone $orders)
@@ -131,6 +133,31 @@ class AnalyticsDashboardService
         $stockAlertsFbo = $buildStockAlerts(fn ($item) => (int) $item->quantity_active);
         $stockAlertsFbs = $buildStockAlerts(fn ($item) => (int) $item->quantity_fbs);
 
+        $slowStock = (clone $snapshotQuery)
+            ->where('average_daily_sales', '>', 0)
+            ->whereRaw('(quantity_active + quantity_fbs) >= average_daily_sales * ?', [self::SLOW_STOCK_DAYS])
+            ->select([
+                'marketplace_connection_id', 'product_id', 'sku_id', 'product_title', 'sku_title',
+                'quantity_active', 'quantity_fbs', 'average_daily_sales', 'snapshot_date',
+            ])
+            ->selectRaw('1.0 * (quantity_active + quantity_fbs) / average_daily_sales AS days_cover')
+            ->orderByDesc('days_cover')
+            ->orderBy('id')
+            ->limit(20)
+            ->get()
+            ->map(fn (AnalyticsProductSnapshot $item): array => [
+                'connection_id' => (int) $item->marketplace_connection_id,
+                'product_id' => (string) $item->product_id,
+                'sku_id' => (string) $item->sku_id,
+                'title' => $item->product_title ?: $item->sku_title,
+                'quantity_active' => (int) $item->quantity_active,
+                'quantity_fbs' => (int) $item->quantity_fbs,
+                'average_daily_sales' => (float) $item->average_daily_sales,
+                'days_cover' => round((float) $item->days_cover, 1),
+                'snapshot_date' => $item->snapshot_date->toDateString(),
+            ])
+            ->values();
+
         $revenueByCategory = (clone $snapshotQuery)
             ->whereNotNull('category')
             ->selectRaw('category, SUM(turnover) as turnover_uzs, SUM(quantity_sold) as sold_units')
@@ -188,6 +215,8 @@ class AnalyticsDashboardService
             'stock_alerts' => $stockAlerts,
             'stock_alerts_fbo' => $stockAlertsFbo,
             'stock_alerts_fbs' => $stockAlertsFbs,
+            'slow_stock' => $slowStock,
+            'slow_stock_days_threshold' => self::SLOW_STOCK_DAYS,
             'data_status' => [
                 'finance_orders' => $orderCount > 0 ? 'available' : 'awaiting_sync',
                 'finance_expenses' => (int) ($paymentTotals->total_count ?? 0) > 0 ? 'available' : 'awaiting_sync',

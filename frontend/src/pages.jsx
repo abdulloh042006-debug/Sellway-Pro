@@ -466,7 +466,7 @@ export function IntegrationsPage() {
 
   const startConnect = () => {
     if (!marketplaceApi.isConfigured()) {
-      notify("Avval backend manzili, login va workspace sozlanishi kerak.");
+      notify(marketplaceApi.readiness()?.title || "Uzum ulanishi tayyor emas.");
       return;
     }
     setGuideOpen(true);
@@ -492,6 +492,7 @@ export function IntegrationsPage() {
     }
   };
 
+  const readiness = marketplaceApi.readiness();
   const statusText = (value) => ({
     connected: "Ulangan",
     pending: "Tekshirish kerak",
@@ -512,12 +513,12 @@ export function IntegrationsPage() {
       </div>
     </div>
 
-    {status === "not_configured" && <section className="panel security-note"><ShieldAlert size={20}/><div><b>Backend API hali sozlanmagan</b><p>Avval VITE_API_BASE_URL, SavdoPilot login sessiyasi va tanlangan workspace kerak. Sozlamalar tayyor bo‘lgach, bu sahifa real Uzum Seller ulanishlarini ko‘rsatadi.</p><small>{marketplaceApi.missingSettings().join(" · ")}</small></div></section>}
+    {status === "not_configured" && readiness && <section className="panel security-note"><ShieldAlert size={20}/><div><b>{readiness.title}</b><p>{readiness.message}</p>{readiness.signIn && <Link to="/login">Tizimga kirish</Link>}</div></section>}
     {status === "error" && <section className="analytics-error panel"><AlertTriangle size={19}/><div><b>{error?.status === 401 ? "Sessiya muddati tugagan" : error?.status === 402 ? "Joriy tarifda do‘kon ulash imkoni yo‘q" : "Integratsiyalarni yuklashda xatolik"}</b><span>{error?.message || "Server bilan aloqa uzildi."}</span></div><button className="outline-button" onClick={refresh}><RefreshCw size={14}/>Qayta urinish</button></section>}
 
     {connections.length === 0 ? <div className="integration-grid">
       <div className="integration-card">
-        <div className="integration-top"><span className="integration-logo blue">U</span><span className="connection-state"><i/> {status === "loading" ? "Yuklanmoqda" : status === "not_configured" ? "Sozlanmagan" : "Ulanmagan"}</span></div>
+        <div className="integration-top"><span className="integration-logo blue">U</span><span className="connection-state"><i/> {status === "loading" ? "Yuklanmoqda" : status === "not_configured" ? "Ma’lumot yo‘q" : status === "error" ? "Holati noma’lum" : "Ulanmagan"}</span></div>
         <small>Marketplace</small><h3>Uzum Market</h3><p>Mahsulot, buyurtma, qoldiq va moliya ma’lumotlarini xavfsiz o‘qish rejimida sinxronlang.</p>
       </div>
     </div> : <div className="integration-grid">{connections.map((connection) => <div className="integration-card" key={connection.id}>

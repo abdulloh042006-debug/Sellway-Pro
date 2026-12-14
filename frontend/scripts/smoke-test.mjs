@@ -144,11 +144,25 @@ const planDemoGuard = !(await page.locator("body").innerText()).includes("SavdoP
 results.push({ interaction: "Demo obunada soxta tarif narxlarini yashirish", ok: planDemoGuard });
 if (!planDemoGuard) failures.push("Demo subscription settings exposed placeholder plan prices");
 
+await page.goto("http://127.0.0.1:4173/dashboard/analytics");
+const inventoryPanel = page.locator(".analytics-stock-scheme");
+await inventoryPanel.first().getByText("FBO bo‘yicha ombor xavfi hali hisoblanmagan.").waitFor();
+const unknownStock = await inventoryPanel.last().getByText("FBS bo‘yicha ombor xavfi hali hisoblanmagan.").isVisible()
+  && await inventoryPanel.getByText("0 ta xavf", { exact: true }).count() === 0;
+results.push({ interaction: "Omborda ma’lumot yo‘qligini nol xavfdan ajratish", ok: unknownStock });
+if (!unknownStock) failures.push("Missing inventory data was presented as zero alerts");
+
 await page.goto("http://127.0.0.1:4173/dashboard/integrations");
 await page.getByRole("heading", { name: "Telegram", exact: true }).waitFor({ state: "visible", timeout: 5000 });
 const telegramDemoGuard = (await page.locator("body").innerText()).includes("Tizimga kirish");
 results.push({ interaction: "Telegram integratsiyasida login talabini ko‘rsatish", ok: telegramDemoGuard });
 if (!telegramDemoGuard) failures.push("Telegram integration did not require an authenticated account");
+if (process.env.TEST_IDENTITY_RETRY === "1") {
+  const correctReason = await page.getByText("Do‘kon ulash uchun tizimga kiring").isVisible()
+    && await page.getByText("Backend API hali sozlanmagan").count() === 0;
+  results.push({ interaction: "API sozlangan demo’da to‘g‘ri ulanish sababini ko‘rsatish", ok: correctReason });
+  if (!correctReason) failures.push("Configured API was mislabeled when login was actually missing");
+}
 
 // Exercise the authenticated UI with synthetic API responses. No seller credentials or
 // real customer data are used by this test.
@@ -295,6 +309,24 @@ await page.getByText("@smoke_seller", { exact: false }).waitFor({ state: "visibl
 const telegramFromApi = (await page.locator("body").innerText()).includes("Hisob bog‘langan");
 results.push({ interaction: "Telegram ulangan hisob holatini API’dan ko‘rsatish", ok: telegramFromApi });
 if (!telegramFromApi) failures.push("Telegram integration did not show the linked account status");
+
+await page.route("**/api/analytics/overview?*", route => route.fulfill(json({ data: {
+  data_status: { product_snapshots: "available" },
+  slow_stock_days_threshold: 90,
+  slow_stock: [{
+    connection_id: 1, product_id: "test", sku_id: "slow-test-01", title: "Sinovdagi sekin SKU",
+    quantity_active: 60, quantity_fbs: 33, days_cover: 93, snapshot_date: "2026-01-03"
+  }]
+} })));
+await page.route("**/api/analytics/{stock,products,ai-consent}*", route => route.fulfill(json({ data: [] })));
+await page.goto("http://127.0.0.1:4173/dashboard/analytics");
+const slowStockRow = page.getByRole("row", { name: /slow-test-01/ });
+await slowStockRow.waitFor({ timeout: 5000 });
+const slowStockVisible = await slowStockRow.getByRole("cell", { name: "93 kun" }).isVisible()
+  && await slowStockRow.getByRole("cell", { name: "60", exact: true }).isVisible()
+  && await slowStockRow.getByRole("cell", { name: "33", exact: true }).isVisible();
+results.push({ interaction: "Sekin SKU uchun FBO, FBS va taxminiy qamrov", ok: slowStockVisible });
+if (!slowStockVisible) failures.push("Slow-stock row did not retain the supplied stock split and coverage");
 
 await page.getByRole("button", { name: "Hisobdan chiqish" }).click();
 await page.waitForURL("**/login", { timeout: 5000 });

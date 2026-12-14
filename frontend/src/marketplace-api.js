@@ -64,13 +64,12 @@ export const marketplaceApi = {
     const config = apiConfig();
     return Boolean(config.baseUrl && config.token && config.workspaceId);
   },
-  missingSettings() {
-    const config = apiConfig();
-    return [
-      !config.baseUrl && "VITE_API_BASE_URL",
-      !config.token && "SavdoPilot login sessiyasi",
-      !config.workspaceId && "tanlangan workspace"
-    ].filter(Boolean);
+  readiness() {
+    const { baseUrl, token, workspaceId } = apiConfig();
+    if (!baseUrl) return { title: "Backend API hali sozlanmagan", message: "Do‘kon ulash uchun backend manzili sozlanishi kerak." };
+    if (!token) return { title: "Do‘kon ulash uchun tizimga kiring", message: "Demo rejimida haqiqiy Uzum do‘konlari ko‘rsatilmaydi.", signIn: true };
+    if (!workspaceId) return { title: "Ish maydonini tanlang", message: "Uzum do‘konini ulashdan oldin faol ish maydonini tanlang." };
+    return null;
   },
   connections(signal) { return request("/connections", { signal }); },
   syncRuns(signal) { return request("/sync-runs", { signal }); },

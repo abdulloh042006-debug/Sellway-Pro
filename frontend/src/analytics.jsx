@@ -113,8 +113,11 @@ export function AnalyticsPage() {
   }).filter((item) => item.status !== "healthy");
   const stockAlertsFbo = payload?.stock_alerts_fbo ?? buildLegacyChannelAlerts("quantity_active");
   const stockAlertsFbs = payload?.stock_alerts_fbs ?? buildLegacyChannelAlerts("quantity_fbs");
+  const slowStock = payload?.slow_stock;
+  const slowStockThreshold = payload?.slow_stock_days_threshold ?? 90;
   const marketConnected = payload?.data_status?.market_data === "available";
   const connected = status === "connected";
+  const inventoryKnown = connected && payload?.data_status?.product_snapshots === "available";
   const loading = status === "loading";
 
   const exportData = async (type) => {
@@ -221,16 +224,28 @@ export function AnalyticsPage() {
       <section className="panel">
         <div className="panel-heading"><div><h2>Ombor xavflari</h2><p>FBO va FBS qoldiqlari mustaqil hisoblanadi</p></div><button className="outline-button" onClick={() => exportData("stock")} disabled={!connected || !!exporting}><ArrowDownToLine size={14}/>Eksport</button></div>
         <div className="analytics-stock-schemes">
-          <div className="analytics-stock-scheme"><div className="analytics-stock-scheme-heading"><b>FBO · Uzum ombori</b><span>{stockAlertsFbo.length} ta xavf</span></div>
-            {connected && stockAlertsFbo.length ? <div className="analytics-stock-list">{stockAlertsFbo.slice(0,6).map((item)=><div className="analytics-stock-row" key={"fbo-"+item.product_id+"-"+item.sku_id}><div><b>{item.product_title || item.sku_title}</b><small>FBO: {number(item.stock)} dona · Kunlik sotuv*: {number(item.average_daily_sales)}</small></div><span className={item.status === "out_of_stock" ? "critical" : "warning"}>{item.status === "out_of_stock" ? "Tugagan" : (item.days_cover ?? "—") + " kun"}</span></div>)}</div> : <div className="analytics-stock-scheme-empty">FBO bo‘yicha xavf aniqlanmadi.</div>}
+          <div className="analytics-stock-scheme"><div className="analytics-stock-scheme-heading"><b>FBO · Uzum ombori</b><span>{inventoryKnown ? stockAlertsFbo.length + " ta xavf" : "—"}</span></div>
+            {inventoryKnown && stockAlertsFbo.length ? <div className="analytics-stock-list">{stockAlertsFbo.slice(0,6).map((item)=><div className="analytics-stock-row" key={"fbo-"+item.product_id+"-"+item.sku_id}><div><b>{item.product_title || item.sku_title}</b><small>FBO: {number(item.stock)} dona · Kunlik sotuv*: {number(item.average_daily_sales)}</small></div><span className={item.status === "out_of_stock" ? "critical" : "warning"}>{item.status === "out_of_stock" ? "Tugagan" : (item.days_cover ?? "—") + " kun"}</span></div>)}</div> : <div className="analytics-stock-scheme-empty">{inventoryKnown ? "FBO bo‘yicha xavf aniqlanmadi." : "FBO bo‘yicha ombor xavfi hali hisoblanmagan."}</div>}
           </div>
-          <div className="analytics-stock-scheme"><div className="analytics-stock-scheme-heading"><b>FBS · Sotuvchi ombori</b><span>{stockAlertsFbs.length} ta xavf</span></div>
-            {connected && stockAlertsFbs.length ? <div className="analytics-stock-list">{stockAlertsFbs.slice(0,6).map((item)=><div className="analytics-stock-row" key={"fbs-"+item.product_id+"-"+item.sku_id}><div><b>{item.product_title || item.sku_title}</b><small>FBS: {number(item.stock)} dona · Kunlik sotuv*: {number(item.average_daily_sales)}</small></div><span className={item.status === "out_of_stock" ? "critical" : "warning"}>{item.status === "out_of_stock" ? "Tugagan" : (item.days_cover ?? "—") + " kun"}</span></div>)}</div> : <div className="analytics-stock-scheme-empty">FBS bo‘yicha xavf aniqlanmadi.</div>}
+          <div className="analytics-stock-scheme"><div className="analytics-stock-scheme-heading"><b>FBS · Sotuvchi ombori</b><span>{inventoryKnown ? stockAlertsFbs.length + " ta xavf" : "—"}</span></div>
+            {inventoryKnown && stockAlertsFbs.length ? <div className="analytics-stock-list">{stockAlertsFbs.slice(0,6).map((item)=><div className="analytics-stock-row" key={"fbs-"+item.product_id+"-"+item.sku_id}><div><b>{item.product_title || item.sku_title}</b><small>FBS: {number(item.stock)} dona · Kunlik sotuv*: {number(item.average_daily_sales)}</small></div><span className={item.status === "out_of_stock" ? "critical" : "warning"}>{item.status === "out_of_stock" ? "Tugagan" : (item.days_cover ?? "—") + " kun"}</span></div>)}</div> : <div className="analytics-stock-scheme-empty">{inventoryKnown ? "FBS bo‘yicha xavf aniqlanmadi." : "FBS bo‘yicha ombor xavfi hali hisoblanmagan."}</div>}
           </div>
         </div>
         <p className="dashboard-stock-note">* Kunlik sotuv Uzum API bergan umumiy o‘rtacha ko‘rsatkich; qamrov har bir ombor qoldig‘i bo‘yicha alohida taxmin qilinadi.</p>
       </section>
     </div>
+
+    <section className="panel">
+      <div className="panel-heading"><div><h2>Sekin sotilayotgan qoldiq</h2><p>Uzum bergan sotuv tezligida {slowStockThreshold} kun yoki undan ko‘pga yetishi taxmin qilingan SKU’lar.</p></div></div>
+      {inventoryKnown && Array.isArray(slowStock) && slowStock.length ? <div className="table-wrap"><table>
+        <thead><tr><th>SKU</th><th>FBO qoldiq</th><th>FBS qoldiq</th><th>Taxminiy qamrov</th><th>Qoldiq sanasi</th></tr></thead>
+        <tbody>{slowStock.map(item => <tr key={item.connection_id + ":" + item.product_id + ":" + item.sku_id}>
+          <td>{item.title || item.sku_id}<br/><small>{item.sku_id}</small></td><td>{number(item.quantity_active)}</td><td>{number(item.quantity_fbs)}</td>
+          <td>{number(item.days_cover)} kun</td><td>{item.snapshot_date}</td>
+        </tr>)}</tbody>
+      </table></div> : <EmptyPanel title={inventoryKnown && Array.isArray(slowStock) ? "Mezonga mos SKU topilmadi" : "Sekin qoldiq hali hisoblanmagan"}
+        detail="Sotuv tezligi noma’lum yoki nol bo‘lgan SKU’lar bu taxminga kirmaydi. Bu yo‘qolgan mahsulotlar ro‘yxati emas."/>}
+    </section>
 
     <div className="analytics-two-col">
       <section className="panel">

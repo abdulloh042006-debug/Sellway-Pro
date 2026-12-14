@@ -18,6 +18,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 class AnalyticsApiTest extends TestCase
@@ -37,13 +38,13 @@ class AnalyticsApiTest extends TestCase
         return $workspace;
     }
 
-    private function connectionFor(Workspace $workspace, User $user): MarketplaceConnection
+    private function connectionFor(Workspace $workspace, User $user, string $shopId = '12345'): MarketplaceConnection
     {
         return MarketplaceConnection::create([
             'workspace_id' => $workspace->id,
             'provider' => 'uzum',
             'name' => 'Analytics store',
-            'shop_id' => '12345',
+            'shop_id' => $shopId,
             'api_token' => 'test-uzum-key-for-analytics-only-12345',
             'status' => 'connected',
             'is_read_only' => true,
@@ -213,6 +214,59 @@ class AnalyticsApiTest extends TestCase
             ->assertJsonPath('data.stock_alerts_fbs.0.fbs_stock', 2)
             ->assertJsonPath('data.data_status.market_data', 'not_connected');
         $this->assertStringContainsString('does not specify the reporting period', $response->json('data.metric_notes.categories'));
+    }
+
+    public function test_slow_stock_only_shows_latest_eligible_skus_in_the_selected_shop(): void
+    {
+        $user = User::factory()->create(['email_verified_at' => now()]);
+        $workspace = $this->workspaceFor($user);
+        $connection = $this->connectionFor($workspace, $user);
+        $otherConnection = $this->connectionFor($workspace, $user, '23456');
+        WorkspaceSubscription::create([
+            'workspace_id' => $workspace->id,
+            'plan_code' => 'growth',
+            'analytics_addon' => true,
+            'status' => 'active',
+        ]);
+
+        $today = now('Asia/Tashkent');
+        $snapshot = [
+            'workspace_id' => $workspace->id,
+            'marketplace_connection_id' => $connection->id,
+            'snapshot_date' => $today->toDateString(),
+            'product_id' => 'product-1',
+            'sku_id' => 'slow',
+            'product_title' => 'Test',
+            'quantity_active' => 60,
+            'quantity_fbs' => 30,
+            'average_daily_sales' => 1,
+            'last_seen_at' => now(),
+        ];
+
+        AnalyticsProductSnapshot::create($snapshot);
+        AnalyticsProductSnapshot::create(array_replace($snapshot, [
+            'sku_id' => 'no-sales-rate', 'average_daily_sales' => 0,
+        ]));
+        AnalyticsProductSnapshot::create(array_replace($snapshot, [
+            'sku_id' => 'recently-synced', 'snapshot_date' => $today->copy()->subDay()->toDateString(),
+        ]));
+        AnalyticsProductSnapshot::create(array_replace($snapshot, [
+            'sku_id' => 'recently-synced', 'quantity_active' => 5,
+        ]));
+        AnalyticsProductSnapshot::create(array_replace($snapshot, [
+            'marketplace_connection_id' => $otherConnection->id, 'sku_id' => 'other-shop',
+        ]));
+
+        $this->actingAs($user, 'sanctum')
+            ->withHeaders($this->workspaceHeaders($workspace))
+            ->getJson('/api/analytics/overview?connection_id='.$connection->id)
+            ->assertOk()
+            ->assertJsonPath('data.slow_stock_days_threshold', 90)
+            ->assertJsonCount(1, 'data.slow_stock')
+            ->assertJsonPath('data.slow_stock.0.sku_id', 'slow')
+            ->assertJsonPath('data.slow_stock.0.quantity_active', 60)
+            ->assertJsonPath('data.slow_stock.0.quantity_fbs', 30)
+            ->assertJsonPath('data.slow_stock.0.days_cover', 90);
     }
 
     public function test_finance_expense_payments_are_normalized_idempotently_and_redacted(): void
@@ -902,7 +956,9 @@ class AnalyticsApiTest extends TestCase
             ->assertJsonPath('meta.total', 1);
     }
 
-    public function test_analytics_overview_reports_fbo_fbs_delivery_and_unified_payout_counts(): void
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function test_analytics_overview_reports_fbo_fbs_delivery_and_unified_payout_counts(bool $missingQuantities): void
     {
         $user = User::factory()->create(['email_verified_at' => now()]);
         $workspace = $this->workspaceFor($user);
@@ -917,8 +973,8 @@ class AnalyticsApiTest extends TestCase
         ]);
 
         foreach ([
-            ['resource' => 'fbo_invoices', 'count' => 2],
-            ['resource' => 'fbs_orders', 'count' => 3],
+            ['resource' => 'fbo_invoices', 'count' => 4],
+            ['resource' => 'fbs_orders', 'count' => 6],
         ] as $runData) {
             SyncRun::create([
                 'workspace_id' => $workspace->id,
@@ -940,8 +996,10 @@ class AnalyticsApiTest extends TestCase
             'external_key' => 'page:0',
             'page_number' => 0,
             'payload' => [
-                ['id' => 10, 'invoiceStatus' => ['value' => 'PENDING'], 'totalToStock' => 10, 'totalAccepted' => 4],
+                ['id' => 10, 'invoiceStatus' => ['value' => 'PENDING'], 'totalToStock' => 10, 'totalAccepted' => $missingQuantities ? null : 4],
                 ['id' => 11, 'invoiceStatus' => ['value' => 'ACCEPTED'], 'totalToStock' => 8, 'totalAccepted' => 8],
+                ['id' => 12, 'invoiceStatus' => ['value' => 'CANCELED'], 'totalToStock' => 50, 'totalAccepted' => 0],
+                ['id' => 13, 'invoiceStatus' => ['value' => 'IN_PROGRESS'], 'totalToStock' => 2, 'totalAccepted' => 6],
             ],
             'fetched_at' => now(),
         ]);
@@ -954,11 +1012,14 @@ class AnalyticsApiTest extends TestCase
             'page_number' => 0,
             'payload' => [
                 'payload' => [
-                    'totalAmount' => 3,
+                    'totalAmount' => 6,
                     'orders' => [
-                        ['id' => 101, 'scheme' => 'FBS', 'status' => 'DELIVERING', 'orderItems' => [['amount' => 2]]],
+                        ['id' => 101, 'scheme' => 'FBS', 'status' => 'DELIVERING', 'orderItems' => [['amount' => $missingQuantities ? null : 2]]],
                         ['id' => 102, 'scheme' => 'FBS', 'status' => 'DELIVERED_TO_CUSTOMER_DELIVERY_POINT', 'orderItems' => [['amount' => 1]]],
                         ['id' => 103, 'scheme' => 'FBS', 'status' => 'COMPLETED', 'orderItems' => [['amount' => 1]]],
+                        ['id' => 104, 'scheme' => 'FBS', 'status' => 'PENDING_CANCELLATION', 'orderItems' => [['amount' => 0]]],
+                        ['id' => 105, 'scheme' => 'FBS', 'status' => 'CANCELLED', 'orderItems' => [['amount' => '1']]],
+                        ['id' => 106, 'scheme' => 'FBS', 'orderItems' => []],
                     ],
                 ],
             ],
@@ -968,6 +1029,8 @@ class AnalyticsApiTest extends TestCase
         foreach ([
             ['order_id' => 'ready-order', 'status' => 'TO_WITHDRAW', 'profit' => 50000, 'withdrawn' => 0],
             ['order_id' => 'processing-order', 'status' => 'PROCESSING', 'profit' => 20000, 'withdrawn' => 25000],
+            ['order_id' => null, 'status' => 'TO_WITHDRAW', 'profit' => 12000, 'withdrawn' => 0],
+            ['order_id' => ' ', 'status' => 'TO_WITHDRAW', 'profit' => 3000, 'withdrawn' => 0],
         ] as $index => $item) {
             AnalyticsOrderItem::create([
                 'workspace_id' => $workspace->id,
@@ -990,14 +1053,23 @@ class AnalyticsApiTest extends TestCase
             ->withHeaders($this->workspaceHeaders($workspace))
             ->getJson('/api/analytics/overview?from='.$date.'&to='.$date)
             ->assertOk()
-            ->assertJsonPath('data.fulfillment.fbo.invoice_count', 2)
-            ->assertJsonPath('data.fulfillment.fbo.in_delivery_invoices', 1)
-            ->assertJsonPath('data.fulfillment.fbo.items_pending_acceptance', 6)
-            ->assertJsonPath('data.fulfillment.fbs.orders_total', 3)
+            ->assertJsonPath('data.fulfillment.fbo.invoice_count', 4)
+            ->assertJsonPath('data.fulfillment.fbo.in_delivery_invoices', 2)
+            ->assertJsonPath('data.fulfillment.fbo.cancelled_invoices', 1)
+            ->assertJsonPath('data.fulfillment.fbo.items_to_stock', 70)
+            ->assertJsonPath('data.fulfillment.fbo.items_accepted', $missingQuantities ? null : 18)
+            ->assertJsonPath('data.fulfillment.fbo.items_pending_acceptance', $missingQuantities ? null : 6)
+            ->assertJsonPath('data.fulfillment.fbs.orders_total', 6)
+            ->assertJsonPath('data.fulfillment.fbs.items_total', $missingQuantities ? null : 5)
+            ->assertJsonPath('data.fulfillment.fbs.cancelled', 1)
+            ->assertJsonPath('data.fulfillment.fbs.pending_cancellation', 1)
+            ->assertJsonPath('data.fulfillment.fbs.unknown_status_orders', 1)
             ->assertJsonPath('data.fulfillment.fbs.delivering', 1)
             ->assertJsonPath('data.fulfillment.fbs.at_customer_pickup_point', 1)
             ->assertJsonPath('data.fulfillment.fbs.completed', 1)
             ->assertJsonPath('data.fulfillment.payments.ready_to_withdraw_orders', 1)
+            ->assertJsonPath('data.fulfillment.payments.ready_to_withdraw_profit_uzs', 65000)
+            ->assertJsonPath('data.fulfillment.payments.unattributed_item_count', 2)
             ->assertJsonPath('data.fulfillment.payments.processing_orders', 1)
             ->assertJsonPath('data.fulfillment.payments.withdrawn_orders', 1)
             ->assertJsonPath('data.fulfillment.payments.withdrawn_profit_uzs', 25000)

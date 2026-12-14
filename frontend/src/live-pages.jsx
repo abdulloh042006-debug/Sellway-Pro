@@ -13,6 +13,7 @@ import { analyticsApi } from "./analytics-api";
 const DemoDashboardHome = React.lazy(() => import("./pages").then((module) => ({ default: module.DashboardHome })));
 
 const number = (value) => new Intl.NumberFormat("uz-UZ").format(Number(value || 0));
+const fulfillmentNumber = (value) => value == null ? "—" : number(value);
 const money = (value) => number(value) + " so‘m";
 const dateLabel = (value) => {
   if (!value) return "—";
@@ -501,8 +502,9 @@ export function LiveDashboardHome() {
         <div className="fulfillment-main-metric"><strong>{number(fulfillment.fbo.in_delivery_invoices)}</strong><span>Yetkazilmoqda / qabul kutilmoqda</span></div>
         <div className="fulfillment-stat-row"><span>Qabul qilingan nakladnoy</span><b>{number(fulfillment.fbo.accepted_invoices)}</b></div>
         <div className="fulfillment-stat-row"><span>Bekor qilingan</span><b>{number(fulfillment.fbo.cancelled_invoices)}</b></div>
-        <div className="fulfillment-stat-row"><span>Qabul qilingan tovar</span><b>{number(fulfillment.fbo.items_accepted)} / {number(fulfillment.fbo.items_to_stock)} dona</b></div>
-        <div className="fulfillment-stat-row"><span>Qabul kutilayotgan tovar</span><b>{number(fulfillment.fbo.items_pending_acceptance)} dona</b></div>
+        {fulfillment.fbo.unclassified_invoices > 0 && <div className="fulfillment-stat-row"><span>Boshqa / noma’lum status</span><b>{number(fulfillment.fbo.unclassified_invoices)}</b></div>}
+        <div className="fulfillment-stat-row"><span>Qabul qilingan tovar</span><b>{fulfillmentNumber(fulfillment.fbo.items_accepted)} / {fulfillmentNumber(fulfillment.fbo.items_to_stock)} dona</b></div>
+        <div className="fulfillment-stat-row"><span>Qabul kutilayotgan tovar</span><b>{fulfillmentNumber(fulfillment.fbo.items_pending_acceptance)} dona</b></div>
       </> : <div className="fulfillment-empty compact">FBO ta’minot nakladnoylari hali olinmagan. Sinxronizatsiyani bajaring.</div>}
       <small className="fulfillment-footnote">Bu FBO ta’minotining Uzum omboriga qabul qilinish holati; xaridor buyurtmasining yetkazish statusi emas.</small>
     </article>
@@ -515,6 +517,8 @@ export function LiveDashboardHome() {
         <div className="fulfillment-stat-row"><span>Yakunlangan</span><b>{number(fulfillment.fbs.completed)}</b></div>
         <div className="fulfillment-stat-row"><span>Yig‘ilmoqda / topshirishga tayyor</span><b>{number(fulfillment.fbs.packing + fulfillment.fbs.pending_delivery)}</b></div>
         <div className="fulfillment-stat-row"><span>Qaytgan / bekor qilingan</span><b>{number(fulfillment.fbs.returned + fulfillment.fbs.cancelled)}</b></div>
+        {fulfillment.fbs.pending_cancellation != null && <div className="fulfillment-stat-row"><span>Bekor qilish kutilmoqda</span><b>{number(fulfillment.fbs.pending_cancellation)}</b></div>}
+        {fulfillment.fbs.unknown_status_orders > 0 && <div className="fulfillment-stat-row"><span>Status berilmagan</span><b>{number(fulfillment.fbs.unknown_status_orders)}</b></div>}
       </> : <div className="fulfillment-empty compact">FBS buyurtmalari hali olinmagan yoki bu do‘konda FBS buyurtmasi yo‘q.</div>}
       <small className="fulfillment-footnote">Olish punktida — Uzum API’dagi DELIVERED_TO_CUSTOMER_DELIVERY_POINT statusi.</small>
     </article>
@@ -526,6 +530,7 @@ export function LiveDashboardHome() {
         <div className="fulfillment-stat-row"><span>Qayta ishlanmoqda</span><b>{number(fulfillment.payments.processing_orders)} ta · {money(fulfillment.payments.processing_profit_uzs)}</b></div>
         <div className="fulfillment-stat-row"><span>Puli chiqarilgan</span><b>{number(fulfillment.payments.withdrawn_orders)} ta</b></div>
         <div className="fulfillment-stat-row"><span>Chiqarilgan foyda</span><b>{money(fulfillment.payments.withdrawn_profit_uzs)}</b></div>
+        {fulfillment.payments.unattributed_item_count > 0 && <div className="fulfillment-stat-row"><span>Buyurtma ID’siz moliyaviy yozuvlar</span><b>{number(fulfillment.payments.unattributed_item_count)}</b></div>}
       </> : <div className="fulfillment-empty compact">Moliyaviy buyurtmalar sinxronlanmagan.</div>}
       <small className="fulfillment-footnote">Uzum finance order-item API sxema maydonini bermaydi. Shu sabab pul ko‘rsatkichlari FBO/FBS bo‘yicha ajratilmaydi, jami ko‘rsatiladi.</small>
     </article>
