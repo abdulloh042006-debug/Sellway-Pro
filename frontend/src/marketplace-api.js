@@ -68,7 +68,7 @@ export const marketplaceApi = {
     const config = apiConfig();
     return [
       !config.baseUrl && "VITE_API_BASE_URL",
-      !config.token && "Sellway login sessiyasi",
+      !config.token && "SavdoPilot login sessiyasi",
       !config.workspaceId && "tanlangan workspace"
     ].filter(Boolean);
   },

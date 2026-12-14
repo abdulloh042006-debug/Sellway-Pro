@@ -18,7 +18,7 @@ class TelegramLoginCodeService
         $account = $user->telegramAccount;
         if (! $account) {
             throw ValidationException::withMessages([
-                'telegram' => ['Avval Sellway Pro hisobingizga Telegram botni ulang.'],
+                'telegram' => ['Avval SavdoPilot hisobingizga Telegram botni ulang.'],
             ]);
         }
 
@@ -44,7 +44,7 @@ class TelegramLoginCodeService
         try {
             $this->bot->sendMessage(
                 $account->chat_id,
-                "🔐 <b>Sellway Pro kirish kodi:</b>\n\n<code>{$code}</code>\n\n⏳ Amal qilish muddati: <b>5 daqiqa</b>.\n🔒 Xavfsizlik uchun bu kodni hech kimga bermang.",
+                "🔐 <b>SavdoPilot kirish kodi:</b>\n\n<code>{$code}</code>\n\n⏳ Amal qilish muddati: <b>5 daqiqa</b>.\n🔒 Xavfsizlik uchun bu kodni hech kimga bermang.",
                 'HTML',
                 [
                     'inline_keyboard' => [

@@ -3,7 +3,7 @@
 return [
     'plans' => [
         'start' => [
-            'name' => 'Sellway Start',
+            'name' => 'SavdoPilot Start',
             'price_uzs' => 100000,
             'lifetime_price_uzs' => (int) env('SELLWAY_START_LIFETIME_PRICE_UZS', 0),
             'history_days' => 0,
@@ -21,7 +21,7 @@ return [
             'limits' => ['shops' => 1, 'team_members' => 2],
         ],
         'growth' => [
-            'name' => 'Sellway Growth',
+            'name' => 'SavdoPilot Growth',
             'price_uzs' => 250000,
             'lifetime_price_uzs' => (int) env('SELLWAY_GROWTH_LIFETIME_PRICE_UZS', 0),
             'history_days' => 90,
@@ -39,7 +39,7 @@ return [
             'limits' => ['shops' => 3, 'team_members' => 5],
         ],
         'business' => [
-            'name' => 'Sellway Business',
+            'name' => 'SavdoPilot Business',
             'price_uzs' => 400000,
             'lifetime_price_uzs' => (int) env('SELLWAY_BUSINESS_LIFETIME_PRICE_UZS', 0),
             'history_days' => 365,

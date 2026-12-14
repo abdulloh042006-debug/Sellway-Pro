@@ -62,7 +62,7 @@ export function TelegramIntegrationCard() {
   };
 
   const unlink = async () => {
-    if (!window.confirm("Telegram hisobini Sellway’dan uzishni tasdiqlaysizmi?")) return;
+    if (!window.confirm("Telegram hisobini SavdoPilot’dan uzishni tasdiqlaysizmi?")) return;
     setBusy(true);
     setError("");
     setNotice("");
@@ -97,11 +97,11 @@ export function TelegramIntegrationCard() {
     <small>Hisob tasdiqlash va bildirishnoma kanali</small>
     <h3>Telegram</h3>
     {status === "verified" && account ? <>
-      <p>Sellway hisobi Telegram bilan bog‘langan. {account.username ? "@" + account.username : account.first_name || "Telegram foydalanuvchisi"}.</p>
+      <p>SavdoPilot hisobi Telegram bilan bog‘langan. {account.username ? "@" + account.username : account.first_name || "Telegram foydalanuvchisi"}.</p>
       {account.linked_at && <small className="telegram-linked-date">Bog‘langan: {new Date(account.linked_at).toLocaleString("uz-UZ")}</small>}
       <button className="outline-button" onClick={unlink} disabled={busy}><Unlink size={15}/>{busy ? "Uzilmoqda..." : "Telegramni uzish"}</button>
     </> : status === "signed_out" ? <>
-      <p>Telegram hisobini boshqarish uchun avval Sellway hisobingizga kiring.</p>
+      <p>Telegram hisobini boshqarish uchun avval SavdoPilot hisobingizga kiring.</p>
       <Link className="outline-button" to="/login">Tizimga kirish</Link>
     </> : <>
       <p>Hisobingizni bir martalik havola orqali ulang. Bot bilan bog‘lanish amalga oshmaguncha status tasdiqlanmaydi.</p>

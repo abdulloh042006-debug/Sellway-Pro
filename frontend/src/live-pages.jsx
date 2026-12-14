@@ -29,7 +29,7 @@ const periodRange = (period) => {
 
 function PageHeader({ title, description, action, onAction, busy = false }) {
   return <div className="page-title-row">
-    <div className="page-title-copy"><div className="eyebrow">SELLWAY PRO · UZUM SELLER API</div><h1>{title}</h1><p>{description}</p></div>
+    <div className="page-title-copy"><div className="eyebrow">SAVDOPILOT · UZUM SELLER API</div><h1>{title}</h1><p>{description}</p></div>
     {action && <button className="outline-button" onClick={onAction} disabled={busy}><RefreshCw size={15}/>{busy ? "Yuklanmoqda..." : action}</button>}
   </div>;
 }
@@ -46,7 +46,7 @@ function ConnectionPanel({ error, retry, title = "Haqiqiy ma’lumotlar uchun AP
   const missing = analyticsApi.missingSettings();
   return <section className="panel security-note">
     <AlertTriangle size={20}/>
-    <div><b>{title}</b><p>{error?.message || "Sellway login sessiyasi, workspace va Analytics tarifi tekshiriladi. Demo qiymatlar real savdo ma’lumoti sifatida ko‘rsatilmaydi."}</p>
+    <div><b>{title}</b><p>{error?.message || "SavdoPilot login sessiyasi, workspace va Analytics tarifi tekshiriladi. Demo qiymatlar real savdo ma’lumoti sifatida ko‘rsatilmaydi."}</p>
       {missing.length > 0 && <small>{missing.join(" · ")}</small>}
       {error?.status === 402 && <small>Joriy tarifda Analytics faollashtirilmagan. Tariflar sahifasidagi shartlarni ko‘ring.</small>}
     </div>

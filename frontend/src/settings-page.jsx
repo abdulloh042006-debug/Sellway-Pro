@@ -238,7 +238,7 @@ export function SettingsPage() {
         {accountStatus === "demo" && <div className="settings-live-card">
           <div className="settings-live-icon"><ShieldCheck size={22}/></div>
           <b>Hozir demo rejimdasiz</b>
-          <p>Bu brauzerda haqiqiy Sellway hisob sessiyasi topilmadi. Shu sabab profil, do‘konlar, jamoa va obuna bo‘yicha hech qanday soxta ma’lumot ko‘rsatilmaydi.</p>
+          <p>Bu brauzerda haqiqiy SavdoPilot hisob sessiyasi topilmadi. Shu sabab profil, do‘konlar, jamoa va obuna bo‘yicha hech qanday soxta ma’lumot ko‘rsatilmaydi.</p>
           <Link className="primary-button" to="/login">Haqiqiy hisobga kirish <ArrowRight size={15}/></Link>
         </div>}
 
@@ -298,7 +298,7 @@ export function SettingsPage() {
         {accountStatus === "ready" && active === "Marketplace ulanishi" && <div className="settings-live-card">
           <div className="settings-live-icon"><Store size={22}/></div>
           <b>Uzum Seller ulanishi</b>
-          <p>API tokenni faqat o‘zingizning hisobingiz orqali Integratsiyalar sahifasida kiriting. Sellway hozircha faqat o‘qish va hisobot sinxronizatsiyasini qo‘llaydi.</p>
+          <p>API tokenni faqat o‘zingizning hisobingiz orqali Integratsiyalar sahifasida kiriting. SavdoPilot hozircha faqat o‘qish va hisobot sinxronizatsiyasini qo‘llaydi.</p>
           <Link className="primary-button" to="/dashboard/integrations">Integratsiyalarni ochish <ArrowRight size={15}/></Link>
         </div>}
 

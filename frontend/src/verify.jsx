@@ -85,14 +85,14 @@ export function VerifyPhonePage() {
 
   return <div className="verify-page">
     <header className="verify-header">
-      <Link to="/" className="brand-lockup"><span className="brand-mark"><Activity size={20}/></span>SELLWAY<span className="brand-mini">PRO</span></Link>
+      <Link to="/" className="brand-lockup"><span className="brand-mark"><Activity size={20}/></span>SAVDO<span className="brand-mini">PILOT</span></Link>
       <div className="language-switch"><button className="active">UZ</button><button>RU</button></div>
     </header>
     <main className="verify-main">
       <section className="verify-card">
         <div className="verify-icon"><ShieldCheck size={28}/></div>
         <h1>Telegram orqali tasdiqlash</h1>
-        <p>Qo‘shimcha tasdiqlash yoqilgan. Sellway Pro’ga kirishni yakunlash uchun Telegram botga yuborilgan 6 xonali kodni kiriting.</p>
+        <p>Qo‘shimcha tasdiqlash yoqilgan. SavdoPilot’ga kirishni yakunlash uchun Telegram botga yuborilgan 6 xonali kodni kiriting.</p>
 
         {hasSession ? <>
           <div className="verify-status-row">
@@ -117,7 +117,7 @@ export function VerifyPhonePage() {
 
         {verified && <div className="auth-feedback">Telegram tasdiqlangan.</div>}
         {message && <div className="auth-feedback" role="status">{message}</div>}
-        <small>Kod hech kimga berilmaydi. Sellway Pro xodimlari ham sizdan Telegram kodini so‘ramaydi.</small>
+        <small>Kod hech kimga berilmaydi. SavdoPilot xodimlari ham sizdan Telegram kodini so‘ramaydi.</small>
       </section>
     </main>
   </div>;

@@ -55,7 +55,7 @@ class EmailAuthController extends Controller
         $title = $purpose === 'verify' ? 'Emailni tasdiqlash' : 'Parolni tiklash';
         try {
             Mail::raw("$title\n$link\nHavola 20 daqiqa amal qiladi. So‘rov sizdan bo‘lmasa, havolani ochmang.",
-                fn (Message $message) => $message->to($email)->subject('Sellway Pro · '.$title));
+                fn (Message $message) => $message->to($email)->subject('SavdoPilot · '.$title));
         } catch (\Throwable) {
             Cache::forget($key);
             abort(503, 'Xat yuborilmadi. Keyinroq qayta urinib ko‘ring.');

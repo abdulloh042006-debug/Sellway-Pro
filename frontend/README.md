@@ -1,11 +1,11 @@
-# Sellway Pro — React/Vite frontend
+# SavdoPilot — React/Vite frontend
 
-Independent React/Vite frontend for the Sellway seller dashboard. The interface remains usable in demo mode, and can connect to the separate Laravel API when `VITE_API_BASE_URL` is configured.
+Independent React/Vite frontend for the SavdoPilot seller dashboard. The interface remains usable in demo mode, and can connect to the separate Laravel API when `VITE_API_BASE_URL` is configured.
 
 ## Features
 
 - Uzbek landing page and responsive dashboard
-- Google Identity Services login and account onboarding connected to the Sellway Laravel API
+- Google Identity Services login and account onboarding connected to the SavdoPilot Laravel API
 - Session token and selected workspace held in browser `sessionStorage`
 - Telegram one-time code verification and Telegram integration card for link status, one-time link generation and unlinking
 - Authenticated settings for profile, workspace selection, read-only team membership, configured plan catalogue, subscription details and manual card-transfer payment requests
@@ -79,4 +79,4 @@ Vite currently reports no oversized main-entry bundle warning. The separately lo
 
 ## Important boundaries
 
-This frontend does not contain the Laravel user database, marketplace credentials, private Sellway server code or live Uzum data. Until the backend URL and required server settings are configured, dashboard demo modules continue to show sample/local data. Never commit `.env.local`, API keys, cookies, real customer data or live marketplace exports.
+This frontend does not contain the Laravel user database, marketplace credentials, private SavdoPilot server code or live Uzum data. Until the backend URL and required server settings are configured, dashboard demo modules continue to show sample/local data. Never commit `.env.local`, API keys, cookies, real customer data or live marketplace exports.

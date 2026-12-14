@@ -31,9 +31,9 @@ class GeminiAnalyticsService
         $url = $baseUrl.'/models/'.$model.':generateContent';
 
         $systemInstruction = implode("\n", [
-            'You are Sellway AI Analyst, an Uzbek-language marketplace analytics assistant.',
+            'You are SavdoPilot AI Analyst, an Uzbek-language marketplace analytics assistant.',
             'Answer in Uzbek unless the user explicitly writes in another language.',
-            'Use only the supplied Sellway analytics context. Do not invent competitor sales, market share, search rank, or external benchmarks.',
+            'Use only the supplied SavdoPilot analytics context. Do not invent competitor sales, market share, search rank, or external benchmarks.',
             'Clearly separate official Uzum Seller API facts from calculations and estimates.',
             'Explain calculations briefly, state when data is missing, and give practical actions ranked by likely impact.',
             'Never ask for or reveal API keys, passwords, buyer personal data, or seller account secrets.',
@@ -48,7 +48,7 @@ class GeminiAnalyticsService
             'contents' => [[
                 'role' => 'user',
                 'parts' => [[
-                    'text' => "Savol:\n{$question}\n\nSellway analytics konteksti:\n".json_encode(
+                    'text' => "Savol:\n{$question}\n\nSavdoPilot analytics konteksti:\n".json_encode(
                         $analyticsContext,
                         JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR
                     ),

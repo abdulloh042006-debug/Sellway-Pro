@@ -85,7 +85,7 @@ function Sidebar({ collapsed, mobileOpen, onToggle, onClose, onLogout, accountIn
     <aside className={`sidebar ${collapsed ? "collapsed" : ""} ${mobileOpen ? "mobile-open" : ""}`}>
       <div className="brand-row">
         <div className="brand-mark"><Activity size={20} /></div>
-        {!collapsed && <div className="brand-word">SELLWAY<span>PRO</span></div>}
+        {!collapsed && <div className="brand-word">SAVDO<span>PILOT</span></div>}
         <button className="icon-button sidebar-collapse" onClick={onToggle} title={collapsed ? "Menyuni ochish" : "Menyuni yig‘ish"}>
           {collapsed ? <ChevronRight size={17}/> : <ChevronLeft size={17}/>}
         </button>
@@ -113,7 +113,7 @@ function Sidebar({ collapsed, mobileOpen, onToggle, onClose, onLogout, accountIn
       </div>
       {!collapsed && <div className="sidebar-bottom">
         <div className="plan-card"><div className="plan-icon"><ShieldCheck size={17}/></div><div><strong>{accountInfo.isDemo ? "Demo rejim" : "Hisob holati"}</strong><small>{accountInfo.isDemo ? "Haqiqiy tarif belgilanmagan" : "Tarifni sozlamalarda ko‘ring"}</small></div><span className="plan-dot"/></div>
-        <div className="sidebar-user"><div className="avatar">{accountInfo.initials}</div><div><strong>{accountInfo.userName}</strong><small>{accountInfo.isDemo ? "Demo rejim" : "Sellway hisob"}</small></div><button className="icon-button" onClick={onLogout} title="Hisobdan chiqish" aria-label="Hisobdan chiqish"><LogOut size={16}/></button></div>
+        <div className="sidebar-user"><div className="avatar">{accountInfo.initials}</div><div><strong>{accountInfo.userName}</strong><small>{accountInfo.isDemo ? "Demo rejim" : "SavdoPilot hisob"}</small></div><button className="icon-button" onClick={onLogout} title="Hisobdan chiqish" aria-label="Hisobdan chiqish"><LogOut size={16}/></button></div>
       </div>}
     </aside>
   </>;
@@ -153,7 +153,7 @@ function Topbar({ onMenu, dark, onTheme, accountInfo }) {
   const { period, setPeriod, notify } = React.useContext(UIContext);
   const [periodOpen, setPeriodOpen] = useState(false);
   const periods = ["7 kun", "30 kun", "90 kun"];
-  const title = titleMap[location.pathname] || "Sellway";
+  const title = titleMap[location.pathname] || "SavdoPilot";
   return <header className="topbar">
     <div className="topbar-left">
       <button className="icon-button mobile-menu" onClick={onMenu}><Menu size={20}/></button>
@@ -174,7 +174,7 @@ function Topbar({ onMenu, dark, onTheme, accountInfo }) {
       <button className="icon-button top-search" onClick={() => notify("Qidiruv paneli tez orada qo‘shiladi")} title="Qidirish"><span className="search-glyph">⌕</span></button>
       <button className="icon-button" onClick={onTheme} title="Mavzuni almashtirish">{dark ? <Sun size={18}/> : <Moon size={18}/>}</button>
       <button className="icon-button notification-button" onClick={() => notify("Hozircha yangi bildirishnoma yo‘q")} title="Bildirishnomalar"><Bell size={18}/><i/></button>
-      <div className="topbar-user"><div className="avatar">{accountInfo.initials}</div><div><strong>{accountInfo.userName}</strong><small>{accountInfo.isDemo ? "Demo rejim" : "Sellway hisob"}</small></div></div>
+      <div className="topbar-user"><div className="avatar">{accountInfo.initials}</div><div><strong>{accountInfo.userName}</strong><small>{accountInfo.isDemo ? "Demo rejim" : "SavdoPilot hisob"}</small></div></div>
     </div>
   </header>;
 }
@@ -223,7 +223,7 @@ function DashboardLayout() {
       if (authApi.isAuthenticated()) await authApi.logout();
     } catch { /* authApi clears the local session even if the server is unavailable */ }
     setAccountInfo(readAccountInfo());
-    notify("Sellway sessiyasi yakunlandi.");
+    notify("SavdoPilot sessiyasi yakunlandi.");
     navigate("/login");
   };
   if (!accountInfo.isDemo && sessionStorage.getItem("sellway_telegram_verified") === "false") {

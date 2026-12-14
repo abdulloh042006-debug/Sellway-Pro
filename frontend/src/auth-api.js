@@ -60,7 +60,7 @@ function saveSession(payload) {
       const selected = workspaces.find((workspace) => String(workspace.id) === currentId) || workspaces[0];
       if (selected?.id) {
         sessionStorage.setItem("sellway_workspace_id", String(selected.id));
-        sessionStorage.setItem("sellway_workspace_name", selected.name || "Sellway workspace");
+        sessionStorage.setItem("sellway_workspace_name", selected.name || "SavdoPilot workspace");
       }
       sessionStorage.setItem("sellway_workspaces", JSON.stringify(workspaces));
     } else if (Array.isArray(workspaces)) {
@@ -84,7 +84,7 @@ export const authApi = {
     const selected = workspaces.find((workspace) => String(workspace.id) === String(id));
     if (!selected?.id) throw new Error("Tanlangan ish maydoni hisobingizga tegishli emas.");
     sessionStorage.setItem("sellway_workspace_id", String(selected.id));
-    sessionStorage.setItem("sellway_workspace_name", selected.name || "Sellway workspace");
+    sessionStorage.setItem("sellway_workspace_name", selected.name || "SavdoPilot workspace");
     window.dispatchEvent(new Event("sellway:workspace-changed"));
     return selected;
   },

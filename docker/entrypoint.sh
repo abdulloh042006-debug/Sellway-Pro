@@ -39,5 +39,5 @@ else
     echo "Telegram bot not configured yet; webhook registration skipped."
 fi
 
-echo "Starting Sellway Pro web, queue and scheduler processes..."
+echo "Starting SavdoPilot web, queue and scheduler processes..."
 exec /usr/bin/supervisord -n -c /etc/supervisor/supervisord.conf

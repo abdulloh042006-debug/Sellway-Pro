@@ -67,7 +67,7 @@ class TelegramLinkController extends Controller
         $accessToken->forceFill(['abilities' => ['*'], 'expires_at' => now()->addDays(7)])->save();
 
         return response()->json([
-            'message' => 'Telegram tasdiqlandi. Sellway Pro hisobingizga xush kelibsiz.',
+            'message' => 'Telegram tasdiqlandi. SavdoPilot hisobingizga xush kelibsiz.',
             'user' => $request->user(),
             'telegram_verified' => true,
             'telegram_linked' => true,

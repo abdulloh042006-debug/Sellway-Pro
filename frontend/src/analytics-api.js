@@ -70,7 +70,7 @@ export const analyticsApi = {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `sellway-${type}-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.download = `savdopilot-${type}-${new Date().toISOString().slice(0, 10)}.csv`;
     document.body.appendChild(link);
     link.click();
     link.remove();

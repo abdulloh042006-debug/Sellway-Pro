@@ -3,15 +3,46 @@ import { Link, useNavigate } from "react-router-dom";
 import { Activity, CheckCircle2, ShieldCheck } from "lucide-react";
 import { authApi } from "./auth-api";
 
+const identityScriptLoads = new Map();
+
+function loadIdentityScript(id, url, isReady) {
+  if (isReady()) return Promise.resolve();
+  if (identityScriptLoads.has(id)) return identityScriptLoads.get(id);
+  const pending = new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.id = id;
+    script.src = url;
+    script.async = true;
+    const timeout = window.setTimeout(fail, 12000);
+    function fail() {
+      window.clearTimeout(timeout);
+      script.remove();
+      reject(new Error("Kirish xizmati yuklanmadi."));
+    }
+    script.addEventListener("load", () => {
+      if (!isReady()) return fail();
+      window.clearTimeout(timeout);
+      resolve();
+    }, { once: true });
+    script.addEventListener("error", fail, { once: true });
+    document.head.appendChild(script);
+  }).catch((error) => {
+    identityScriptLoads.delete(id);
+    throw error;
+  });
+  identityScriptLoads.set(id, pending);
+  return pending;
+}
+
 function Brand() {
-  return <Link to="/" className="brand-lockup"><span className="brand-mark"><Activity size={20}/></span>SELLWAY<span className="brand-mini">PRO</span></Link>;
+  return <Link to="/" className="brand-lockup"><span className="brand-mark"><Activity size={20}/></span>SAVDO<span className="brand-mini">PILOT</span></Link>;
 }
 
 function AuthAside({ register = false }) {
   return <aside className="login-aside">
     <Brand/>
     <div>
-      <span className="eyebrow">SELLWAY — MARKETPLACE BOSHQARUVI</span>
+      <span className="eyebrow">SAVDOPILOT — MARKETPLACE BOSHQARUVI</span>
       <h1>{register ? <>Savdoni emas,<br/>biznesni boshqaring.</> : <>Raqamlaringiz<br/>bir joyda.</>}</h1>
       <p>Google, bog‘langan Telegram hisobingiz yoki email va parol orqali kiring.</p>
       <div className="auth-benefits">
@@ -20,7 +51,7 @@ function AuthAside({ register = false }) {
         )}
       </div>
     </div>
-    <span className="login-footnote">Sellway Pro · Uzum seller boshqaruvi</span>
+    <span className="login-footnote">SavdoPilot · Uzum seller boshqaruvi</span>
   </aside>;
 }
 
@@ -33,6 +64,7 @@ export function Providers({ linking = false, googleLinked = false, telegramLinke
   const telegramId = import.meta.env.VITE_TELEGRAM_CLIENT_ID;
   const [nonceTG, setNonceTG] = useState("");
   const [attempt, retry] = useState(0);
+  const [googleAttempt, retryGoogle] = useState(0);
   const [tgError, setTgError] = useState("");
   useEffect(() => {
     if (!telegramId || telegramLinked) return;
@@ -40,32 +72,28 @@ export function Providers({ linking = false, googleLinked = false, telegramLinke
     let timer;
     const prepare = async () => {
       try {
-        if (!window.Telegram?.Login) {
-          await new Promise((resolve, reject) => {
-            let script = document.getElementById("telegram-login");
-            if (!script) {
-              script = document.createElement("script");
-              script.id = "telegram-login";
-              script.src = "https://oauth.telegram.org/js/telegram-login.js?6";
-              document.head.appendChild(script);
-            }
-            script.addEventListener("load", resolve, { once: true });
-            script.addEventListener("error", reject, { once: true });
-          });
-        }
+        await loadIdentityScript("telegram-login", "https://oauth.telegram.org/js/telegram-login.js?6",
+          () => typeof window.Telegram?.Login?.auth === "function");
         if (!active) return;
         const result = await authApi.telegramNonce();
         if (active) {
           setNonceTG(result.nonce);
+          setTgError("");
           timer = setTimeout(prepare, 240000);
         }
-      } catch { if (active) setTgError("Telegram Login xizmatiga ulanib bo‘lmadi."); }
+      } catch {
+        if (active) {
+          setNonceTG("");
+          setTgError("Telegram Login xizmatiga ulanib bo‘lmadi.");
+        }
+      }
     };
     prepare();
     return () => { active = false; clearTimeout(timer); };
   }, [telegramId, telegramLinked, attempt]);
 
   function telegramLogin() {
+    if (!nonceTG || !window.Telegram?.Login?.auth) return;
     setTgError("");
     window.Telegram.Login.auth({ client_id: Number(telegramId), nonce: nonceTG }, async data => {
       if (!data?.id_token) { setTgError("Telegram tasdiqlanmadi."); return; }
@@ -145,37 +173,28 @@ export function Providers({ linking = false, googleLinked = false, telegramLinke
         if (active) setError(err.message || "Google login sessiyasini tayyorlab bo‘lmadi.");
       });
 
-    refreshNonce();
-    const timer = setInterval(refreshNonce, 240000);
-    if (window.google?.accounts?.id) {
-      initialize();
-      return () => { active = false; clearInterval(timer); };
-    }
-
-    let script = document.getElementById("google-identity-services");
-    const onLoad = () => initialize();
-    if (!script) {
-      script = document.createElement("script");
-      script.id = "google-identity-services";
-      script.src = "https://accounts.google.com/gsi/client";
-      script.async = true;
-      script.defer = true;
-      script.addEventListener("load", onLoad, { once: true });
-      document.head.appendChild(script);
-    } else {
-      script.addEventListener("load", onLoad, { once: true });
-    }
+    let timer;
+    setError("");
+    loadIdentityScript("google-identity-services", "https://accounts.google.com/gsi/client",
+      () => Boolean(window.google?.accounts?.id))
+      .then(() => {
+        if (!active) return;
+        refreshNonce();
+        timer = setInterval(refreshNonce, 240000);
+      })
+      .catch(() => {
+        if (active) setError("Google Login xizmatiga ulanib bo‘lmadi.");
+      });
 
     return () => {
       active = false;
       clearInterval(timer);
-      script?.removeEventListener("load", onLoad);
     };
-  }, [clientId, navigate, linking, googleLinked]);
+  }, [clientId, navigate, linking, googleLinked, googleAttempt]);
 
   return <div className="identity-options">
     {googleLinked ? <small>Google hisobi bog‘langan</small> : <div id="sellway-google-button"/>}
-    {error && <small role="status">{error}</small>}
+    {error && <small role="status">{error} {clientId && <button type="button" onClick={() => retryGoogle(value => value + 1)}>Google’ni qayta sinash</button>}</small>}
     {telegramLinked ? <button className="secondary-button" type="button" onClick={async () => {
       try {
         await authApi.submit("telegram/identity", undefined, true, "DELETE");
@@ -185,7 +204,7 @@ export function Providers({ linking = false, googleLinked = false, telegramLinke
     <button className="secondary-button" type="button" disabled={busy || !nonceTG} onClick={telegramLogin}>
       {linking ? "Telegram Login’ni bog‘lash" : "Telegram orqali kirish"}
     </button>}
-    {tgError && <small role="alert">{tgError}</small>}
+    {tgError && <small role="alert">{tgError} {telegramId && !telegramLinked && !nonceTG && <button type="button" onClick={() => retry(value => value + 1)}>Telegram’ni qayta sinash</button>}</small>}
     {!telegramId && !telegramLinked && <small>Telegram Login sozlanmagan.</small>}
   </div>;
 }
@@ -197,7 +216,7 @@ function AuthPage({ register = false }) {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const mode = link?.[1] || (forgot ? "forgot" : register ? "register" : "login");
-  const title = { login: "Tizimga kirish", register: "Sellway Pro’ni boshlang", verify: "Hisobni yaratish",
+  const title = { login: "Tizimga kirish", register: "SavdoPilot’ni boshlang", verify: "Hisobni yaratish",
     reset: "Yangi parol", forgot: "Parolni tiklash" }[mode];
   useEffect(() => {
     if (link) history.replaceState(history.state, "", location.pathname);

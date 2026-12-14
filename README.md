@@ -1,6 +1,6 @@
-# Sellway Pro — Laravel API backend
+# SavdoPilot — Laravel API backend
 
-Laravel 13 / PHP 8.5 API with the React/Vite Sellway seller dashboard in `frontend/`.
+Laravel 13 / PHP 8.5 API with the React/Vite SavdoPilot seller dashboard in `frontend/`.
 
 ## Tekshiruv hisoboti · 2026-12-13
 
@@ -96,7 +96,7 @@ Scheduled read-only Uzum sync is queued every 15 minutes. Production needs a per
 
 TELEGRAM_REQUIRE_VERIFICATION defaults to false. Enabling it requires a working bot for all login methods. Pending tokens expire after 15 minutes and cannot access workspace data. The legacy telegram_verified response flag means the session has passed the configured access gate. Use telegram_linked for the bot and telegram_login_enabled from /auth/me for the OIDC binding.
 
-Send the Sellway API's Sanctum access token as `Authorization: Bearer <token>`. Workspace-scoped routes additionally require `X-Workspace-ID`. The workspace must be a membership of the authenticated user.
+Send the SavdoPilot API's Sanctum access token as `Authorization: Bearer <token>`. Workspace-scoped routes additionally require `X-Workspace-ID`. The workspace must be a membership of the authenticated user.
 
 ## Workspaces and roles
 
@@ -128,7 +128,7 @@ For plan-controlled history, order and finance requests include the documented `
 
 The sync worker stores the complete response envelope as opaque JSON page snapshots with deterministic `page:N` keys. The pagination inspector uses the documented arrays/counts above. Finance expenses do not expose a total count in their response schema, so a full page triggers one further request; an empty/short page ends the scan. A page cap prevents unbounded loops; reaching the cap marks the run partial (`page_limit_reached`), while an unrecognized response shape is separately marked `needs_mapping`.
 
-The stock endpoint is documented separately because it accepts only `page` and `size` and its SKU response does not include a shop ID. Sellway deliberately does **not** run it once per shop connection: doing so could attribute account-wide stock rows to the wrong shop or duplicate them in multi-shop analytics. Current per-shop stock figures come from the shop-scoped product endpoint's `quantityActive` and `quantityFbs` values until Uzum documents a reliable shop-level stock mapping.
+The stock endpoint is documented separately because it accepts only `page` and `size` and its SKU response does not include a shop ID. SavdoPilot deliberately does **not** run it once per shop connection: doing so could attribute account-wide stock rows to the wrong shop or duplicate them in multi-shop analytics. Current per-shop stock figures come from the shop-scoped product endpoint's `quantityActive` and `quantityFbs` values until Uzum documents a reliable shop-level stock mapping.
 
 Routes:
 
@@ -151,7 +151,7 @@ Analytics routes are workspace-scoped and require a plan with the relevant featu
 - `GET /api/analytics/export?type=orders|products|stock|expenses` — spreadsheet-friendly CSV with formula-injection protection
 - `POST /api/analytics/ai` — optional Gemini analysis; disabled by default and gated by owner consent described below
 
-Uzum `finance/expenses` payments are normalized by payment ID and event date. Confirmed `INCOME` and `OUTCOME`, pending, refunded and canceled records are shown separately. They are deliberately not folded into contribution profit because the same payment may overlap commission or logistics already present in finance orders. The endpoint schema defines `paymentPrice` but does not state its currency, so Sellway labels it as a provider/API amount and does not assume UZS. Buyer delivery details and free-text personal information are removed before raw payload persistence; names/source text are also scrubbed for email and Uzbek phone patterns.
+Uzum `finance/expenses` payments are normalized by payment ID and event date. Confirmed `INCOME` and `OUTCOME`, pending, refunded and canceled records are shown separately. They are deliberately not folded into contribution profit because the same payment may overlap commission or logistics already present in finance orders. The endpoint schema defines `paymentPrice` but does not state its currency, so SavdoPilot labels it as a provider/API amount and does not assume UZS. Buyer delivery details and free-text personal information are removed before raw payload persistence; names/source text are also scrubbed for email and Uzbek phone patterns.
 
 
 Connection creation re-checks that the selected numeric shop ID is present in the token's `GET /v1/shops` response. Only read-only methods are implemented. There are no price, inventory, order-status, invoice-create, return-create, or other seller mutation endpoints.
@@ -159,12 +159,12 @@ Connection creation re-checks that the selected numeric shop ID is present in th
 
 ### Seller onboarding — each user supplies their own Uzum key
 
-Uzum credentials are **not** an application-wide secret and are never requested from the Sellway owner during development. Each seller connects their own shop after registering and signing in:
+Uzum credentials are **not** an application-wide secret and are never requested from the SavdoPilot owner during development. Each seller connects their own shop after registering and signing in:
 
 1. In Sellway, open the current workspace's **Marketplace connections → Uzum Market → Connect shop**.
 2. Open the seller's own [Uzum Seller cabinet](https://seller.uzum.uz/) in a separate tab and sign in as the shop owner or an authorized user.
-3. In the cabinet, open **My Profile / Мой профиль → API keys / Ключи API** (the exact menu placement can change), then choose **Create key / Создать ключ**. Select only the shop(s) this Sellway workspace should access. Choose **read-only / Только чтение** access when the cabinet offers permission choices; Sellway's Uzum integration is read-only and does not need edit permissions. Copy the key immediately; the full value may only be shown once.
-4. Return to the private Sellway connection form, paste the key, and press **Find my shops**. Sellway calls the documented `GET /v1/shops` endpoint and displays only shops that this key can access.
+3. In the cabinet, open **My Profile / Мой профиль → API keys / Ключи API** (the exact menu placement can change), then choose **Create key / Создать ключ**. Select only the shop(s) this SavdoPilot workspace should access. Choose **read-only / Только чтение** access when the cabinet offers permission choices; Sellway's Uzum integration is read-only and does not need edit permissions. Copy the key immediately; the full value may only be shown once.
+4. Return to the private SavdoPilot connection form, paste the key, and press **Find my shops**. SavdoPilot calls the documented `GET /v1/shops` endpoint and displays only shops that this key can access.
 5. Select the correct shop and save. The token is encrypted at rest, omitted from API responses and logs, and never placed in queued-job payloads. Each permitted shop is connected separately.
 
 Official reference: [Uzum Seller OpenAPI Swagger](https://api-seller.uzum.uz/api/seller-openapi/swagger/swagger-ui/swagger-ui/index.html). It documents the `Authorization: API_TOKEN` header (no `Bearer` prefix) and the `GET /v1/shops` discovery call.
@@ -174,8 +174,8 @@ Security behavior:
 - Discovery validates access but does not persist the submitted token.
 - Saving validates that the selected numeric shop ID appears in the key's own `/v1/shops` response.
 - The app only implements read requests for the seller integration; it does not change prices, listings, order status or stock in Uzum.
-- Do not send the key in email, Telegram, screenshots or ChatGPT messages. Paste it only into the authenticated Sellway connection form.
-- To revoke access, revoke/delete the API key in the Uzum Seller cabinet. Removing the connection in Sellway only removes the local encrypted copy; it does not revoke the Uzum-side key.
+- Do not send the key in email, Telegram, screenshots or ChatGPT messages. Paste it only into the authenticated SavdoPilot connection form.
+- To revoke access, revoke/delete the API key in the Uzum Seller cabinet. Removing the connection in SavdoPilot only removes the local encrypted copy; it does not revoke the Uzum-side key.
 
 If a key fails, the user-facing response distinguishes an invalid key (401), insufficient shop permissions (403) and a temporary upstream rate limit (429).
 
@@ -225,7 +225,7 @@ Gemini AI is **disabled by default**: `GEMINI_ENABLED=false`. Setting a server-s
 
 The Free Gemini API tier is an Unpaid Service under Google's Additional Terms. Google may use prompts and responses to improve products and may have human reviewers process that content. Google explicitly says not to submit sensitive, confidential, or personal information to Unpaid Services. The terms also require users to be at least 18. See the [Gemini API Additional Terms](https://ai.google.dev/gemini-api/terms) and [pricing/data-use page](https://ai.google.dev/gemini-api/docs/pricing).
 
-For that reason, Sellway requires all of the following before an AI request can leave the server:
+For that reason, SavdoPilot requires all of the following before an AI request can leave the server:
 
 1. A server operator explicitly enables `GEMINI_ENABLED=true`.
 2. The current workspace owner reads the disclosure and accepts the current `GEMINI_TERMS_VERSION`.
@@ -249,11 +249,11 @@ The Telegram bot is part of the Laravel API and uses an **incoming Telegram webh
 
 1. When OTP is required after sign-in, the API includes a private Telegram deep link when both the bot token and username are configured and the account has not linked Telegram yet.
 2. The user opens the link and presses **Start** in the bot's private chat.
-3. The webhook validates Telegram's secret header, consumes the short-lived one-time token and links the Telegram user ID to the Sellway account.
+3. The webhook validates Telegram's secret header, consumes the short-lived one-time token and links the Telegram user ID to the SavdoPilot account.
 4. `/status` checks the link; `/help` lists supported bot commands.
 5. The user requests a six-digit one-time login code through `POST /api/auth/telegram/send-code` and submits it to `POST /api/auth/telegram/verify-code`. The API exposes `GET /api/auth/telegram/status`, `POST /api/auth/telegram/link`, and `DELETE /api/auth/telegram/link` as well.
 
-The deep-link payload is generated from 32 cryptographically random bytes. Only its SHA-256 hash is stored, and the link expires after 15 minutes. A Telegram identity cannot be attached to multiple Sellway users. The webhook route is protected with `X-Telegram-Bot-Api-Secret-Token`; duplicate Telegram update IDs are deduplicated.
+The deep-link payload is generated from 32 cryptographically random bytes. Only its SHA-256 hash is stored, and the link expires after 15 minutes. A Telegram identity cannot be attached to multiple SavdoPilot users. The webhook route is protected with `X-Telegram-Bot-Api-Secret-Token`; duplicate Telegram update IDs are deduplicated.
 
 ### Configure Telegram
 

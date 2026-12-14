@@ -75,7 +75,7 @@ class GoogleAuthController extends Controller
                 ->first();
 
             if ($googleUser && $emailUser && $googleUser->isNot($emailUser)) {
-                abort(409, 'Bu Google hisobi boshqa Sellway foydalanuvchisiga bog‘langan. Yordam xizmatiga murojaat qiling.');
+                abort(409, 'Bu Google hisobi boshqa SavdoPilot foydalanuvchisiga bog‘langan. Yordam xizmatiga murojaat qiling.');
             }
 
             abort_if(! $googleUser && $emailUser, 409, 'Avval mavjud hisobingizga kiring va profil orqali Google hisobini bog‘lang.');

@@ -74,7 +74,7 @@ export function LandingPage() {
   const navigate = useNavigate();
   return <div className="landing-page">
     <header className="landing-nav">
-      <Link to="/" className="brand-lockup"><span className="brand-mark"><Activity size={20}/></span>SELLWAY<span className="brand-mini">PRO</span></Link>
+      <Link to="/" className="brand-lockup"><span className="brand-mark"><Activity size={20}/></span>SAVDO<span className="brand-mini">PILOT</span></Link>
       <nav><a href="#features">Imkoniyatlar</a><a href="#workflow">Qanday ishlaydi</a><a href="#security">Xavfsizlik</a></nav>
       <div className="landing-nav-actions"><button className="text-button" onClick={() => navigate("/login")}>Kirish</button><button className="primary-button" onClick={() => navigate("/register")}>Ro‘yxatdan o‘tish <ArrowRight size={16}/></button><button className="secondary-button" onClick={() => navigate("/dashboard")}>Demo</button></div>
     </header>
@@ -89,7 +89,7 @@ export function LandingPage() {
         </div>
         <div className="hero-preview">
           <div className="preview-window">
-            <div className="preview-bar"><div className="preview-dots"><i/><i/><i/></div><span>sellway · boshqaruv paneli</span><span className="preview-live">DEMO</span></div>
+            <div className="preview-bar"><div className="preview-dots"><i/><i/><i/></div><span>savdopilot · boshqaruv paneli</span><span className="preview-live">DEMO</span></div>
             <div className="preview-content">
               <div className="preview-side"><b/><i/><i/><i/><i/><i/></div>
               <div className="preview-main">
@@ -126,7 +126,7 @@ export function LandingPage() {
       <section className="workflow-section" id="workflow"><div><span className="eyebrow">SODDA BOSHLASH</span><h2>Bir joydan boshqarish.</h2><p>Avval demo rejimda tanishing, keyin o‘z do‘koningiz uchun integratsiyalarni ulang.</p></div><div className="workflow-steps"><div><b>01</b><strong>Demo panelni oching</strong><span>Modullar va ish jarayonini sinab ko‘ring.</span></div><div><b>02</b><strong>Do‘konni ulang</strong><span>O‘zingizga tegishli API ruxsatlari bilan ulang.</span></div><div><b>03</b><strong>Natijani kuzating</strong><span>SKU, buyurtma va moliya ko‘rsatkichlarini boshqaring.</span></div></div></section>
       <section className="landing-cta" id="security"><div><span className="eyebrow">SINOV MUHITI</span><h2>Avval tanishib chiqing.</h2><p>Hozirgi lokal nusxa demo ma’lumotlardan foydalanadi. Haqiqiy do‘kon integratsiyasi alohida, sizning roziligingiz bilan sozlanadi.</p></div><button className="primary-button large" onClick={() => navigate("/dashboard")}>Dashboardni ochish <ArrowRight size={18}/></button></section>
     </main>
-    <footer className="landing-footer"><Link to="/" className="brand-lockup"><span className="brand-mark"><Activity size={18}/></span>SELLWAY<span className="brand-mini">PRO</span></Link><span>Mustaqil demo interfeys · 2026</span></footer>
+    <footer className="landing-footer"><Link to="/" className="brand-lockup"><span className="brand-mark"><Activity size={18}/></span>SAVDO<span className="brand-mini">PILOT</span></Link><span>Mustaqil demo interfeys · 2026</span></footer>
   </div>;
 }
 
@@ -135,7 +135,7 @@ export function LoginPage() {
   const [email,setEmail] = useState("");
   const [password,setPassword] = useState("");
   const [show,setShow] = useState(false);
-  return <div className="login-page"><div className="login-aside"><Link to="/" className="brand-lockup"><span className="brand-mark"><Activity/></span>SELLWAY<span className="brand-mini">PRO</span></Link><div><span className="eyebrow">MARKETPLACE BOSHQARUVI</span><h1>Raqamlaringiz<br/>bir joyda.</h1><p>Demo nusxa mustaqil ishlaydi. Bu sahifaga haqiqiy Sellway hisobingiz parolini kiritmang.</p></div><span className="login-footnote">Xavfsiz lokal demo muhit</span></div><div className="login-form-wrap"><div className="login-card"><span className="eyebrow">XUSH KELIBSIZ</span><h2>Demo rejimga kirish</h2><p>Sinov panelini ochish uchun quyidagi tugmadan foydalaning.</p><label>Email manzil</label><input value={email} onChange={e=>setEmail(e.target.value)} placeholder="email@example.com" autoComplete="off"/><label>Parol</label><div className="password-field"><input type={show?"text":"password"} value={password} onChange={e=>setPassword(e.target.value)} placeholder="Demo uchun ixtiyoriy" autoComplete="off"/><button onClick={()=>setShow(!show)} type="button">{show?"Yashirish":"Ko‘rsatish"}</button></div><button className="primary-button login-submit" onClick={()=>navigate("/dashboard")}>Demo panelga kirish <ArrowRight size={17}/></button><div className="login-divider"><span>yoki</span></div><button className="secondary-button login-submit" onClick={()=>navigate("/")}>Bosh sahifaga qaytish</button><small className="login-privacy">Kiritgan ma’lumotlaringiz yuborilmaydi va saqlanmaydi. Login maydonlari faqat interfeys ko‘rinishini namoyish etadi.</small></div></div></div>;
+  return <div className="login-page"><div className="login-aside"><Link to="/" className="brand-lockup"><span className="brand-mark"><Activity/></span>SAVDO<span className="brand-mini">PILOT</span></Link><div><span className="eyebrow">MARKETPLACE BOSHQARUVI</span><h1>Raqamlaringiz<br/>bir joyda.</h1><p>Demo nusxa mustaqil ishlaydi. Bu sahifaga haqiqiy SavdoPilot hisobingiz parolini kiritmang.</p></div><span className="login-footnote">Xavfsiz lokal demo muhit</span></div><div className="login-form-wrap"><div className="login-card"><span className="eyebrow">XUSH KELIBSIZ</span><h2>Demo rejimga kirish</h2><p>Sinov panelini ochish uchun quyidagi tugmadan foydalaning.</p><label>Email manzil</label><input value={email} onChange={e=>setEmail(e.target.value)} placeholder="email@example.com" autoComplete="off"/><label>Parol</label><div className="password-field"><input type={show?"text":"password"} value={password} onChange={e=>setPassword(e.target.value)} placeholder="Demo uchun ixtiyoriy" autoComplete="off"/><button onClick={()=>setShow(!show)} type="button">{show?"Yashirish":"Ko‘rsatish"}</button></div><button className="primary-button login-submit" onClick={()=>navigate("/dashboard")}>Demo panelga kirish <ArrowRight size={17}/></button><div className="login-divider"><span>yoki</span></div><button className="secondary-button login-submit" onClick={()=>navigate("/")}>Bosh sahifaga qaytish</button><small className="login-privacy">Kiritgan ma’lumotlaringiz yuborilmaydi va saqlanmaydi. Login maydonlari faqat interfeys ko‘rinishini namoyish etadi.</small></div></div></div>;
 }
 
 export function DashboardHome() {
@@ -279,13 +279,13 @@ function UzumConnectGuideModal({ onClose, onContinue }) {
       <a className="outline-button" href="https://seller.uzum.uz/" target="_blank" rel="noopener noreferrer">Uzum Seller kabinetini ochish <ExternalLink size={15}/></a>
       <div className="security-note">
         <CheckCircle2 size={20}/>
-        <div><b>2. API kalitini yarating</b><p>Kalit nomini Sellway deb belgilang, kerakli do‘konlarni tanlang va ruxsat turida <b>Faqat o‘qish</b>ni tanlang. Kalitni yarating va nusxalang — u odatda faqat bir marta ko‘rsatiladi.</p></div>
+        <div><b>2. API kalitini yarating</b><p>Kalit nomini SavdoPilot deb belgilang, kerakli do‘konlarni tanlang va ruxsat turida <b>Faqat o‘qish</b>ni tanlang. Kalitni yarating va nusxalang — u odatda faqat bir marta ko‘rsatiladi.</p></div>
       </div>
       <div className="security-note">
         <Users size={20}/>
-        <div><b>3. Menejer qo‘shish shart emas</b><p>Sellway’ning hozirgi read-only API ulanishi uchun alohida menejer yoki xodim qo‘shish talab qilinmaydi. Menejer faqat standart API’da mavjud bo‘lmagan ayrim kengaytirilgan imkoniyatlar uchun kerak bo‘lishi mumkin.</p></div>
+        <div><b>3. Menejer qo‘shish shart emas</b><p>SavdoPilot’ning hozirgi read-only API ulanishi uchun alohida menejer yoki xodim qo‘shish talab qilinmaydi. Menejer faqat standart API’da mavjud bo‘lmagan ayrim kengaytirilgan imkoniyatlar uchun kerak bo‘lishi mumkin.</p></div>
       </div>
-      <small className="form-hint">Xavfsizlik: API kalitini hech kimga yubormang. Sellway uni serverda shifrlangan holda saqlaydi va faqat o‘qish so‘rovlarida ishlatadi.</small>
+      <small className="form-hint">Xavfsizlik: API kalitini hech kimga yubormang. SavdoPilot uni serverda shifrlangan holda saqlaydi va faqat o‘qish so‘rovlarida ishlatadi.</small>
       <div className="modal-actions">
         <button type="button" className="secondary-button" onClick={onClose}>Keyinroq</button>
         <button type="button" className="primary-button" onClick={onContinue}>API kalitini kiritish <ArrowRight size={15}/></button>
@@ -384,7 +384,7 @@ function UzumConnectModal({ onClose, onConnected }) {
       <label>Uzum Seller API kaliti
         <input type="password" value={apiToken} onChange={(event) => { setApiToken(event.target.value); setDiscovered(false); setShops([]); setShopId(""); }} placeholder="API kalitini kiriting" autoComplete="off" required minLength={20}/>
       </label>
-      <small className="form-hint">Faqat o‘zingizga tegishli API kalitidan foydalaning. Sellway faqat o‘qish so‘rovlarini yuboradi; kalit brauzer xotirasida saqlanmaydi.</small>
+      <small className="form-hint">Faqat o‘zingizga tegishli API kalitidan foydalaning. SavdoPilot faqat o‘qish so‘rovlarini yuboradi; kalit brauzer xotirasida saqlanmaydi.</small>
       {!discovered
         ? <button className="primary-button" type="submit" disabled={busy || rateLimitRemaining > 0 || apiToken.trim().length < 20}>{busy ? "Do‘konlar tekshirilmoqda..." : rateLimitRemaining > 0 ? "Kuting: " + rateLimitRemaining + " s" : "Do‘konlarni topish"}</button>
         : <>
@@ -397,7 +397,7 @@ function UzumConnectModal({ onClose, onConnected }) {
                 {shops.map((shop) => <option key={shop.id} value={String(shop.id)}>{shop.name || ("Do‘kon #" + shop.id)}</option>)}
               </select>
             </label>
-            <label>Sellway ichidagi nomi
+            <label>SavdoPilot ichidagi nomi
               <input value={connectionName} onChange={(event) => setConnectionName(event.target.value)} maxLength={120} required/>
             </label>
             <div className="modal-actions">
@@ -504,7 +504,7 @@ export function IntegrationsPage() {
   ];
 
   return <div className="page-stack">
-    <PageTitle title="Integratsiyalar" description="Sellway’ni tashqi xizmatlar va marketplace tizimlariga ulang."/>
+    <PageTitle title="Integratsiyalar" description="SavdoPilot’ni tashqi xizmatlar va marketplace tizimlariga ulang."/>
     <div className="page-title-row">
       <div className="page-title-copy"><div className="eyebrow">UZUM SELLER API</div><p>Do‘konni ulang, ulanishni tekshiring va o‘qish rejimidagi sinxronizatsiyani boshlang.</p></div>
       <div className="toolbar-actions">
@@ -512,7 +512,7 @@ export function IntegrationsPage() {
       </div>
     </div>
 
-    {status === "not_configured" && <section className="panel security-note"><ShieldAlert size={20}/><div><b>Backend API hali sozlanmagan</b><p>Avval VITE_API_BASE_URL, Sellway login sessiyasi va tanlangan workspace kerak. Sozlamalar tayyor bo‘lgach, bu sahifa real Uzum Seller ulanishlarini ko‘rsatadi.</p><small>{marketplaceApi.missingSettings().join(" · ")}</small></div></section>}
+    {status === "not_configured" && <section className="panel security-note"><ShieldAlert size={20}/><div><b>Backend API hali sozlanmagan</b><p>Avval VITE_API_BASE_URL, SavdoPilot login sessiyasi va tanlangan workspace kerak. Sozlamalar tayyor bo‘lgach, bu sahifa real Uzum Seller ulanishlarini ko‘rsatadi.</p><small>{marketplaceApi.missingSettings().join(" · ")}</small></div></section>}
     {status === "error" && <section className="analytics-error panel"><AlertTriangle size={19}/><div><b>{error?.status === 401 ? "Sessiya muddati tugagan" : error?.status === 402 ? "Joriy tarifda do‘kon ulash imkoni yo‘q" : "Integratsiyalarni yuklashda xatolik"}</b><span>{error?.message || "Server bilan aloqa uzildi."}</span></div><button className="outline-button" onClick={refresh}><RefreshCw size={14}/>Qayta urinish</button></section>}
 
     {connections.length === 0 ? <div className="integration-grid">
@@ -550,7 +550,7 @@ export function AIPage() {
     <section className="panel security-note">
       <Sparkles size={21}/>
       <div>
-        <b>Sellway Gemini AI Analyst</b>
+        <b>SavdoPilot Gemini AI Analyst</b>
         <p>Haqiqiy AI tahlili Analytics markazida mavjud. U faqat backend orqali ishlaydi, workspace egasining alohida roziligini talab qiladi va Gemini server sozlamalari yoqilmaguncha o‘chiq turadi.</p>
         <small>Maxfiy yoki tijoriy sir bo‘lgan ma’lumotlarni bepul Gemini API’ga yubormang.</small>
       </div>
@@ -565,7 +565,7 @@ export function SettingsPage() {
   const [store,setStore]=useState("Demo do‘kon");
   const [notifications,setNotifications]=useState(true);
   const sections=["Profil","Marketplace ulanishi","Do‘konlar","Yo‘qolgan mahsulotlar","Bildirishnomalar","Tarif va obuna"];
-  return <div className="page-stack"><PageTitle title="Sozlamalar" description="Profil, do‘konlar, xavfsizlik va bildirishnoma parametrlarini boshqaring."/><DemoNotice/><div className="settings-layout panel"><aside className="settings-nav">{sections.map(s=><button className={active===s?"active":""} key={s} onClick={()=>setActive(s)}>{s}</button>)}</aside><section className="settings-content"><h2>{active}</h2><p className="settings-description">Bu sozlamalar lokal demo interfeysida ko‘rsatiladi.</p>{active==="Profil"? <><label className="settings-label">Profil nomi<input defaultValue="Sellway demo"/></label><label className="settings-label">Elektron pochta<input defaultValue="demo@example.local" disabled/></label><button className="primary-button" onClick={()=>notify("Profil o‘zgarishlari lokal demo sifatida saqlandi")}>Saqlash</button></>:active==="Do‘konlar"?<><label className="settings-label">Do‘kon nomi<input value={store} onChange={e=>setStore(e.target.value)}/></label><div className="connected-store"><span className="integration-logo blue">U</span><div><b>{store}</b><small>Uzum Market · Demo</small></div><Status value="Demo"/></div><button className="primary-button" onClick={()=>notify("Do‘kon nomi lokal demoda saqlandi")}>Saqlash</button></>:active==="Bildirishnomalar"?<label className="toggle-row"><span><b>Bildirishnomalar</b><small>Qoldiq va buyurtma ogohlantirishlari</small></span><input type="checkbox" checked={notifications} onChange={e=>setNotifications(e.target.checked)}/></label>:<div className="settings-placeholder"><ShieldAlert size={22}/><b>{active} sozlamalari</b><span>Real servis integratsiyasi keyingi bosqichda qo‘shiladi.</span></div>}</section></div></div>;
+  return <div className="page-stack"><PageTitle title="Sozlamalar" description="Profil, do‘konlar, xavfsizlik va bildirishnoma parametrlarini boshqaring."/><DemoNotice/><div className="settings-layout panel"><aside className="settings-nav">{sections.map(s=><button className={active===s?"active":""} key={s} onClick={()=>setActive(s)}>{s}</button>)}</aside><section className="settings-content"><h2>{active}</h2><p className="settings-description">Bu sozlamalar lokal demo interfeysida ko‘rsatiladi.</p>{active==="Profil"? <><label className="settings-label">Profil nomi<input defaultValue="SavdoPilot demo"/></label><label className="settings-label">Elektron pochta<input defaultValue="demo@example.local" disabled/></label><button className="primary-button" onClick={()=>notify("Profil o‘zgarishlari lokal demo sifatida saqlandi")}>Saqlash</button></>:active==="Do‘konlar"?<><label className="settings-label">Do‘kon nomi<input value={store} onChange={e=>setStore(e.target.value)}/></label><div className="connected-store"><span className="integration-logo blue">U</span><div><b>{store}</b><small>Uzum Market · Demo</small></div><Status value="Demo"/></div><button className="primary-button" onClick={()=>notify("Do‘kon nomi lokal demoda saqlandi")}>Saqlash</button></>:active==="Bildirishnomalar"?<label className="toggle-row"><span><b>Bildirishnomalar</b><small>Qoldiq va buyurtma ogohlantirishlari</small></span><input type="checkbox" checked={notifications} onChange={e=>setNotifications(e.target.checked)}/></label>:<div className="settings-placeholder"><ShieldAlert size={22}/><b>{active} sozlamalari</b><span>Real servis integratsiyasi keyingi bosqichda qo‘shiladi.</span></div>}</section></div></div>;
 }
 
 export function SupportPage() {

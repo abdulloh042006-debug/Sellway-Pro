@@ -25,7 +25,7 @@ class SubscriptionController extends Controller
                 'maximum_months' => 1200,
                 'lifetime_price_required' => true,
             ],
-            'note' => 'Narxlar va umrbod tarif qiymati Sellway konfiguratsiyasidan boshqariladi.',
+            'note' => 'Narxlar va umrbod tarif qiymati SavdoPilot konfiguratsiyasidan boshqariladi.',
         ]);
     }
 

@@ -159,7 +159,7 @@ export function AnalyticsPage() {
   return <div className="page-stack analytics-page">
     <div className="page-title-row">
       <div className="page-title-copy">
-        <div className="eyebrow">SELLWAY PRO · PAID ANALYTICS</div>
+        <div className="eyebrow">SAVDOPILOT · PAID ANALYTICS</div>
         <h1>Analytics markazi</h1>
         <p>Uzum do‘koningiz savdosi, foydasi, SKU samaradorligi va ombor holatini bitta joyda tahlil qiling.</p>
       </div>
@@ -173,10 +173,10 @@ export function AnalyticsPage() {
       <div className="analytics-connect-icon"><LockKeyhole size={22}/></div>
       <div className="analytics-connect-copy">
         <h2>Haqiqiy analytics ma’lumotlari uchun backend ulanishi kerak</h2>
-        <p>Interfeys Sellway analytics API’ga tayyor. Demo raqamlar haqiqiy savdo ko‘rsatkichlari sifatida ko‘rsatilmaydi.</p>
+        <p>Interfeys SavdoPilot analytics API’ga tayyor. Demo raqamlar haqiqiy savdo ko‘rsatkichlari sifatida ko‘rsatilmaydi.</p>
         <div className="analytics-requirements">
           <span><b>API manzili</b>VITE_API_BASE_URL</span>
-          <span><b>Hisob sessiyasi</b>Sellway login tokeni</span>
+          <span><b>Hisob sessiyasi</b>SavdoPilot login tokeni</span>
           <span><b>Do‘kon maydoni</b>X-Workspace-ID</span>
         </div>
       </div>

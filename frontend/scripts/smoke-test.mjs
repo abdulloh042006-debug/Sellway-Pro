@@ -1,18 +1,32 @@
 import { chromium } from "playwright-core";
 
-const edgePath = process.env.EDGE_PATH || "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe";
+const edgePath = process.env.EDGE_PATH || (process.platform === "win32" ? "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe" : undefined);
 const browser = await chromium.launch({ headless: true, executablePath: edgePath });
 const page = await browser.newPage({ viewport: { width: 1440, height: 960 } });
 // Keep the suite independent of external font delivery.
 await page.route("https://fonts.googleapis.com/**", route => route.fulfill({ contentType: "text/css", body: "" }));
 const failures = [];
+let googleSdkLoads = 0;
+let telegramSdkLoads = 0;
+if (process.env.TEST_IDENTITY_RETRY === "1") {
+  await page.route("https://accounts.google.com/gsi/client", (route) => route.fulfill({
+    contentType: "application/javascript",
+    body: ++googleSdkLoads === 1 ? "" :
+      'window.google = {accounts:{id:{initialize(){},renderButton(el){el.textContent = "Google sinov tugmasi";}}}};'
+  }));
+  await page.route("https://oauth.telegram.org/js/**", (route) => route.fulfill({
+    contentType: "application/javascript",
+    body: ++telegramSdkLoads === 1 ? "" : 'window.Telegram = {Login:{auth(){}}};'
+  }));
+  await page.route("**/api/auth/*/nonce", route => route.fulfill({ json: { nonce: "synthetic-nonce" } }));
+}
 page.on("pageerror", (error) => failures.push("PAGE: " + error.message));
 page.on("console", (message) => {
   if (message.type() === "error") failures.push("CONSOLE: " + message.text());
 });
 const routes = [
   ["/login", "Tizimga kirish"],
-  ["/register", "Sellway Pro’ni boshlang"],
+  ["/register", "SavdoPilot’ni boshlang"],
   ["/verify-phone", "Telegram orqali tasdiqlash"],
   ["/","Savdoni boshqaring"],
   ["/dashboard","Xush kelibsiz, sotuvchi"],
@@ -42,6 +56,29 @@ const routes = [
   ["/dashboard/support","Yordam markazi"]
 ];
 const results = [];
+if (process.env.TEST_IDENTITY_RETRY === "1") {
+  try {
+    await page.goto("http://127.0.0.1:4173/login");
+    await page.getByRole("button", { name: "Google’ni qayta sinash" }).click({ timeout: 5000 });
+    await page.getByText("Google sinov tugmasi").waitFor({ timeout: 5000 });
+    await page.getByRole("button", { name: "Telegram’ni qayta sinash" }).click({ timeout: 5000 });
+    const telegram = page.getByRole("button", { name: "Telegram orqali kirish" });
+    await telegram.evaluate(el => new Promise((resolve) => {
+      if (!el.disabled) return resolve();
+      const observer = new MutationObserver(() => {
+        if (!el.disabled) { observer.disconnect(); resolve(); }
+      });
+      observer.observe(el, { attributes: true, attributeFilter: ["disabled"] });
+      setTimeout(() => { observer.disconnect(); resolve(); }, 4500);
+    }), undefined, { timeout: 5000 });
+    const recovered = await telegram.isEnabled() && googleSdkLoads === 2 && telegramSdkLoads === 2;
+    if (!recovered) failures.push("Provider retry did not recover with exactly two SDK requests each");
+    results.push({ interaction: "OAuth skripti yuklanmasa qayta sinash", ok: recovered });
+  } catch (error) {
+    results.push({ interaction: "OAuth skripti yuklanmasa qayta sinash", ok: false });
+    failures.push("Provider retry: " + error.message);
+  }
+}
 for (const [route, expected] of routes) {
   console.log("START " + route);
   try {
@@ -93,7 +130,7 @@ results.push({ interaction: "Demo sozlamalarda soxta profil va tarifni yashirish
 if (!fakeSettingsHidden) failures.push("Demo settings exposed placeholder account or subscription details");
 
 await page.getByRole("button", { name: "Do‘konlar" }).click();
-const workspaceDemoGuard = (await page.locator("body").innerText()).toLowerCase().includes("haqiqiy sellway hisob sessiyasi topilmadi");
+const workspaceDemoGuard = (await page.locator("body").innerText()).toLowerCase().includes("haqiqiy savdopilot hisob sessiyasi topilmadi");
 results.push({ interaction: "Workspace sozlamalarida demo holatini oshkor ko‘rsatish", ok: workspaceDemoGuard });
 if (!workspaceDemoGuard) failures.push("Workspace settings did not show demo-session state");
 
@@ -103,7 +140,7 @@ results.push({ interaction: "Jamoa bo‘limida soxta a’zolarni yashirish", ok:
 if (!teamDemoGuard) failures.push("Demo team settings exposed placeholder members");
 
 await page.getByRole("button", { name: "Tarif va obuna", exact: true }).click();
-const planDemoGuard = !(await page.locator("body").innerText()).includes("Sellway Start") && !(await page.locator("body").innerText()).includes("Konfiguratsiyadagi narx");
+const planDemoGuard = !(await page.locator("body").innerText()).includes("SavdoPilot Start") && !(await page.locator("body").innerText()).includes("Konfiguratsiyadagi narx");
 results.push({ interaction: "Demo obunada soxta tarif narxlarini yashirish", ok: planDemoGuard });
 if (!planDemoGuard) failures.push("Demo subscription settings exposed placeholder plan prices");
 
@@ -145,8 +182,8 @@ await page.route("**/api/auth/me", (route) => route.fulfill(json({
 await page.route("**/api/plans", (route) => route.fulfill(json({
   currency: "UZS",
   plans: {
-    start: { name: "Sellway Start", price_uzs: 100000, history_days: 30, features: { own_shop: true, analytics: false }, limits: { shops: 1, team_members: 2 } },
-    growth: { name: "Sellway Growth", price_uzs: 250000, history_days: 90, features: { own_shop: true, analytics: true, ai_analyst: true }, limits: { shops: 3, team_members: 5 } }
+    start: { name: "SavdoPilot Start", price_uzs: 100000, history_days: 30, features: { own_shop: true, analytics: false }, limits: { shops: 1, team_members: 2 } },
+    growth: { name: "SavdoPilot Growth", price_uzs: 250000, history_days: 90, features: { own_shop: true, analytics: true, ai_analyst: true }, limits: { shops: 3, team_members: 5 } }
   },
   addons: { analytics: { name: "Analytics qo‘shimchasi", price_uzs: 50000 } }
 })));
@@ -155,7 +192,7 @@ await page.route("**/api/subscription", (route) => {
   subscriptionWorkspaceHeaders.push(route.request().headers()["x-workspace-id"] || "");
   return route.fulfill(json({ data: {
     plan_code: "growth",
-    plan_name: "Sellway Growth",
+    plan_name: "SavdoPilot Growth",
     active: true,
     status: "active",
     price_uzs: 250000,
@@ -229,9 +266,9 @@ results.push({ interaction: "Ruxsatli workspace jamoasini API’dan ko‘rsatish
 if (!teamFromApi) failures.push("Workspace member list did not render API data");
 
 await page.getByRole("button", { name: "Tarif va obuna", exact: true }).click();
-await page.getByText("Sellway Growth", { exact: false }).first().waitFor({ state: "visible", timeout: 5000 });
+await page.getByText("SavdoPilot Growth", { exact: false }).first().waitFor({ state: "visible", timeout: 5000 });
 const plansText = await page.locator("body").innerText();
-const plansFromApi = plansText.includes("Sellway Growth") && plansText.includes("250") && plansText.includes("Konfiguratsiyadagi narx");
+const plansFromApi = plansText.includes("SavdoPilot Growth") && plansText.includes("250") && plansText.includes("Konfiguratsiyadagi narx");
 results.push({ interaction: "Tariflar katalogi va amaldagi tarifni API’dan ko‘rsatish", ok: plansFromApi });
 if (!plansFromApi) failures.push("Configured plan catalogue did not render API plan pricing");
 
