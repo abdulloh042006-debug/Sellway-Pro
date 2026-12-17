@@ -23,17 +23,34 @@ async function request(path, { method = "GET", body, authenticated = false, sign
     error.code = "auth_required";
     throw error;
   }
-  const response = await fetch(baseUrl + "/api" + path, {
-    method,
-    headers: {
-      Accept: "application/json",
-      ...(body ? { "Content-Type": "application/json" } : {}),
-      ...(authenticated ? { Authorization: "Bearer " + token } : {})
-    },
-    ...(body ? { body: JSON.stringify(body) } : {}),
-    ...(signal ? { signal } : {})
-  });
-  const payload = await response.json().catch(() => ({}));
+  const deadline = AbortSignal.timeout(20000);
+  const requestSignal = signal ? AbortSignal.any([signal, deadline]) : deadline;
+  let response;
+  let payload;
+  try {
+    response = await fetch(baseUrl + "/api" + path, {
+      method,
+      headers: {
+        Accept: "application/json",
+        ...(body ? { "Content-Type": "application/json" } : {}),
+        ...(authenticated ? { Authorization: "Bearer " + token } : {})
+      },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+      signal: requestSignal
+    });
+    payload = await response.json().catch((error) => {
+      if (requestSignal.aborted) throw error;
+      return {};
+    });
+  } catch (cause) {
+    if (!requestSignal.aborted || requestSignal.reason !== deadline.reason) throw cause;
+    const message = path === "/auth/register" || path === "/auth/forgot-password"
+      ? "Javob kechikdi. Avval emailingizni tekshiring, xat kelmasa qayta urinib ko‘ring."
+      : "Server vaqtida javob bermadi. Bir ozdan keyin qayta urinib ko‘ring.";
+    const error = new Error(message, { cause });
+    error.code = "request_timeout";
+    throw error;
+  }
   if (!response.ok) {
     const validation = payload.errors ? Object.values(payload.errors).flat()[0] : null;
     const error = new Error(validation || payload.message || ("Server xatosi: " + response.status));

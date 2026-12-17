@@ -62,6 +62,7 @@ export function Providers({ linking = false, googleLinked = false, telegramLinke
   const [nonceTG, setNonceTG] = useState("");
   const [attempt, retry] = useState(0);
   const [googleAttempt, retryGoogle] = useState(0);
+  const [googleReady, setGoogleReady] = useState(false);
   const [tgError, setTgError] = useState("");
   useEffect(() => {
     if (!telegramId || telegramLinked) return;
@@ -74,14 +75,15 @@ export function Providers({ linking = false, googleLinked = false, telegramLinke
         if (!active) return;
         const result = await authApi.telegramNonce();
         if (active) {
+          if (!result.nonce) throw new Error("Telegram kirish sessiyasi yaratilmagan.");
           setNonceTG(result.nonce);
           setTgError("");
           timer = setTimeout(prepare, 240000);
         }
-      } catch {
+      } catch (err) {
         if (active) {
           setNonceTG("");
-          setTgError("Telegram Login xizmatiga ulanib bo‘lmadi.");
+          setTgError(err.code === "request_timeout" ? err.message : "Telegram Login xizmatiga ulanib bo‘lmadi.");
         }
       }
     };
@@ -157,14 +159,17 @@ export function Providers({ linking = false, googleLinked = false, telegramLinke
           width: Math.min(320, window.innerWidth - 72),
           logo_alignment: "left"
         });
+        setGoogleReady(true);
       }
     };
 
     const refreshNonce = () => authApi.googleNonce()
       .then((result) => {
         if (!active) return;
+        if (!result.nonce) throw new Error("Google kirish sessiyasi yaratilmagan.");
         nonce = result.nonce;
         initialize();
+        setError("");
       })
       .catch((err) => {
         if (active) setError(err.message || "Google login sessiyasini tayyorlab bo‘lmadi.");
@@ -191,7 +196,8 @@ export function Providers({ linking = false, googleLinked = false, telegramLinke
 
   return <div className="identity-options">
     {googleLinked ? <small>Google hisobi bog‘langan</small> : <div id="sellway-google-button"/>}
-    {error && <small role="status">{error} {clientId && <button type="button" onClick={() => retryGoogle(value => value + 1)}>Google’ni qayta sinash</button>}</small>}
+    {clientId && !googleLinked && !googleReady && !error && <small role="status">Google orqali kirish yuklanmoqda…</small>}
+    {error && <small role="status">{error} {clientId && <button type="button" onClick={() => { setGoogleReady(false); retryGoogle(value => value + 1); }}>Google’ni qayta sinash</button>}</small>}
     {telegramLinked ? <button className="secondary-button" type="button" onClick={async () => {
       try {
         await authApi.submit("telegram/identity", undefined, true, "DELETE");
@@ -201,6 +207,7 @@ export function Providers({ linking = false, googleLinked = false, telegramLinke
     <button className="secondary-button" type="button" disabled={busy || !nonceTG} onClick={telegramLogin}>
       {linking ? "Telegram Login’ni bog‘lash" : "Telegram orqali kirish"}
     </button>}
+    {telegramId && !telegramLinked && !nonceTG && !tgError && <small role="status">Telegram orqali kirish yuklanmoqda…</small>}
     {tgError && <small role="alert">{tgError} {telegramId && !telegramLinked && !nonceTG && <button type="button" onClick={() => retry(value => value + 1)}>Telegram’ni qayta sinash</button>}</small>}
     {!telegramId && !telegramLinked && <small>Telegram Login sozlanmagan.</small>}
   </div>;
