@@ -1,7 +1,7 @@
 import { BrandLink } from "./brand";
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { CheckCircle2, ShieldCheck } from "lucide-react";
+import { CheckCircle2, Send, ShieldCheck } from "lucide-react";
 import { authApi } from "./auth-api";
 
 const identityScriptLoads = new Map();
@@ -156,7 +156,7 @@ export function Providers({ linking = false, googleLinked = false, telegramLinke
           size: "large",
           shape: "rectangular",
           text: "continue_with",
-          width: Math.min(320, window.innerWidth - 72),
+          width: Math.max(200, Math.min(400, button.clientWidth || 320)),
           logo_alignment: "left"
         });
         setGoogleReady(true);
@@ -205,7 +205,7 @@ export function Providers({ linking = false, googleLinked = false, telegramLinke
       } catch (err) { setTgError(err.message); }
     }}>Telegram orqali kirishni o‘chirish</button> :
     <button className="secondary-button" type="button" disabled={busy || !nonceTG} onClick={telegramLogin}>
-      {linking ? "Telegram Login’ni bog‘lash" : "Telegram orqali kirish"}
+      <Send size={16} aria-hidden="true"/>{linking ? "Telegram Login’ni bog‘lash" : "Telegram orqali kirish"}
     </button>}
     {telegramId && !telegramLinked && !nonceTG && !tgError && <small role="status">Telegram orqali kirish yuklanmoqda…</small>}
     {tgError && <small role="alert">{tgError} {telegramId && !telegramLinked && !nonceTG && <button type="button" onClick={() => retry(value => value + 1)}>Telegram’ni qayta sinash</button>}</small>}
@@ -223,8 +223,18 @@ function AuthPage({ register = false }) {
   const title = { login: "Tizimga kirish", register: "SavdoPilot’ni boshlang", verify: "Hisobni yaratish",
     reset: "Yangi parol", forgot: "Parolni tiklash" }[mode];
   useEffect(() => {
-    if (link) history.replaceState(history.state, "", location.pathname);
-  }, [link]);
+    const readEmailLink = () => {
+      const nextLink = /^#(verify|reset)=([a-zA-Z0-9]{64})$/.exec(location.hash);
+      if (!nextLink) return;
+      history.replaceState(history.state, "", location.pathname + location.search);
+      setForgot(false);
+      setMessage("");
+      setLink(nextLink);
+    };
+    readEmailLink();
+    window.addEventListener("hashchange", readEmailLink);
+    return () => window.removeEventListener("hashchange", readEmailLink);
+  }, []);
   async function submit(event) {
     event.preventDefault();
     const form = event.currentTarget;
@@ -252,7 +262,8 @@ function AuthPage({ register = false }) {
         <span className="eyebrow">{register ? "YANGI HISOB" : "XUSH KELIBSIZ"}</span>
         <h2>{title}</h2>
         {!link && !forgot && <Providers/>}
-        {register && <p>Emailingizni tasdiqlash havolasi orqali ism va parolni belgilaysiz.</p>}
+        {!link && !forgot && <div className="login-divider">yoki email orqali</div>}
+        {register && <p>Emailingizga kelgan havola orqali ism va parolni belgilaysiz.</p>}
         <form className="email-auth" key={mode} onSubmit={submit}>
           {!link && <label>Email<input required name="email" type="email" autoComplete="email"/></label>}
           {mode === "verify" && <label>Ism<input name="name" autoComplete="name" maxLength={100} required/></label>}

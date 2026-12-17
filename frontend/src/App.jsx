@@ -83,13 +83,13 @@ function Sidebar({ collapsed, mobileOpen, onToggle, onClose, onLogout, accountIn
 
   return <>
     {mobileOpen && <button className="mobile-backdrop" onClick={onClose} aria-label="Menyuni yopish" />}
-    <aside className={`sidebar ${collapsed ? "collapsed" : ""} ${mobileOpen ? "mobile-open" : ""}`}>
+    <aside id="dashboard-sidebar" className={`sidebar ${collapsed ? "collapsed" : ""} ${mobileOpen ? "mobile-open" : ""}`}>
       <div className="brand-row">
         <SidebarBrand collapsed={collapsed}/>
         <button className="icon-button sidebar-collapse" onClick={onToggle} title={collapsed ? "Menyuni ochish" : "Menyuni yig‘ish"}>
           {collapsed ? <ChevronRight size={17}/> : <ChevronLeft size={17}/>}
         </button>
-        <button className="icon-button mobile-close" onClick={onClose}><X size={18}/></button>
+        <button type="button" className="icon-button mobile-close" onClick={onClose} aria-label="Asosiy menyuni yopish"><X size={18}/></button>
       </div>
       {!collapsed && <div className="workspace-switch"><div className="workspace-icon"><Store size={16}/></div><div><strong>{accountInfo.workspaceName}</strong><small>{accountInfo.isDemo ? "Demo rejim" : "Faol ish maydoni"}</small></div></div>}
       <div className="sidebar-scroll">
@@ -147,7 +147,7 @@ const titleMap = {
   "/dashboard/business/control": "Operatsion nazorat"
 };
 
-function Topbar({ onMenu, dark, onTheme, accountInfo }) {
+function Topbar({ onMenu, mobileOpen, dark, onTheme, accountInfo }) {
   const location = useLocation();
   const navigate = useNavigate();
   const { period, setPeriod, notify } = React.useContext(UIContext);
@@ -156,7 +156,7 @@ function Topbar({ onMenu, dark, onTheme, accountInfo }) {
   const title = titleMap[location.pathname] || "SavdoPilot";
   return <header className="topbar">
     <div className="topbar-left">
-      <button className="icon-button mobile-menu" onClick={onMenu}><Menu size={20}/></button>
+      <button type="button" className="icon-button mobile-menu" onClick={onMenu} aria-label="Asosiy menyuni ochish" aria-expanded={mobileOpen} aria-controls="dashboard-sidebar"><Menu size={20}/></button>
       <div className="breadcrumb"><span>Boshqaruv</span><span className="crumb-sep">/</span><strong>{title}</strong></div>
     </div>
     <div className="topbar-actions">
@@ -233,7 +233,7 @@ function DashboardLayout() {
     <div className={`dashboard-shell ${dark ? "dark-mode" : ""}`}>
       <Sidebar collapsed={collapsed} mobileOpen={mobileOpen} onToggle={() => setCollapsed(!collapsed)} onClose={() => setMobileOpen(false)} onLogout={logout} accountInfo={accountInfo}/>
       <div className="dashboard-main">
-        <Topbar onMenu={() => setMobileOpen(true)} dark={dark} onTheme={() => setDark(!dark)} accountInfo={accountInfo}/>
+        <Topbar mobileOpen={mobileOpen} onMenu={() => setMobileOpen(true)} dark={dark} onTheme={() => setDark(!dark)} accountInfo={accountInfo}/>
         <main className="page-content">{(sample || accountInfo.isDemo) && <aside className="sample-banner">Demo rejimi · Namunaviy ma’lumotlar. O‘zgarishlar serverga saqlanmaydi.</aside>}
           <Outlet key={accountInfo.workspaceId}/></main>
       </div>

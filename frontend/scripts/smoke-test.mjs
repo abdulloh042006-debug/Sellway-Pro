@@ -127,6 +127,33 @@ const motionDisabled = await mobileBrand.locator(".route").evaluate((route) => {
 const mobileBrandOk = mobileLogoFits && motionDisabled && icon === "/favicon.svg";
 results.push({ interaction: "Telefon logosi, favicon va harakatni kamaytirish", ok: mobileBrandOk });
 if (!mobileBrandOk) failures.push("Responsive or reduced-motion logo check failed");
+await mobileBrand.goto("http://127.0.0.1:4173/login");
+const form = await mobileBrand.locator(".login-form-wrap").boundingBox();
+const aside = await mobileBrand.locator(".login-aside").boundingBox();
+const mobileLoginFirst = Boolean(form && aside && form.y < aside.y);
+results.push({ interaction: "Telefonda kirish shakli birinchi ko‘rinadi", ok: mobileLoginFirst });
+if (!mobileLoginFirst) failures.push("Mobile login form is below the marketing panel");
+await mobileBrand.getByRole("button", {name:"Parolni unutdingizmi?"}).click();
+await mobileBrand.goto("http://127.0.0.1:4173/login#reset=" + "a".repeat(64));
+await mobileBrand.getByRole("heading", {name:"Yangi parol"}).waitFor({timeout:5000});
+const sameTabReset = await mobileBrand.locator('input[name="password_confirmation"]').isVisible()
+  && !new URL(mobileBrand.url()).hash;
+results.push({ interaction: "Shu oynada parol tiklash havolasi ochiladi", ok: sameTabReset });
+if (!sameTabReset) failures.push("Same-tab reset link does not open its form or clear its fragment");
+await mobileBrand.goto("http://127.0.0.1:4173/dashboard");
+const drawer = mobileBrand.locator("#dashboard-sidebar");
+const openMenu = mobileBrand.getByRole("button", {name: "Asosiy menyuni ochish"});
+await openMenu.waitFor();
+const hiddenBefore = (await drawer.evaluate(el => getComputedStyle(el).visibility)) === "hidden"
+  && (await openMenu.getAttribute("aria-expanded")) === "false";
+await openMenu.click();
+const drawerOpen = await drawer.isVisible()
+  && (await openMenu.getAttribute("aria-expanded")) === "true"
+  && (await drawer.evaluate(el => getComputedStyle(el).transitionDuration)) === "0s";
+await mobileBrand.getByRole("button", {name: "Asosiy menyuni yopish"}).click();
+const mobileDrawerOk = hiddenBefore && drawerOpen && !(await drawer.isVisible());
+results.push({ interaction: "Mobil menyu nomlari, ochilish holati va kam harakat", ok: mobileDrawerOk });
+if (!mobileDrawerOk) failures.push("Mobile drawer accessibility or reduced-motion check failed");
 await mobileBrand.close();
 
 await page.goto("http://127.0.0.1:4173/dashboard/products");
