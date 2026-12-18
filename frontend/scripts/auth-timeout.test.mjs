@@ -14,11 +14,9 @@ const timeoutFetch = (signal) => new Promise((_, reject) => {
 });
 
 test("auth fetches preserve success and stop instead of sending another request on timeout", async (t) => {
-  t.mock.method(AbortSignal, "timeout", () => {
-    const c = new AbortController();
-    setTimeout(() => c.abort(new DOMException("Timed out", "TimeoutError")), 20);
-    return c.signal;
-  });
+  const originalSetTimeout = globalThis.setTimeout;
+  t.mock.method(globalThis, "setTimeout", (callback, ms, ...args) =>
+    originalSetTimeout(callback, ms === 20000 ? 20 : ms, ...args));
   let calls = 0;
   t.mock.method(globalThis, "fetch", async (url, options) => {
     calls++;
@@ -38,4 +36,56 @@ test("ordinary backend validation remains distinct from a timeout", async (t) =>
     '{"message":"Sinov xatosi","code":"fixture_error"}', { status: 422 }
   ));
   await assert.rejects(authApi.submit("login", {}), { status: 422, code: "fixture_error", message: "Sinov xatosi" });
+});
+
+test("unexpected HTML and malformed success data do not acknowledge sign-in or registration", async (t) => {
+  let calls = 0;
+  t.mock.method(globalThis, "fetch", async () => {
+    calls++;
+    return calls <= 2
+      ? new Response("<html>Service starting</html>", { headers: { "Content-Type": "text/html" } })
+      : Response.json({ token: "incomplete" });
+  });
+  for (const path of ["login", "register", "login", "register"]) {
+    await assert.rejects(authApi.submit(path, {}), { code: "unexpected_response", status: 200 });
+  }
+  assert.equal(calls, 4);
+});
+
+test("JSON 202 still acknowledges a registration request", async (t) => {
+  t.mock.method(globalThis, "fetch", async () =>
+    Response.json({ message: "Emailingizni tekshiring." }, { status: 202 }));
+  assert.deepEqual(await authApi.submit("register", {}), { message: "Emailingizni tekshiring." });
+});
+
+test("plans works without AbortSignal helpers and caller cancellation is not a timeout", async (t) => {
+  t.mock.method(AbortSignal, "timeout", () => { throw new Error("Unsupported"); });
+  t.mock.method(AbortSignal, "any", () => { throw new Error("Unsupported"); });
+  t.mock.method(sessionStorage, "getItem", () => "synthetic-token");
+  t.mock.method(globalThis, "fetch", async (_, { signal }) => signal.aborted
+    ? timeoutFetch(signal)
+    : Response.json({ plans: [] }));
+  assert.deepEqual(await authApi.plans(new AbortController().signal), { plans: [] });
+  const caller = new AbortController();
+  caller.abort();
+  await assert.rejects(authApi.plans(caller.signal), { name: "AbortError" });
+});
+
+test("JSON sign-in saves the session for all supported login methods", async (t) => {
+  const saved = new Map();
+  t.mock.method(sessionStorage, "getItem", (key) => saved.get(key) ?? null);
+  t.mock.method(globalThis, "fetch", async () =>
+    Response.json({ token: "test-only", telegram_verified: false }));
+  sessionStorage.setItem = (key, value) => saved.set(key, value);
+  try {
+    for (const signIn of [
+      () => authApi.submit("login", {}),
+      () => authApi.submit("telegram/login", {}),
+      () => authApi.googleLogin("credential", "nonce"),
+    ]) {
+      saved.clear();
+      assert.equal((await signIn()).telegram_verified, false);
+      assert.equal(saved.get("sellway_access_token"), "test-only");
+    }
+  } finally { delete sessionStorage.setItem; }
 });

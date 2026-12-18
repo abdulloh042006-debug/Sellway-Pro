@@ -79,6 +79,35 @@ if (process.env.TEST_IDENTITY_RETRY === "1") {
     failures.push("Provider retry: " + error.message);
   }
 }
+if (process.env.TEST_AUTH_RESPONSE === "1") {
+  const authPage = await browser.newPage();
+  const email = "verify@example.test";
+  try {
+    for (const mode of ["register", "login"]) {
+      const endpoint = "**/api/auth/" + mode;
+      let posts = 0;
+      await authPage.route(endpoint, (route) => {
+        posts++;
+        return route.fulfill({ status: 200, contentType: "text/html", body: "<h1>Starting</h1>" });
+      });
+      await authPage.goto("http://127.0.0.1:4173/" + mode);
+      const input = authPage.locator('[name="email"]');
+      await input.fill(email);
+      if (mode === "login") await authPage.locator('[name="password"]').fill("Synthetic-test-only");
+      await authPage.locator('form.email-auth button[type="submit"]').click();
+      await authPage.getByRole("status").filter({ hasText: "qayta urinib ko‘ring" }).waitFor({ timeout: 5000 });
+      const ok = new URL(authPage.url()).pathname === "/" + mode &&
+        await input.inputValue() === email &&
+        await authPage.evaluate(() => !sessionStorage.getItem("sellway_access_token")) &&
+        posts === 1;
+      results.push({ interaction: mode + " HTML javobida maydon va sahifa saqlanadi", ok });
+      if (!ok) failures.push(mode + " treated an HTML response as successful or retried");
+      await authPage.unroute(endpoint);
+    }
+  } catch (error) {
+    failures.push("Unexpected auth response: " + error.message);
+  } finally { await authPage.close(); }
+}
 for (const [route, expected] of routes) {
   console.log("START " + route);
   try {

@@ -10,6 +10,23 @@ export function apiBase() {
 }
 const readToken = () => sessionStorage.getItem("sellway_access_token") || "";
 
+const sessionPaths = new Set(["/auth/login", "/auth/google", "/auth/telegram/login"]);
+const messagePaths = new Set(["/auth/register", "/auth/forgot-password", "/auth/reset-password", "/auth/verify-email"]);
+const nonBlank = (value) => typeof value === "string" && value.trim().length > 0;
+
+function retryMessage(path) {
+  return path === "/auth/register" || path === "/auth/forgot-password"
+    ? "Server javobi tasdiqlanmadi. Avval emailingizni tekshiring, xat kelmasa qayta urinib ko‘ring."
+    : "Serverdan tasdiqlangan javob kelmadi. Bir ozdan keyin qayta urinib ko‘ring.";
+}
+
+function unexpectedResponse(path, status) {
+  const error = new Error(retryMessage(path));
+  error.code = "unexpected_response";
+  error.status = status;
+  return error;
+}
+
 async function request(path, { method = "GET", body, authenticated = false, signal } = {}) {
   const baseUrl = apiBase();
   if (!baseUrl) {
@@ -23,8 +40,16 @@ async function request(path, { method = "GET", body, authenticated = false, sign
     error.code = "auth_required";
     throw error;
   }
-  const deadline = AbortSignal.timeout(20000);
-  const requestSignal = signal ? AbortSignal.any([signal, deadline]) : deadline;
+  const controller = new AbortController();
+  let timedOut = false;
+  const abortFromCaller = () => controller.abort(signal.reason);
+  if (signal?.aborted) abortFromCaller();
+  else signal?.addEventListener("abort", abortFromCaller, { once: true });
+  const deadline = setTimeout(() => {
+    if (controller.signal.aborted) return;
+    timedOut = true;
+    controller.abort();
+  }, 20000);
   let response;
   let payload;
   try {
@@ -36,20 +61,25 @@ async function request(path, { method = "GET", body, authenticated = false, sign
         ...(authenticated ? { Authorization: "Bearer " + token } : {})
       },
       ...(body ? { body: JSON.stringify(body) } : {}),
-      signal: requestSignal
+      signal: controller.signal
     });
-    payload = await response.json().catch((error) => {
-      if (requestSignal.aborted) throw error;
-      return {};
-    });
+    try {
+      payload = await response.json();
+    } catch (cause) {
+      if (controller.signal.aborted) throw cause;
+      throw unexpectedResponse(path, response.status);
+    }
   } catch (cause) {
-    if (!requestSignal.aborted || requestSignal.reason !== deadline.reason) throw cause;
-    const message = path === "/auth/register" || path === "/auth/forgot-password"
-      ? "Javob kechikdi. Avval emailingizni tekshiring, xat kelmasa qayta urinib ko‘ring."
-      : "Server vaqtida javob bermadi. Bir ozdan keyin qayta urinib ko‘ring.";
-    const error = new Error(message, { cause });
+    if (!timedOut) throw cause;
+    const error = new Error(retryMessage(path), { cause });
     error.code = "request_timeout";
     throw error;
+  } finally {
+    clearTimeout(deadline);
+    signal?.removeEventListener("abort", abortFromCaller);
+  }
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    throw unexpectedResponse(path, response.status);
   }
   if (!response.ok) {
     const validation = payload.errors ? Object.values(payload.errors).flat()[0] : null;
@@ -59,6 +89,10 @@ async function request(path, { method = "GET", body, authenticated = false, sign
     error.payload = payload;
     throw error;
   }
+  if (
+    (sessionPaths.has(path) && (!nonBlank(payload.token) || typeof payload.telegram_verified !== "boolean")) ||
+    (messagePaths.has(path) && !nonBlank(payload.message))
+  ) throw unexpectedResponse(path, response.status);
   return payload;
 }
 
