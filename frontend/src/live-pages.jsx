@@ -193,7 +193,7 @@ export function LiveOrdersPage() {
     </div>}
 
     <section className="panel data-panel">
-      <div className="panel-toolbar"><div className="panel-toolbar-title"><h2>Finance buyurtma pozitsiyalari</h2><span>{number(meta.total ?? rows.length)} ta yozuv</span></div><div className="toolbar-actions"><div className="search-box"><span>⌕</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buyurtma, mahsulot yoki SKU..."/></div><button className="outline-button" onClick={() => analyticsApi.exportCsv("orders", range)} disabled={status !== "ready"}><ArrowDownToLine size={14}/>CSV eksport</button></div></div>
+      <div className="panel-toolbar"><div className="panel-toolbar-title"><h2>Finance buyurtma pozitsiyalari</h2><span>{number(meta.total ?? rows.length)} ta yozuv</span></div><div className="toolbar-actions"><div className="search-box"><span>⌕</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buyurtma, mahsulot yoki SKU..."/></div><button className="outline-button" onClick={() => analyticsApi.exportCsv("orders", { ...range, q: query })} disabled={status !== "ready"}><ArrowDownToLine size={14}/>CSV eksport</button></div></div>
       <RecordTable columns={[
         {key:"order_id",label:"Buyurtma ID"},{key:"product_title",label:"Mahsulot"},{key:"sku",label:"SKU"},
         {key:"event_date",label:"Sana"},{key:"sold_quantity",label:"Sof dona",render:(v)=>number(v)},
@@ -275,7 +275,7 @@ export function LiveFinancePage({ mode = "overview" }) {
       <small className="management-insight-note">Uzum OpenAPI paymentPrice valyutasini ko‘rsatmaydi. Shu sabab summalar UZS deb belgilanmaydi.</small>
     </section>}
     <section className="panel data-panel">
-      <div className="panel-toolbar"><div className="panel-toolbar-title"><h2>{mode === "expenses" ? "Chiqimlar" : "Finance to‘lovlari"}</h2><span>{number(payload?.meta?.total ?? rows.length)} ta yozuv</span></div><div className="toolbar-actions"><button className="outline-button" onClick={() => analyticsApi.exportCsv("expenses", range)} disabled={status !== "ready"}><ArrowDownToLine size={14}/>CSV eksport</button></div></div>
+      <div className="panel-toolbar"><div className="panel-toolbar-title"><h2>{mode === "expenses" ? "Chiqimlar" : "Finance to‘lovlari"}</h2><span>{number(payload?.meta?.total ?? rows.length)} ta yozuv</span></div><div className="toolbar-actions"><button className="outline-button" onClick={() => analyticsApi.exportCsv("expenses", { ...range, payment_type: paymentType })} disabled={status !== "ready"}><ArrowDownToLine size={14}/>CSV eksport</button></div></div>
       <RecordTable columns={[
         {key:"event_date",label:"Sana"},{key:"name",label:"Nomi"},{key:"source",label:"Manba"},
         {key:"type",label:"Turi",render:(v)=><StatusTag value={v}/>},

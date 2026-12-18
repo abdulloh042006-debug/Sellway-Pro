@@ -282,8 +282,9 @@ class AnalyticsDashboardService
         Carbon $from,
         Carbon $to,
         ?int $connectionId = null,
+        ?string $search = null,
     ): Builder {
-        return $this->ordersQuery($workspace, $from, $to, $connectionId)->orderBy('id');
+        return $this->orderItemsQuery($workspace, $from, $to, $connectionId, $search)->orderBy('id');
     }
 
     public function expenseItemsQuery(
@@ -310,8 +311,9 @@ class AnalyticsDashboardService
         Carbon $from,
         Carbon $to,
         ?int $connectionId = null,
+        ?string $paymentType = null,
     ): Builder {
-        return $this->expenseItemsQuery($workspace, $from, $to, $connectionId)
+        return $this->expenseItemsQuery($workspace, $from, $to, $connectionId, paymentType: $paymentType)
             ->reorder('id');
     }
 

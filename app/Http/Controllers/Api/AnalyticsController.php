@@ -215,6 +215,8 @@ class AnalyticsController extends Controller
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date'],
             'connection_id' => ['nullable', 'integer', 'min:1'],
+            'payment_type' => ['nullable', 'string', 'in:INCOME,OUTCOME'],
+            'q' => ['nullable', 'string', 'max:100'],
         ]);
 
         $workspace = $request->attributes->get('currentWorkspace');
@@ -222,8 +224,8 @@ class AnalyticsController extends Controller
         [$from, $to] = $this->period($request);
         $type = $validated['type'];
         $query = match ($type) {
-            'orders' => $analytics->orderExportQuery($workspace, $from, $to, $connectionId),
-            'expenses' => $analytics->expenseExportQuery($workspace, $from, $to, $connectionId),
+            'orders' => $analytics->orderExportQuery($workspace, $from, $to, $connectionId, $validated['q'] ?? null),
+            'expenses' => $analytics->expenseExportQuery($workspace, $from, $to, $connectionId, $validated['payment_type'] ?? null),
             default => $analytics->productExportQuery($workspace, $connectionId),
         };
 

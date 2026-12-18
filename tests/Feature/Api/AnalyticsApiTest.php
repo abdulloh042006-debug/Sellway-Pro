@@ -542,6 +542,62 @@ class AnalyticsApiTest extends TestCase
         $this->assertStringContainsString("'=HYPERLINK", $csv->streamedContent());
     }
 
+    public function test_expenses_csv_filters_direction_without_changing_unfiltered_finance_csv(): void
+    {
+        $user = User::factory()->create(['email_verified_at' => now()]);
+        $workspace = $this->workspaceFor($user);
+        $connection = $this->connectionFor($workspace, $user);
+        WorkspaceSubscription::create([
+            'workspace_id' => $workspace->id,
+            'plan_code' => 'growth',
+            'analytics_addon' => false,
+            'status' => 'active',
+        ]);
+
+        $date = '2026-10-15';
+        foreach ([
+            ['payment-income', 'INCOME', 700, $date],
+            ['payment-expense', 'OUTCOME', 500, $date],
+            ['outside-period', 'OUTCOME', 200, '2026-10-16'],
+        ] as [$paymentId, $paymentType, $price, $eventDate]) {
+            AnalyticsExpenseItem::create([
+                'workspace_id' => $workspace->id,
+                'marketplace_connection_id' => $connection->id,
+                'external_payment_id' => $paymentId,
+                'event_at' => $eventDate.' 12:00:00',
+                'event_date' => $eventDate,
+                'payment_price' => $price,
+                'amount' => 1,
+                'status' => 'CONFIRMED',
+                'payment_type' => $paymentType,
+                'last_seen_at' => now(),
+            ]);
+        }
+
+        $scope = 'from='.$date.'&to='.$date.'&connection_id='.$connection->id;
+        $this->actingAs($user, 'sanctum')->withHeaders($this->workspaceHeaders($workspace));
+        $this->getJson('/api/analytics/expenses?type=OUTCOME&'.$scope)
+            ->assertOk()
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('data.0.payment_price', 500);
+
+        $url = '/api/analytics/export?type=expenses&'.$scope;
+        $expenses = $this->get($url.'&payment_type=OUTCOME')->assertOk()->streamedContent();
+        $this->assertStringContainsString(';payment-expense;OUTCOME;', $expenses);
+        $this->assertStringContainsString(';500;', $expenses);
+        $this->assertStringNotContainsString('payment-income', $expenses);
+        $this->assertStringNotContainsString('outside-period', $expenses);
+
+        $finance = $this->get($url)->assertOk()->streamedContent();
+        $this->assertStringContainsString(';payment-income;INCOME;', $finance);
+        $this->assertStringContainsString(';700;', $finance);
+        $this->assertStringContainsString(';payment-expense;OUTCOME;', $finance);
+        $this->assertStringContainsString(';500;', $finance);
+        $this->assertStringNotContainsString('outside-period', $finance);
+
+        $this->getJson($url.'&payment_type=INVALID')->assertUnprocessable()->assertJsonValidationErrors('payment_type');
+    }
+
     public function test_expense_api_isolated_between_workspaces_and_connections(): void
     {
         $ownerOne = User::factory()->create(['email_verified_at' => now()]);
@@ -976,7 +1032,11 @@ class AnalyticsApiTest extends TestCase
         }
 
         $date = now('Asia/Tashkent')->toDateString();
-        foreach ([[$workspace, $connection, 'visible-order'], [$otherWorkspace, $otherConnection, 'hidden-order']] as [$itemWorkspace, $itemConnection, $orderId]) {
+        foreach ([
+            [$workspace, $connection, 'visible-order'],
+            [$workspace, $connection, 'unmatched-order'],
+            [$otherWorkspace, $otherConnection, 'hidden-order'],
+        ] as [$itemWorkspace, $itemConnection, $orderId]) {
             AnalyticsOrderItem::create([
                 'workspace_id' => $itemWorkspace->id,
                 'marketplace_connection_id' => $itemConnection->id,
@@ -1004,13 +1064,23 @@ class AnalyticsApiTest extends TestCase
 
         $this->actingAs($user, 'sanctum')
             ->withHeaders($this->workspaceHeaders($workspace))
-            ->getJson('/api/analytics/orders?from='.$date.'&to='.$date)
+            ->getJson('/api/analytics/orders?from='.$date.'&to='.$date.'&q=SKU-visible-order')
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.order_id', 'visible-order')
             ->assertJsonPath('data.0.sold_quantity', 2)
             ->assertJsonPath('data.0.seller_profit_uzs', 50000)
             ->assertJsonPath('meta.total', 1);
+
+        $url = '/api/analytics/export?type=orders&from='.$date.'&to='.$date;
+        $filtered = $this->get($url.'&q=SKU-visible-order')->assertOk()->streamedContent();
+        $this->assertStringContainsString(';visible-order;', $filtered);
+        $this->assertStringNotContainsString('unmatched-order', $filtered);
+        $this->assertStringNotContainsString('hidden-order', $filtered);
+
+        $unfiltered = $this->get($url)->assertOk()->streamedContent();
+        $this->assertStringContainsString(';unmatched-order;', $unfiltered);
+        $this->assertStringNotContainsString('hidden-order', $unfiltered);
     }
 
     #[TestWith([false])]
