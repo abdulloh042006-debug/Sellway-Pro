@@ -1,32 +1,74 @@
-import React, { useContext, useEffect, useMemo, useState } from "react";
+import React, { useContext, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   Activity, AlertTriangle, ArrowDownToLine, BarChart3, Boxes, Package,
-  RefreshCw, TrendingUp, Wallet
+  RefreshCw, Search, TrendingUp, Wallet
 } from "lucide-react";
 import {
   Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis
 } from "recharts";
 import { UIContext } from "./context";
 import { analyticsApi } from "./analytics-api";
+import { useOverview, usePagedReport } from "./use-reports";
+import { DailyBrief } from "./seller-assistant";
+import { pageConfigs } from "./data";
+import "./analytics.css";
 
 const DemoDashboardHome = React.lazy(() => import("./pages").then((module) => ({ default: module.DashboardHome })));
 
-const number = (value) => new Intl.NumberFormat("uz-UZ").format(Number(value || 0));
+const number = value => value == null ? "—" : new Intl.NumberFormat("uz-UZ").format(Number(value));
 const fulfillmentNumber = (value) => value == null ? "—" : number(value);
-const money = (value) => number(value) + " so‘m";
+const money = value => value == null ? "—" : number(value) + " so‘m";
 const dateLabel = (value) => {
   if (!value) return "—";
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleDateString("uz-UZ");
+  return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleDateString("uz-UZ", { timeZone: "UTC" });
 };
-const periodRange = (period) => {
-  const to = new Date();
-  const from = new Date(to);
-  from.setDate(from.getDate() - (period === "7 kun" ? 7 : period === "90 kun" ? 90 : 30) + 1);
-  const iso = (date) => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
-  return { from: iso(from), to: iso(to) };
-};
+function ExportButton({ type, params, disabled, children = "CSV eksport" }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function download() {
+    setBusy(true);
+    setError("");
+    try { await analyticsApi.exportCsv(type, params); }
+    catch (err) { setError(err.message || "Faylni yuklab bo‘lmadi."); }
+    finally { setBusy(false); }
+  }
+  return <div className="report-export">
+    <button className="outline-button" disabled={disabled || busy} onClick={download}>
+      <ArrowDownToLine size={15}/>{busy ? "Tayyorlanmoqda…" : children}
+    </button>
+    {error && <small role="alert">{error}</small>}
+  </div>;
+}
+
+function PageControls({ meta, setPage, children }) {
+  if (!meta.current_page) return null;
+  const { current_page: page, last_page: last } = meta;
+  return <div className="table-footer report-pages"><span>{children}</span>
+    <div>
+      <button disabled={page <= 1} onClick={() => setPage(page - 1)}>Oldingi</button>
+      <span aria-live="polite">Sahifa {page} / {last}</span>
+      <button disabled={page >= last} onClick={() => setPage(page + 1)}>Keyingi</button>
+    </div>
+  </div>;
+}
+
+function SampleTable({ resource }) {
+  const [query, setQuery] = useState("");
+  const config = pageConfigs["/dashboard/" + resource];
+  const rows = config.rows.filter(row => Object.values(row).join(" ").toLowerCase().includes(query.trim().toLowerCase()));
+  return <div className="page-stack">
+    <PageHeader title={config.title} description={resource === "products" ? "Demo do‘konning mahsulotlari va qoldiqlari." : "Haqiqiy buyurtmalar Uzum finance order-item yozuvlaridan faqat o‘qish rejimida olinadi."}/>
+    <section className="panel data-panel">
+      <div className="panel-toolbar"><div className="panel-toolbar-title"><h2>{resource === "products" ? "Uzum SKU katalogi" : "Buyurtmalar"}</h2><span>{rows.length} ta namuna</span></div>
+        <div className="search-box"><Search size={16}/><input type="search" aria-label="Qidiruv" placeholder="Nomi yoki SKU" value={query} onChange={e => setQuery(e.target.value)}/></div>
+      </div>
+      <RecordTable columns={config.columns} rows={rows} emptyText="Mos yozuv topilmadi"/>
+      <div className="table-footer"><span>O‘z do‘koningiz hisobotlari uchun hisobga kiring.</span><Link className="subtle-link" to="/login">Kirish →</Link></div>
+    </section>
+  </div>;
+}
 
 function PageHeader({ title, description, action, onAction, busy = false }) {
   return <div className="page-title-row">
@@ -43,15 +85,14 @@ function Kpi({ label, value, hint, icon: Icon = Activity, tone = "blue" }) {
   </article>;
 }
 
-function ConnectionPanel({ error, retry, title = "Haqiqiy ma’lumotlar uchun API ulanishi kerak" }) {
-  const missing = analyticsApi.missingSettings();
+function ConnectionPanel() {
+  const { isDemo } = useContext(UIContext);
   return <section className="panel security-note">
     <AlertTriangle size={20}/>
-    <div><b>{title}</b><p>{error?.message || "SavdoPilot login sessiyasi, workspace va Analytics tarifi tekshiriladi. Demo qiymatlar real savdo ma’lumoti sifatida ko‘rsatilmaydi."}</p>
-      {missing.length > 0 && <small>{missing.join(" · ")}</small>}
-      {error?.status === 402 && <small>Joriy tarifda Analytics faollashtirilmagan. Tariflar sahifasidagi shartlarni ko‘ring.</small>}
+    <div><b>Do‘kon hisobotlari uchun ulanish kerak</b>
+      <p>{isDemo ? "Hisobga kirib, Uzum do‘koningizni ulang." : "Sozlamalarda faol ish maydoni va do‘kon ulanishini tekshiring."}</p>
     </div>
-    {retry && <button className="outline-button" onClick={retry}><RefreshCw size={14}/>Qayta urinish</button>}
+    <Link className="outline-button" to={isDemo ? "/login" : "/dashboard/settings"}>{isDemo ? "Kirish" : "Sozlamalar"}</Link>
   </section>;
 }
 
@@ -79,61 +120,29 @@ function StatusTag({ value }) {
 }
 
 export function LiveProductsPage() {
-  const { period } = useContext(UIContext);
-  const [query, setQuery] = useState("");
-  const [payload, setPayload] = useState(null);
-  const [summary, setSummary] = useState(null);
-  const [status, setStatus] = useState(analyticsApi.isConfigured() ? "loading" : "not_configured");
-  const [error, setError] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const range = useMemo(() => periodRange(period), [period]);
-
-  const load = async (signal) => {
-    if (!analyticsApi.isConfigured()) { setStatus("not_configured"); return; }
-    setStatus("loading"); setError(null);
-    try {
-      const [productsResult, overviewResult] = await Promise.all([
-        analyticsApi.products({ q: query }, signal),
-        analyticsApi.overview(range, signal)
-      ]);
-      setPayload(productsResult);
-      setSummary(overviewResult?.data?.summary || {});
-      setStatus("ready");
-    } catch (err) {
-      if (err.name === "AbortError") return;
-      setError(err); setStatus("error");
-    }
-  };
-
-  useEffect(() => {
-    const controller = new AbortController();
-    load(controller.signal);
-    return () => controller.abort();
-  }, [query, range.from, range.to]);
-
-  const rows = payload?.data?.data || [];
-  const meta = payload?.data || {};
-  const snapshotDate = rows[0]?.snapshot_date || payload?.snapshot_date;
-
+  const { isDemo } = useContext(UIContext);
+  const { rows, meta, status, error, query, setQuery, setPage, refresh, summary: overview, summaryError, exportParams } = usePagedReport("products");
+  const summary = overview?.summary;
+  if (isDemo) return <SampleTable resource="products"/>;
   return <div className="page-stack">
-    <PageHeader title="Mahsulotlar" description="Uzum’dan olingan real SKU snapshotlari, narx va qoldiq." action="Yangilash" busy={status === "loading"} onAction={() => load()}/>
+    <PageHeader title="Mahsulotlar" description="Har bir SKU bo‘yicha oxirgi narx va qoldiq." action="Yangilash" busy={status === "loading"} onAction={refresh}/>
     {status === "not_configured" && <ConnectionPanel/>}
-    <StateError error={error} onRetry={() => load()}/>
-    {status === "ready" && <div className="metric-grid metric-grid">
-      <Kpi label="Mahsulotlar" value={number(summary?.products)} hint="Oxirgi Uzum snapshotlari" icon={Package}/>
-      <Kpi label="FBO qoldiq" value={number(summary?.active_stock)} hint="Uzum ombori · quantityActive" icon={Boxes} tone="green"/>
-      <Kpi label="FBS qoldig‘i" value={number(summary?.fbs_stock)} hint="Sotuvchi ombori · quantityFbs" icon={Boxes} tone="violet"/>
-      <Kpi label="Uzum sellerProfit" value={money(summary?.seller_profit_uzs)} hint="Tanlangan davr · finance yozuvlari" icon={TrendingUp} tone="amber"/>
+    <StateError error={error || summaryError} onRetry={refresh}/>
+    {summary && overview?.data_status?.product_snapshots === "available" && <div className="metric-grid">
+      <Kpi label="Mahsulotlar" value={number(summary?.products)} hint="Katalogdagi mahsulotlar" icon={Package}/>
+      <Kpi label="FBO qoldiq" value={number(summary?.active_stock)} hint="Uzum ombori" icon={Boxes} tone="green"/>
+      <Kpi label="FBS qoldig‘i" value={number(summary?.fbs_stock)} hint="Sotuvchi ombori" icon={Boxes} tone="violet"/>
+      <Kpi label="Sotuvchi foydasi" value={overview?.data_status?.finance_orders === "available" ? money(summary.seller_profit_uzs) : "—"} hint="Tanlangan davr" icon={TrendingUp} tone="amber"/>
     </div>}
 
     <section className="panel data-panel">
       <div className="panel-toolbar"><div className="panel-toolbar-title"><h2>Uzum SKU katalogi</h2><span>{number(meta.total ?? rows.length)} ta yozuv</span></div>
-        <div className="toolbar-actions"><div className="search-box"><span>⌕</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Mahsulot yoki SKU qidirish..."/></div>
-          <button className="outline-button" onClick={() => analyticsApi.exportCsv("products")} disabled={status !== "ready"}><ArrowDownToLine size={14}/>CSV eksport</button>
+        <div className="toolbar-actions"><div className="search-box"><Search size={16}/><input aria-label="Qidiruv" type="search" maxLength={100} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Mahsulot yoki SKU qidirish..."/></div>
+          <ExportButton type="products" params={exportParams} disabled={status !== "ready"}/>
         </div>
       </div>
       <RecordTable columns={[
-        {key:"product_title",label:"Mahsulot"},{key:"sku_title",label:"SKU"},{key:"category",label:"Kategoriya"},
+        {key:"product_title",label:"Mahsulot"},{key:"sku_id",label:"SKU ID"},{key:"sku_title",label:"Variant"},{key:"snapshot_date",label:"Sana",render:dateLabel},{key:"category",label:"Kategoriya"},
         {key:"price",label:"Narx (UZS)",render:(v)=>number(v)},
         {key:"purchase_price",label:"Xarid narxi (UZS)",render:(v)=>v == null ? "—" : number(v)},
         {key:"quantity_active",label:"FBO qoldiq",render:(v)=>number(v)},
@@ -141,59 +150,29 @@ export function LiveProductsPage() {
         {key:"average_daily_sales",label:"Kunlik o‘rtacha",render:(v)=>number(v)},
         {key:"turnover",label:"API aylanmasi",render:(v)=>number(v)}
       ]} rows={rows} emptyText={status === "loading" ? "Mahsulotlar yuklanmoqda" : "Mahsulot snapshoti topilmadi"}/>
-      <div className="table-footer"><span>Snapshot sanasi: {dateLabel(snapshotDate)} · Sahifa {meta.current_page || 1} / {meta.last_page || 1}</span><span>API taqdim etgan aylanma davri ko‘rsatilmagan.</span></div>
+      <PageControls meta={meta} setPage={setPage}>Har bir SKU uchun oxirgi qoldiq</PageControls>
     </section>
   </div>;
 }
 export function LiveOrdersPage() {
-  const { period } = useContext(UIContext);
-  const [query, setQuery] = useState("");
-  const [result, setResult] = useState(null);
-  const [summary, setSummary] = useState(null);
-  const [status, setStatus] = useState(analyticsApi.isConfigured() ? "loading" : "not_configured");
-  const [error, setError] = useState(null);
-  const range = useMemo(() => periodRange(period), [period]);
-
-  const load = async (signal) => {
-    if (!analyticsApi.isConfigured()) { setStatus("not_configured"); return; }
-    setStatus("loading"); setError(null);
-    try {
-      const [ordersResult, overviewResult] = await Promise.all([
-        analyticsApi.orders({ ...range, q: query, per_page: 50 }, signal),
-        analyticsApi.overview(range, signal)
-      ]);
-      setResult(ordersResult);
-      setSummary(overviewResult?.data?.summary || {});
-      setStatus("ready");
-    } catch (err) {
-      if (err.name === "AbortError") return;
-      setError(err); setStatus("error");
-    }
-  };
-
-  useEffect(() => {
-    const controller = new AbortController();
-    load(controller.signal);
-    return () => controller.abort();
-  }, [query, range.from, range.to]);
-
-  const rows = result?.data || [];
-  const meta = result?.meta || {};
-
+  const { isDemo } = useContext(UIContext);
+  const { rows, meta, status, error, query, setQuery, setPage, range, period, refresh, summary: overview, summaryError, exportParams } = usePagedReport("orders");
+  const summary = overview?.data_status?.finance_orders === "available" ? overview.summary : null;
+  if (isDemo) return <SampleTable resource="orders"/>;
   return <div className="page-stack">
-    <PageHeader title="Buyurtmalar" description="Uzum finance ma’lumotlaridagi buyurtma pozitsiyalari. Faqat o‘qish rejimi." action="Yangilash" busy={status === "loading"} onAction={() => load()}/>
+    <PageHeader title="Buyurtmalar" description="Uzum finance ma’lumotlaridagi buyurtma pozitsiyalari. Faqat o‘qish rejimi." action="Yangilash" busy={status === "loading"} onAction={refresh}/>
     {status === "not_configured" && <ConnectionPanel/>}
-    <StateError error={error} onRetry={() => load()}/>
-    <section className="panel security-note"><Activity size={19}/><div><b>Ma’lumot manbasi haqida</b><p>Bu ro‘yxat Uzum Seller finance order-item yozuvlaridan tuziladi. U yetkazib berish navbati yoki buyurtmani o‘zgartirish endpointi emas; status va miqdorlar faqat manbadan o‘qiladi.</p></div></section>
-    {status === "ready" && <div className="metric-grid metric-grid">
+    <StateError error={error || summaryError} onRetry={refresh}/>
+    <section className="panel security-note"><Activity size={19}/><div><b>Ma’lumot manbasi haqida</b><p>Uzum finance order-item yozuvlari faqat o‘qish uchun. Yetkazish holatini bosh sahifada ko‘ring.</p></div></section>
+    {summary && <div className="metric-grid">
       <Kpi label="Buyurtmalar" value={number(summary?.orders)} hint={period + " · tanlangan davr"} icon={Package}/>
       <Kpi label="Sof sotilgan dona" value={number(summary?.sold_units)} hint={number(summary?.returned_units) + " dona qaytgan"} icon={Boxes} tone="green"/>
-      <Kpi label="Tushum" value={money(summary?.revenue_uzs)} hint="Seller price × sof miqdor" icon={Wallet} tone="violet"/>
-      <Kpi label="Sotuvchi foydasi" value={money(summary?.seller_profit_uzs)} hint="Uzum sellerProfit maydoni" icon={TrendingUp} tone="amber"/>
+      <Kpi label="Tushum" value={money(summary?.revenue_uzs)} hint="Sotuv narxi × sof miqdor" icon={Wallet} tone="violet"/>
+      <Kpi label="Sotuvchi foydasi" value={money(summary?.seller_profit_uzs)} hint="Uzum hisoblagan foyda" icon={TrendingUp} tone="amber"/>
     </div>}
 
     <section className="panel data-panel">
-      <div className="panel-toolbar"><div className="panel-toolbar-title"><h2>Finance buyurtma pozitsiyalari</h2><span>{number(meta.total ?? rows.length)} ta yozuv</span></div><div className="toolbar-actions"><div className="search-box"><span>⌕</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buyurtma, mahsulot yoki SKU..."/></div><button className="outline-button" onClick={() => analyticsApi.exportCsv("orders", range)} disabled={status !== "ready"}><ArrowDownToLine size={14}/>CSV eksport</button></div></div>
+      <div className="panel-toolbar"><div className="panel-toolbar-title"><h2>Buyurtma tarkibi</h2><span>{number(meta.total ?? rows.length)} ta yozuv</span></div><div className="toolbar-actions"><div className="search-box"><Search size={16}/><input aria-label="Qidiruv" type="search" maxLength={100} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buyurtma, mahsulot yoki SKU..."/></div><ExportButton type="orders" params={exportParams} disabled={status !== "ready"}/></div></div>
       <RecordTable columns={[
         {key:"order_id",label:"Buyurtma ID"},{key:"product_title",label:"Mahsulot"},{key:"sku",label:"SKU"},
         {key:"event_date",label:"Sana"},{key:"sold_quantity",label:"Sof dona",render:(v)=>number(v)},
@@ -203,43 +182,13 @@ export function LiveOrdersPage() {
         {key:"seller_profit_uzs",label:"Sotuvchi foydasi",render:(v)=>money(v)},
         {key:"status",label:"API holati",render:(v)=><StatusTag value={v}/>}
       ]} rows={rows} emptyText={status === "loading" ? "Finance yozuvlari yuklanmoqda" : "Tanlangan davrda buyurtma yozuvlari topilmadi"}/>
-      <div className="table-footer"><span>{range.from} — {range.to}</span><span>Sahifa {meta.current_page || 1} / {meta.last_page || 1}</span></div>
+      <PageControls meta={meta} setPage={setPage}>{range.from} — {range.to}</PageControls>
     </section>
   </div>;
 }
 export function LiveFinancePage({ mode = "overview" }) {
-  const { period } = useContext(UIContext);
-  const [payload, setPayload] = useState(null);
-  const [summary, setSummary] = useState(null);
-  const [status, setStatus] = useState(analyticsApi.isConfigured() ? "loading" : "not_configured");
-  const [error, setError] = useState(null);
-  const range = useMemo(() => periodRange(period), [period]);
   const paymentType = mode === "expenses" ? "OUTCOME" : undefined;
-
-  const load = async (signal) => {
-    if (!analyticsApi.isConfigured()) { setStatus("not_configured"); return; }
-    setStatus("loading"); setError(null);
-    try {
-      const [paymentResult, overviewResult] = await Promise.all([
-        analyticsApi.expenses({ ...range, type: paymentType, per_page: 100 }, signal),
-        analyticsApi.overview(range, signal)
-      ]);
-      setPayload(paymentResult);
-      setSummary(overviewResult?.data || {});
-      setStatus("ready");
-    } catch (err) {
-      if (err.name === "AbortError") return;
-      setError(err); setStatus("error");
-    }
-  };
-
-  useEffect(() => {
-    const controller = new AbortController();
-    load(controller.signal);
-    return () => controller.abort();
-  }, [range.from, range.to, paymentType]);
-
-  const rows = payload?.data || [];
+  const { rows, meta, status, error, setPage, range, summary, summaryError, refresh, exportParams } = usePagedReport("expenses", paymentType);
   const totals = summary?.finance_expenses || {};
   const expenseBreakdown = summary?.management_insights?.expense_breakdown?.items || [];
   const maxExpenseTotal = Math.max(1, ...expenseBreakdown.map((item) => Number(item.total_api_units || 0)));
@@ -247,14 +196,14 @@ export function LiveFinancePage({ mode = "overview" }) {
   const description = mode === "expenses" ? "Uzum finance API qaytargan chiqim yozuvlari." : mode === "payouts" ? "Uzum finance API qaytargan kirim va chiqim to‘lovlari." : mode === "cashflow" ? "Uzum finance to‘lovlari va sotuvchi savdo natijalari." : "Uzum finance ma’lumotlari asosida tushum, foyda va komissiya.";
 
   return <div className="page-stack">
-    <PageHeader title={heading} description={description} action="Yangilash" busy={status === "loading"} onAction={() => load()}/>
+    <PageHeader title={heading} description={description} action="Yangilash" busy={status === "loading"} onAction={refresh}/>
     {status === "not_configured" && <ConnectionPanel/>}
-    <StateError error={error} onRetry={() => load()}/>
-    <section className="panel security-note"><Wallet size={19}/><div><b>To‘lov summasi haqida muhim izoh</b><p>Uzum finance paymentPrice maydoni uchun API sxemasida valyuta birligi aniq ko‘rsatilmagan. Shu sabab bu jadvaldagi to‘lov summalari “API birligi” sifatida beriladi; ularni so‘m deb talqin qilmang. Buyurtma tushumi va sellerProfit alohida UZS qiymatlaridir.</p></div></section>
-    {status === "ready" && <div className="metric-grid metric-grid">
+    <StateError error={error || summaryError} onRetry={refresh}/>
+    <section className="panel security-note"><Wallet size={19}/><div><b>To‘lov summasi haqida muhim izoh</b><p>Uzum to‘lovlar valyutasini ko‘rsatmaydi. Jadvalda ular API birligida, buyurtma tushumi va foydasi esa so‘mda berilgan.</p></div></section>
+    {summary?.data_status?.[mode === "overview" ? "finance_orders" : "finance_expenses"] === "available" && <div className="metric-grid">
       {mode === "overview" ? <>
         <Kpi label="Sof tushum" value={money(summary?.summary?.revenue_uzs)} hint="Finance order yozuvlaridan" icon={TrendingUp}/>
-        <Kpi label="Sotuvchi foydasi" value={money(summary?.summary?.seller_profit_uzs)} hint="Uzum sellerProfit" icon={Wallet} tone="green"/>
+        <Kpi label="Sotuvchi foydasi" value={money(summary?.summary?.seller_profit_uzs)} hint="Sotuvchi foydasi" icon={Wallet} tone="green"/>
         <Kpi label="Komissiya" value={money(summary?.summary?.commission_uzs)} hint="Finance order yozuvlari" icon={Activity} tone="violet"/>
         <Kpi label="Logistika" value={money(summary?.summary?.logistics_uzs)} hint="Finance order yozuvlari" icon={Boxes} tone="amber"/>
       </> : <>
@@ -264,7 +213,7 @@ export function LiveFinancePage({ mode = "overview" }) {
         <Kpi label="To‘lov yozuvlari" value={number(totals.payment_count)} hint={number(totals.confirmed_count) + " tasi tasdiqlangan"} icon={Boxes} tone="amber"/>
       </>}
     </div>}
-    {(mode === "overview" || mode === "expenses") && status === "ready" && <section className="panel finance-breakdown-panel">
+    {(mode === "overview" || mode === "expenses") && summary && <section className="panel finance-breakdown-panel">
       <div className="panel-heading"><div><h2>Xarajatlar tarkibi</h2><p>Tasdiqlangan OUTCOME to‘lovlari bo‘yicha guruhlangan</p></div><span className="analytics-data-tag">API birligi</span></div>
       {expenseBreakdown.length ? <div className="finance-breakdown-list">
         {expenseBreakdown.map((item) => <div className="finance-breakdown-row" key={item.category}>
@@ -275,7 +224,7 @@ export function LiveFinancePage({ mode = "overview" }) {
       <small className="management-insight-note">Uzum OpenAPI paymentPrice valyutasini ko‘rsatmaydi. Shu sabab summalar UZS deb belgilanmaydi.</small>
     </section>}
     <section className="panel data-panel">
-      <div className="panel-toolbar"><div className="panel-toolbar-title"><h2>{mode === "expenses" ? "Chiqimlar" : "Finance to‘lovlari"}</h2><span>{number(payload?.meta?.total ?? rows.length)} ta yozuv</span></div><div className="toolbar-actions"><button className="outline-button" onClick={() => analyticsApi.exportCsv("expenses", range)} disabled={status !== "ready"}><ArrowDownToLine size={14}/>CSV eksport</button></div></div>
+      <div className="panel-toolbar"><div className="panel-toolbar-title"><h2>{mode === "expenses" ? "Chiqimlar" : "Finance to‘lovlari"}</h2><span>{number(meta.total ?? rows.length)} ta yozuv</span></div><div className="toolbar-actions"><ExportButton type="expenses" params={exportParams} disabled={status !== "ready"}/></div></div>
       <RecordTable columns={[
         {key:"event_date",label:"Sana"},{key:"name",label:"Nomi"},{key:"source",label:"Manba"},
         {key:"type",label:"Turi",render:(v)=><StatusTag value={v}/>},
@@ -283,36 +232,12 @@ export function LiveFinancePage({ mode = "overview" }) {
         {key:"amount",label:"Miqdor",render:(v)=>number(v)},
         {key:"status",label:"Holat",render:(v)=><StatusTag value={v}/>}
       ]} rows={rows} emptyText={status === "loading" ? "To‘lov yozuvlari yuklanmoqda" : "Uzum finance to‘lovlari topilmadi"}/>
-      <div className="table-footer"><span>{range.from} — {range.to}</span><span>Sahifa {payload?.meta?.current_page || 1} / {payload?.meta?.last_page || 1}</span></div>
+      <PageControls meta={meta} setPage={setPage}>{range.from} — {range.to}</PageControls>
     </section>
   </div>;
 }
 export function LiveProfitPage() {
-  const { period } = useContext(UIContext);
-  const [payload, setPayload] = useState(null);
-  const [status, setStatus] = useState(analyticsApi.isConfigured() ? "loading" : "not_configured");
-  const [error, setError] = useState(null);
-  const range = useMemo(() => periodRange(period), [period]);
-
-  const load = async (signal) => {
-    if (!analyticsApi.isConfigured()) { setStatus("not_configured"); return; }
-    setStatus("loading"); setError(null);
-    try {
-      const result = await analyticsApi.overview(range, signal);
-      setPayload(result?.data || result);
-      setStatus("ready");
-    } catch (err) {
-      if (err.name === "AbortError") return;
-      setError(err); setStatus("error");
-    }
-  };
-
-  useEffect(() => {
-    const controller = new AbortController();
-    load(controller.signal);
-    return () => controller.abort();
-  }, [range.from, range.to]);
-
+  const { payload, range, status, error, refresh } = useOverview();
   const summary = payload?.summary || {};
   const products = payload?.top_products || [];
   const fulfillment = payload?.fulfillment || null;
@@ -326,11 +251,11 @@ export function LiveProfitPage() {
   const averageMargin = summary.revenue_uzs > 0 ? (summary.seller_profit_margin_percent ?? 0) : 0;
 
   return <div className="page-stack">
-    <PageHeader title="Foyda tahlili" description="Uzum finance buyurtmalaridan hisoblangan mahsulot darajasidagi foyda." action="Yangilash" busy={status === "loading"} onAction={() => load()}/>
+    <PageHeader title="Foyda tahlili" description="Uzum finance buyurtmalaridan hisoblangan mahsulot darajasidagi foyda." action="Yangilash" busy={status === "loading"} onAction={refresh}/>
     {status === "not_configured" && <ConnectionPanel/>}
-    <StateError error={error} onRetry={() => load()}/>
-    {status === "ready" && <div className="metric-grid profit-insights-kpi-grid">
-      <Kpi label="Sotuvchi foydasi" value={money(summary.seller_profit_uzs)} hint="Uzum sellerProfit" icon={TrendingUp}/>
+    <StateError error={error} onRetry={refresh}/>
+    {payload?.data_status?.finance_orders === "available" && <div className="metric-grid profit-insights-kpi-grid">
+      <Kpi label="Sotuvchi foydasi" value={money(summary.seller_profit_uzs)} hint="Sotuvchi foydasi" icon={TrendingUp}/>
       <Kpi label="O‘rtacha marja" value={number(averageMargin) + "%"} hint="Foyda / sof tushum" icon={Activity} tone="green"/>
       <Kpi label="Xarid tannarxi" value={money(summary.purchase_cost_estimate_uzs)} hint="Uzum purchasePrice maydoni" icon={Wallet} tone="violet"/>
       <Kpi label="Komissiya + logistika" value={money((summary.commission_uzs || 0) + (summary.logistics_uzs || 0))} hint="Finance order yozuvlari" icon={Boxes} tone="amber"/>
@@ -382,7 +307,7 @@ export function LiveProfitPage() {
     </section>}
 
     <section className="panel data-panel">
-      <div className="panel-toolbar"><div className="panel-toolbar-title"><h2>Mahsulotlar bo‘yicha foyda</h2><span>{products.length} ta mahsulot</span></div><button className="outline-button" onClick={() => analyticsApi.exportCsv("orders", range)} disabled={status !== "ready"}><ArrowDownToLine size={14}/>Buyurtmalar CSV</button></div>
+      <div className="panel-toolbar"><div className="panel-toolbar-title"><h2>Mahsulotlar bo‘yicha foyda</h2><span>{products.length} ta mahsulot</span></div><ExportButton type="orders" params={range} disabled={status !== "ready"}>Buyurtmalar CSV</ExportButton></div>
       <RecordTable columns={[
         {key:"title",label:"Mahsulot"},{key:"sold_units",label:"Sof dona",render:(v)=>number(v)},
         {key:"revenue_uzs",label:"Sof tushum",render:(v)=>money(v)},
@@ -395,35 +320,20 @@ export function LiveProfitPage() {
 }
 
 export function LiveDashboardHome() {
-  const { period } = useContext(UIContext);
-  const [payload, setPayload] = useState(null);
-  const [status, setStatus] = useState(analyticsApi.isConfigured() ? "loading" : "demo");
-  const [error, setError] = useState(null);
-  const range = useMemo(() => periodRange(period), [period]);
-
-  const load = async (signal) => {
-    if (!analyticsApi.isConfigured()) { setStatus("demo"); return; }
-    setStatus("loading"); setError(null);
-    try {
-      const result = await analyticsApi.overview(range, signal);
-      setPayload(result?.data || result);
-      setStatus("ready");
-    } catch (err) {
-      if (err.name === "AbortError") return;
-      setError(err); setStatus("error");
-    }
-  };
-
-  useEffect(() => {
-    const controller = new AbortController();
-    load(controller.signal);
-    return () => controller.abort();
-  }, [range.from, range.to]);
-
-  if (status === "demo") {
+  const { isDemo } = useContext(UIContext);
+  const { payload, range, status, error, refresh } = useOverview(true);
+  if (isDemo) {
     return <React.Suspense fallback={<div className="empty-state">Demo panel yuklanmoqda...</div>}><DemoDashboardHome/></React.Suspense>;
   }
 
+  if (status !== "ready") return <div className="page-stack">
+    <PageHeader title="Bosh sahifa" description={status === "loading" ? "Hisobot yuklanmoqda…" : "Do‘kon ma’lumotlari olinmadi."}/>
+    {status === "not_configured" && <ConnectionPanel/>}
+    <StateError error={error} onRetry={refresh}/>
+    <DailyBrief/>
+  </div>;
+  const inventoryKnown = payload?.data_status?.product_snapshots === "available";
+  const salesKnown = payload?.data_status?.finance_orders === "available";
   const summary = payload?.summary || {};
   const trend = payload?.trend || [];
   const products = payload?.top_products || [];
@@ -445,26 +355,26 @@ export function LiveDashboardHome() {
   const fbsAlerts = payload?.stock_alerts_fbs ?? buildLegacyChannelAlerts("quantity_fbs");
 
   return <div className="page-stack">
-    <PageHeader title="Xush kelibsiz, sotuvchi 👋" description="Uzum Seller API’dan olingan tanlangan davr ko‘rsatkichlari." action="Yangilash" busy={status === "loading"} onAction={() => load()}/>
-    <StateError error={error} onRetry={() => load()}/>
+    <PageHeader title="Xush kelibsiz, sotuvchi" description="Uzum Seller API’dan olingan tanlangan davr ko‘rsatkichlari." action="Yangilash" busy={status === "loading"} onAction={refresh}/>
+    <DailyBrief data={payload}/>
     {status === "ready" && <div className="metric-grid dashboard-metric-grid">
-      <Kpi label="Sof tushum" value={money(summary.revenue_uzs)} hint={number(summary.sold_units) + " dona sof sotuv"} icon={Wallet}/>
-      <Kpi label="Sotuvchi foydasi" value={money(summary.seller_profit_uzs)} hint={number(summary.seller_profit_margin_percent) + "% marja" } icon={TrendingUp} tone="green"/>
-      <Kpi label="Buyurtmalar" value={number(summary.orders)} hint={number(summary.returned_units) + " dona qaytgan"} icon={Package} tone="violet"/>
-      <Kpi label="FBO qoldiq" value={number(summary.active_stock)} hint="Uzum ombori" icon={Boxes} tone="green"/><Kpi label="FBS qoldiq" value={number(summary.fbs_stock)} hint="Sotuvchi ombori" icon={Boxes} tone="violet"/>
+      <Kpi label="Sof tushum" value={salesKnown ? money(summary.revenue_uzs) : "—"} hint={salesKnown ? number(summary.sold_units) + " dona sof sotuv" : "Sotuvlar kutilmoqda"} icon={Wallet}/>
+      <Kpi label="Sotuvchi foydasi" value={salesKnown ? money(summary.seller_profit_uzs) : "—"} hint={salesKnown ? (summary.seller_profit_margin_percent == null ? "Marja hisoblanmadi" : number(summary.seller_profit_margin_percent) + "% marja")  : "Sotuvlar kutilmoqda"} icon={TrendingUp} tone="green"/>
+      <Kpi label="Buyurtmalar" value={salesKnown ? number(summary.orders) : "—"} hint={salesKnown ? number(summary.returned_units) + " dona qaytgan" : "Sotuvlar kutilmoqda"} icon={Package} tone="violet"/>
+      <Kpi label="FBO qoldiq" value={inventoryKnown ? number(summary.active_stock) : "—"} hint="Uzum ombori" icon={Boxes} tone="green"/><Kpi label="FBS qoldiq" value={inventoryKnown ? number(summary.fbs_stock) : "—"} hint="Sotuvchi ombori" icon={Boxes} tone="violet"/>
     </div>}
     <div className="dashboard-grid-main">
       <section className="panel sales-panel"><div className="panel-heading"><div><h2>Savdo dinamikasi</h2><p>{range.from} — {range.to}</p></div><span className="analytics-data-tag">Uzum finance</span></div>
-        {trend.length ? <div className="main-chart"><ResponsiveContainer width="100%" height="100%"><AreaChart data={trend}><defs><linearGradient id="liveSalesFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#5278ed" stopOpacity={0.2}/><stop offset="100%" stopColor="#5278ed" stopOpacity={0.01}/></linearGradient></defs><CartesianGrid stroke="#edf0f5" vertical={false}/><XAxis dataKey="date" tickFormatter={(v)=>String(v).slice(5)} axisLine={false} tickLine={false}/><YAxis tickFormatter={(v)=>Math.round(v/1000000)+"m"} axisLine={false} tickLine={false}/><Tooltip formatter={(v)=>money(v)}/><Area dataKey="revenue_uzs" name="Sof tushum" stroke="#5278ed" fill="url(#liveSalesFill)"/><Area dataKey="seller_profit_uzs" name="Sotuvchi foydasi" stroke="#2ca77a" fill="transparent"/></AreaChart></ResponsiveContainer></div> : <div className="empty-state"><BarChart3 size={22}/><b>Trend ma’lumoti kutilmoqda</b><span>Finance order sync amalga oshgach grafik paydo bo‘ladi.</span></div>}
+        {trend.length ? <div className="main-chart"><ResponsiveContainer width="100%" height="100%"><AreaChart data={trend}><defs><linearGradient id="liveSalesFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#0b9b86" stopOpacity={0.2}/><stop offset="100%" stopColor="#0b9b86" stopOpacity={0.01}/></linearGradient></defs><CartesianGrid stroke="#edf0f5" vertical={false}/><XAxis dataKey="date" tickFormatter={(v)=>String(v).slice(5)} axisLine={false} tickLine={false}/><YAxis tickFormatter={(v)=>number(v/1000000)+" mln"} axisLine={false} tickLine={false}/><Tooltip formatter={(v)=>money(v)}/><Area dataKey="revenue_uzs" name="Sof tushum" stroke="#0b9b86" fill="url(#liveSalesFill)"/><Area dataKey="seller_profit_uzs" name="Sotuvchi foydasi" stroke="#e5ab43" fill="transparent"/></AreaChart></ResponsiveContainer></div> : <div className="empty-state"><BarChart3 size={22}/><b>Trend ma’lumoti kutilmoqda</b><span>Finance order sync amalga oshgach grafik paydo bo‘ladi.</span></div>}
       </section>
       <section className="panel dashboard-stock-panel">
         <div className="panel-heading"><div><h2>Ombor ogohlantirishlari</h2><p>FBO va FBS qoldiqlari alohida</p></div></div>
         <div className="dashboard-stock-schemes">
           <section className="dashboard-stock-scheme">
-            <div className="dashboard-stock-scheme-heading"><b>FBO · Uzum ombori</b><span>{fboAlerts.length} ta xavf</span></div>
+            <div className="dashboard-stock-scheme-heading"><b>FBO · Uzum ombori</b><span>{inventoryKnown ? (fboAlerts.length === 20 ? "20+" : fboAlerts.length) + " ta xavf" : "—"}</span></div>
             <div className="dashboard-stock-list">
               {fboAlerts.slice(0,3).map((item)=>(
-                <div className="dashboard-stock-row" key={"fbo-"+item.product_id+"-"+item.sku_id}>
+                <div className="dashboard-stock-row" key={"fbo-"+item.connection_id+"-"+item.product_id+"-"+item.sku_id}>
                   <div className="dashboard-stock-copy"><b title={item.product_title || item.sku_title}>{item.product_title || item.sku_title}</b>
                     <div className="dashboard-stock-metrics"><span><small>FBO qoldiq</small><strong>{number(item.stock)} dona</strong></span><span><small>Kunlik sotuv*</small><strong>{number(item.average_daily_sales)} dona</strong></span></div>
                   </div>
@@ -472,13 +382,13 @@ export function LiveDashboardHome() {
                 </div>
               ))}
             </div>
-            {fboAlerts.length === 0 && <div className="dashboard-stock-empty">FBO bo‘yicha xavf aniqlanmadi.</div>}
+            {fboAlerts.length === 0 && <div className="dashboard-stock-empty">{inventoryKnown ? "FBO bo‘yicha xavf aniqlanmadi." : "Qoldiq ma’lumoti kutilmoqda."}</div>}
           </section>
           <section className="dashboard-stock-scheme">
-            <div className="dashboard-stock-scheme-heading"><b>FBS · Sotuvchi ombori</b><span>{fbsAlerts.length} ta xavf</span></div>
+            <div className="dashboard-stock-scheme-heading"><b>FBS · Sotuvchi ombori</b><span>{inventoryKnown ? (fbsAlerts.length === 20 ? "20+" : fbsAlerts.length) + " ta xavf" : "—"}</span></div>
             <div className="dashboard-stock-list">
               {fbsAlerts.slice(0,3).map((item)=>(
-                <div className="dashboard-stock-row" key={"fbs-"+item.product_id+"-"+item.sku_id}>
+                <div className="dashboard-stock-row" key={"fbs-"+item.connection_id+"-"+item.product_id+"-"+item.sku_id}>
                   <div className="dashboard-stock-copy"><b title={item.product_title || item.sku_title}>{item.product_title || item.sku_title}</b>
                     <div className="dashboard-stock-metrics"><span><small>FBS qoldiq</small><strong>{number(item.stock)} dona</strong></span><span><small>Kunlik sotuv*</small><strong>{number(item.average_daily_sales)} dona</strong></span></div>
                   </div>
@@ -486,7 +396,7 @@ export function LiveDashboardHome() {
                 </div>
               ))}
             </div>
-            {fbsAlerts.length === 0 && <div className="dashboard-stock-empty">FBS bo‘yicha xavf aniqlanmadi.</div>}
+            {fbsAlerts.length === 0 && <div className="dashboard-stock-empty">{inventoryKnown ? "FBS bo‘yicha xavf aniqlanmadi." : "Qoldiq ma’lumoti kutilmoqda."}</div>}
           </section>
         </div>
         <p className="dashboard-stock-note">* Kunlik sotuv Uzum API bergan umumiy o‘rtacha ko‘rsatkich; kun qamrovi har bir ombor bo‘yicha alohida taxmin qilinadi.</p>
@@ -536,7 +446,7 @@ export function LiveDashboardHome() {
     </article>
   </div>}
 </section>
-    <section className="panel"><div className="panel-heading"><div><h2>Eng daromadli mahsulotlar</h2><p>Tanlangan davrdagi finance order yozuvlari</p></div><Link className="subtle-link" to="/dashboard/finance/profit">Foyda tahlili →</Link></div>
+    <section className="panel"><div className="panel-heading"><div><h2>Tushum bo‘yicha yetakchilar</h2><p>Tanlangan davrdagi finance order yozuvlari</p></div><Link className="subtle-link" to="/dashboard/finance/profit">Foyda tahlili →</Link></div>
       <RecordTable columns={[{key:"title",label:"Mahsulot"},{key:"sold_units",label:"Sof dona",render:(v)=>number(v)},{key:"revenue_uzs",label:"Tushum",render:(v)=>money(v)},{key:"seller_profit_uzs",label:"Sotuvchi foydasi",render:(v)=>money(v)}]} rows={products.slice(0,8)} emptyText="Top mahsulotlar hali yo‘q"/>
     </section>
   </div>;

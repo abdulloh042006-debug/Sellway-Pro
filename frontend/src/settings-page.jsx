@@ -22,12 +22,11 @@ const collection = (value) => Array.isArray(value?.data) ? value.data : Array.is
 const featureLabels = {
   own_shop: "Marketplace do‘konini ulash",
   analytics: "Analitika",
-  ai_analyst: "AI tahlil",
   abc_xyz: "ABC / XYZ tahlili",
   stock_intelligence: "Ombor tahlili",
   exports: "Hisobot eksporti",
   market_intelligence: "Bozor tahlili",
-  advanced_ai: "Kengaytirilgan AI"
+  advanced_ai: "Kengaytirilgan tahlil"
 };
 
 function normalizeCatalog(value) {
@@ -321,7 +320,7 @@ export function SettingsPage() {
             {subscription.valid_until
               ? <div className="settings-live-field"><span>Amal qilish muddati</span><b>{new Date(subscription.valid_until).toLocaleString("uz-UZ")}</b></div>
               : subscription.active && <div className="settings-live-field"><span>Amal qilish muddati</span><b>Umrbod</b></div>}
-            {subscription.features && <div className="settings-live-features"><b>Tarif imkoniyatlari</b>{Object.entries(subscription.features).map(([key, enabled]) => <span key={key}><CheckCircle2 size={14}/>{featureLabels[key] || key.replaceAll("_", " ")}: {enabled ? "mavjud" : "yo‘q"}</span>)}</div>}
+            {subscription.features && <div className="settings-live-features"><b>Tarif imkoniyatlari</b>{Object.entries(subscription.features).filter(([key]) => !["advanced_ai","ai_analyst"].includes(key)).map(([key, enabled]) => <span key={key}><CheckCircle2 size={14}/>{featureLabels[key] || key.replaceAll("_", " ")}: {enabled ? "mavjud" : "yo‘q"}</span>)}</div>}
           </div>}
           {catalogStatus === "loading" && <div className="empty-state"><RefreshCw size={18}/><b>Tariflar ro‘yxati yuklanmoqda</b></div>}
           {catalogStatus === "ready" && <div className="settings-plan-section">
@@ -331,7 +330,7 @@ export function SettingsPage() {
               <strong className="settings-plan-price">{money(plan.price_uzs)}</strong>
               <small>Konfiguratsiyadagi narx</small>
               <div className="settings-plan-limits">{plan.history_days || 0} kun tarix · {plan.limits?.shops ?? "—"} do‘kon · {plan.limits?.team_members ?? "—"} a’zo</div>
-              <div className="settings-live-features">{Object.entries(plan.features || {}).filter(([, enabled]) => enabled).slice(0, 5).map(([key]) => <span key={key}><CheckCircle2 size={14}/>{featureLabels[key] || key.replaceAll("_", " ")}</span>)}</div>
+              <div className="settings-live-features">{Object.entries(plan.features || {}).filter(([key, enabled]) => enabled && !["advanced_ai","ai_analyst"].includes(key)).slice(0, 5).map(([key]) => <span key={key}><CheckCircle2 size={14}/>{featureLabels[key] || key.replaceAll("_", " ")}</span>)}</div>
               <button type="button" className={selectedPlan === plan.code ? "primary-button settings-plan-select" : "outline-button settings-plan-select"} onClick={() => { setSelectedPlan(plan.code); setLifetime(false); setPaymentNotice(""); setPaymentError(""); }}>{selectedPlan === plan.code ? "Tanlangan tarif" : "Shu tarifni tanlash"}</button>
             </article>)}</div>
           </div>}

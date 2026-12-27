@@ -1,4 +1,6 @@
-import { BrandLink } from "./brand";
+import { demoOverview } from "./sales-period";
+import { DailyBrief } from "./seller-assistant";
+import { number } from "./seller-rules";
 import React, { useMemo, useState, useContext, useEffect } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
@@ -12,23 +14,10 @@ import {
   Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, ComposedChart,
   Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis
 } from "recharts";
-import { chatThreads, demoStats, pageConfigs } from "./data";
+import { chatThreads, pageConfigs } from "./data";
 import { UIContext } from "./context";
 import { marketplaceApi } from "./marketplace-api";
 import { TelegramIntegrationCard } from "./telegram-integration.jsx";
-
-const fmt = (n) => new Intl.NumberFormat("uz-UZ").format(n);
-const money = (n) => fmt(n) + " so‘m";
-
-const salesSeries = [
-  { day:"27-noy", sales:21, revenue:8.6, profit:2.1 },
-  { day:"28-noy", sales:26, revenue:10.2, profit:2.7 },
-  { day:"29-noy", sales:23, revenue:9.7, profit:2.4 },
-  { day:"30-noy", sales:34, revenue:13.5, profit:3.1 },
-  { day:"1-dek", sales:29, revenue:12.1, profit:2.9 },
-  { day:"2-dek", sales:37, revenue:15.4, profit:4.1 },
-  { day:"3-dek", sales:40, revenue:17.8, profit:4.5 }
-];
 
 function PageTitle({ title, description, action, onAction, icon: Icon = Activity, eyebrow }) {
   return <div className="page-title-row">
@@ -39,10 +28,6 @@ function PageTitle({ title, description, action, onAction, icon: Icon = Activity
     </div>
     {action && <button className="primary-button" onClick={onAction || (() => window.dispatchEvent(new CustomEvent("sellway:toast",{detail:action+" oynasi tayyorlanmoqda"})))}><Plus size={17}/>{action}</button>}
   </div>;
-}
-
-function DemoNotice({ children = "Demo ma’lumotlar — real Uzum do‘koni bilan ulanmagan." }) {
-  return <div className="demo-notice"><span className="demo-pulse"/> {children}</div>;
 }
 
 function MetricCard({ label, value, change, icon: Icon = Activity, tone = "blue", detail }) {
@@ -66,120 +51,70 @@ function Status({ value }) {
   return <span className={`status-pill ${tone}`}><i/>{text}</span>;
 }
 
-function ChartTooltip({ active, payload, label }) {
-  if (!active || !payload?.length) return null;
-  return <div className="chart-tooltip"><strong>{label}</strong>{payload.map((entry) => <div key={entry.name}><span>{entry.name}</span><b>{entry.value}</b></div>)}</div>;
-}
-
-export function LandingPage() {
-  const navigate = useNavigate();
-  return <div className="landing-page">
-    <header className="landing-nav">
-      <BrandLink appearance="animated"/>
-      <nav><a href="#features">Imkoniyatlar</a><a href="#workflow">Qanday ishlaydi</a><a href="#security">Xavfsizlik</a></nav>
-      <div className="landing-nav-actions"><button className="text-button" onClick={() => navigate("/login")}>Kirish</button><button className="primary-button" onClick={() => navigate("/register")}>Ro‘yxatdan o‘tish <ArrowRight size={16}/></button><button className="secondary-button" onClick={() => navigate("/dashboard")}>Demo</button></div>
-    </header>
-    <main>
-      <section className="hero-section">
-        <div className="hero-copy">
-          <div className="hero-chip"><span/> MARKETPLACE BOSHQARUVI · YANGI AVLOD</div>
-          <h1>Savdoni boshqaring.<br/><span>Foydani aniq ko‘ring.</span></h1>
-          <p>Mahsulot, buyurtma, ombor, moliya va marketing — barchasi bitta boshqaruv markazida.</p>
-          <div className="hero-actions"><button className="primary-button large" onClick={() => navigate("/dashboard")}>Demo panelga kirish <ArrowRight size={18}/></button><button className="secondary-button large" onClick={() => document.getElementById("features")?.scrollIntoView({behavior:"smooth"})}>Imkoniyatlarni ko‘rish</button></div>
-          <div className="hero-proof"><span><CheckCircle2 size={15}/> SKU bo‘yicha analitika</span><span><CheckCircle2 size={15}/> FBS / FBO / DBS</span><span><CheckCircle2 size={15}/> Pul oqimi</span></div>
-        </div>
-        <div className="hero-preview">
-          <div className="preview-window">
-            <div className="preview-bar"><div className="preview-dots"><i/><i/><i/></div><span>savdopilot · boshqaruv paneli</span><span className="preview-live">DEMO</span></div>
-            <div className="preview-content">
-              <div className="preview-side"><b/><i/><i/><i/><i/><i/></div>
-              <div className="preview-main">
-                <div className="preview-title"><div><small>UMUMIY KO‘RINISH</small><strong>Salom, sotuvchi 👋</strong></div><span>30 kun⌄</span></div>
-                <div className="preview-metrics"><div><small>Tushum</small><b>128.4 mln</b><em>↗ 18.4%</em></div><div><small>Sof foyda</small><b>31.2 mln</b><em>↗ 12.8%</em></div></div>
-                <div className="preview-chart"><div><small>SAWDO DINAMIKASI</small><b>O‘sish davom etmoqda</b></div><div className="preview-bars">{[34,48,42,66,54,78,90,73,94,82,100,88].map((v,i)=><i key={i} style={{height:v+"%"}}/>)}</div></div>
-                <div className="preview-table"><div><b>Top mahsulotlar</b><small>7 kun</small></div>{["Charm sumka Classic","Sport krossovka Air","Smart Watch Pro"].map((s,i)=><div className="preview-product" key={s}><span className="preview-product-icon">{["▣","◈","◉"][i]}</span><span>{s}</span><b>{[28.4,25.6,21.1][i]} mln</b></div>)}</div>
-              </div>
-            </div>
-          </div>
-          <div className="floating-card float-sales"><span><TrendingUp size={16}/></span><div><small>7 kunlik sotuv</small><b>+18.4%</b></div></div>
-          <div className="floating-card float-profit"><span><Wallet size={16}/></span><div><small>Sof foyda</small><b>31.2 mln so‘m</b></div></div>
-        </div>
-      </section>
-      <section className="feature-strip" id="features">
-        <div className="feature-item"><Package/><div><b>Mahsulotlar</b><span>SKU, tannarx, qoldiq</span></div></div>
-        <div className="feature-item"><ShoppingBag/><div><b>Buyurtmalar</b><span>FBO, FBS, DBS</span></div></div>
-        <div className="feature-item"><Wallet/><div><b>Moliya</b><span>Foyda va pul oqimi</span></div></div>
-        <div className="feature-item"><BarChart3/><div><b>Analitika</b><span>Hisobot va prognoz</span></div></div>
-      </section>
-      <section className="landing-features">
-        <div className="section-heading"><span className="eyebrow">BIR MARKAZDA — HAMMA JARAYON</span><h2>Sotuv ortidagi barcha raqamlar</h2><p>Faqat tushumni emas, har bir mahsulot sizga qancha foyda keltirayotganini biling.</p></div>
-        <div className="feature-grid">
-          {[
-            [Package,"SKU bo‘yicha foyda","Tannarx, komissiya, logistika va reklama hisobidan haqiqiy marjani ko‘ring."],
-            [Boxes,"Ombor nazorati","Tugayotgan qoldiq, muzlagan kapital va sotilmayotgan mahsulotlarni aniqlang."],
-            [ShoppingBag,"Buyurtmalar","FBO, FBS va DBS buyurtmalarini alohida kuzating."],
-            [FileText,"Nakladnoylar","Qabul qilishdagi tafovutlar va dalolatnomalarni nazorat qiling."],
-            [MessageCircle,"Xaridorlar","Sharh va chatlarga javob berishni bir joyga jamlang."],
-            [Sparkles,"AI yordamchi","Tahlil va javob loyihalarini tasdiqlash bilan boshqaring."]
-          ].map(([Icon,title,description])=><div className="feature-card" key={title}><div className="feature-card-icon"><Icon size={20}/></div><h3>{title}</h3><p>{description}</p><ArrowUpRight size={17} className="feature-arrow"/></div>)}
-        </div>
-      </section>
-      <section className="workflow-section" id="workflow"><div><span className="eyebrow">SODDA BOSHLASH</span><h2>Bir joydan boshqarish.</h2><p>Avval demo rejimda tanishing, keyin o‘z do‘koningiz uchun integratsiyalarni ulang.</p></div><div className="workflow-steps"><div><b>01</b><strong>Demo panelni oching</strong><span>Modullar va ish jarayonini sinab ko‘ring.</span></div><div><b>02</b><strong>Do‘konni ulang</strong><span>O‘zingizga tegishli API ruxsatlari bilan ulang.</span></div><div><b>03</b><strong>Natijani kuzating</strong><span>SKU, buyurtma va moliya ko‘rsatkichlarini boshqaring.</span></div></div></section>
-      <section className="landing-cta" id="security"><div><span className="eyebrow">SINOV MUHITI</span><h2>Avval tanishib chiqing.</h2><p>Hozirgi lokal nusxa demo ma’lumotlardan foydalanadi. Haqiqiy do‘kon integratsiyasi alohida, sizning roziligingiz bilan sozlanadi.</p></div><button className="primary-button large" onClick={() => navigate("/dashboard")}>Dashboardni ochish <ArrowRight size={18}/></button></section>
-    </main>
-    <footer className="landing-footer"><BrandLink appearance="light"/><span>Mustaqil demo interfeys · 2026</span></footer>
-  </div>;
-}
-
-export function LoginPage() {
-  const navigate = useNavigate();
-  const [email,setEmail] = useState("");
-  const [password,setPassword] = useState("");
-  const [show,setShow] = useState(false);
-  return <div className="login-page"><div className="login-aside"><BrandLink appearance="dark"/><div><span className="eyebrow">MARKETPLACE BOSHQARUVI</span><h1>Raqamlaringiz<br/>bir joyda.</h1><p>Demo nusxa mustaqil ishlaydi. Bu sahifaga haqiqiy SavdoPilot hisobingiz parolini kiritmang.</p></div><span className="login-footnote">Xavfsiz lokal demo muhit</span></div><div className="login-form-wrap"><div className="login-card"><span className="eyebrow">XUSH KELIBSIZ</span><h2>Demo rejimga kirish</h2><p>Sinov panelini ochish uchun quyidagi tugmadan foydalaning.</p><label>Email manzil</label><input value={email} onChange={e=>setEmail(e.target.value)} placeholder="email@example.com" autoComplete="off"/><label>Parol</label><div className="password-field"><input type={show?"text":"password"} value={password} onChange={e=>setPassword(e.target.value)} placeholder="Demo uchun ixtiyoriy" autoComplete="off"/><button onClick={()=>setShow(!show)} type="button">{show?"Yashirish":"Ko‘rsatish"}</button></div><button className="primary-button login-submit" onClick={()=>navigate("/dashboard")}>Demo panelga kirish <ArrowRight size={17}/></button><div className="login-divider"><span>yoki</span></div><button className="secondary-button login-submit" onClick={()=>navigate("/")}>Bosh sahifaga qaytish</button><small className="login-privacy">Kiritgan ma’lumotlaringiz yuborilmaydi va saqlanmaydi. Login maydonlari faqat interfeys ko‘rinishini namoyish etadi.</small></div></div></div>;
-}
-
 export function DashboardHome() {
-  const { period, notify } = useContext(UIContext);
+  const { period } = useContext(UIContext);
+  const data = useMemo(() => demoOverview(period), [period]);
+  const { summary, previousSummary } = data;
+  const delta = key => {
+    const change = (summary[key] / previousSummary[key] - 1) * 100;
+    return (change >= 0 ? "+" : "") + number(change) + "%";
+  };
+  const millions = value => number(value / 1000000) + " mln";
   const metrics = [
-    {label:"Jami tushum",value:"128,45 mln",change:"+18.4%",detail:"Oldingi davrga nisbatan",icon:Wallet,tone:"blue"},
-    {label:"Sof foyda",value:"31,24 mln",change:"+12.8%",detail:"Reklamadan keyingi hisob",icon:TrendingUp,tone:"green"},
-    {label:"Buyurtmalar",value:"842",change:"+9.2%",detail:"210 dona sotilgan",icon:ShoppingBag,tone:"violet"},
-    {label:"O‘rtacha marja",value:"24.3%",change:"+1.4%",detail:"8 / 11 SKU tannarxli",icon:Activity,tone:"amber"}
+    {label:"Jami tushum", value:millions(summary.revenue_uzs), change:delta("revenue_uzs"), detail:"Oldingi davrga nisbatan", icon:Wallet, tone:"blue"},
+    {label:"Sotuvchi foydasi", value:millions(summary.seller_profit_uzs), change:delta("seller_profit_uzs"), detail:"Oldingi davrga nisbatan", icon:TrendingUp, tone:"green"},
+    {label:"Buyurtmalar", value:number(summary.orders), change:delta("orders"), detail:number(summary.sold_units) + " dona sotilgan", icon:ShoppingBag, tone:"violet"},
+    {label:"Marja", value:number(summary.seller_profit_margin_percent)+"%", detail:"Foyda / tushum", icon:Activity, tone:"amber"}
   ];
   const [chartMode,setChartMode] = useState("Tushum");
+  const field = {Tushum:"revenue_uzs",Foyda:"seller_profit_uzs",Sotuv:"units"}[chartMode];
+  const series = data.trend.map((day, i) => ({
+    day: day.date.slice(8) + "." + day.date.slice(5,7),
+    current: day[field], previous: data.previous[i][field]
+  }));
   return <div className="page-stack">
-    <PageTitle eyebrow="UMUMIY KO‘RINISH" title="Xush kelibsiz, sotuvchi 👋" description="Do‘koningizdagi asosiy ko‘rsatkichlar va bugungi vazifalar." action="Ma’lumotni yangilash" onAction={()=>notify("Demo ma’lumotlari yangilandi")}/>
-    <DemoNotice/>
-    <div className="metric-grid">{metrics.map((m)=><MetricCard key={m.label} {...m}/>)}</div>
+    <PageTitle eyebrow="UMUMIY KO‘RINISH" title="Xush kelibsiz, sotuvchi" description={data.period.from + " — " + data.period.to + " · Demo do‘kon"}/>
+    <DailyBrief data={data}/>
+    <div className="metric-grid">{metrics.map(m => <MetricCard key={m.label} {...m}/>)}</div>
     <div className="dashboard-grid-main">
       <section className="panel sales-panel">
-        <div className="panel-heading"><div><h2>Savdo dinamikasi</h2><p>{period} davrida tushum va foyda</p></div><div className="segmented">{["Tushum","Foyda","Sotuv"].map(s=><button key={s} className={chartMode===s?"active":""} onClick={()=>setChartMode(s)}>{s}</button>)}</div></div>
+        <div className="panel-heading"><div><h2>Savdo dinamikasi</h2><p>{period} · {field === "units" ? "dona" : "mln so‘m"}</p></div>
+          <div className="segmented">{["Tushum","Foyda","Sotuv"].map(mode => <button key={mode} aria-pressed={chartMode === mode} className={chartMode === mode ? "active" : ""} onClick={() => setChartMode(mode)}>{mode}</button>)}</div>
+        </div>
         <div className="chart-legend"><span><i className="legend-dot blue-dot"/>{chartMode}</span><span><i className="legend-dot green-dot"/>Oldingi davr</span></div>
-        <div className="main-chart"><ResponsiveContainer width="100%" height="100%"><AreaChart data={salesSeries} margin={{top:8,right:8,bottom:0,left:-16}}><defs><linearGradient id="salesFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#5278ed" stopOpacity={0.20}/><stop offset="100%" stopColor="#5278ed" stopOpacity={0.01}/></linearGradient></defs><CartesianGrid stroke="#edf0f5" vertical={false}/><XAxis dataKey="day" axisLine={false} tickLine={false} tick={{fontSize:11,fill:"#8994a7"}}/><YAxis axisLine={false} tickLine={false} tick={{fontSize:11,fill:"#8994a7"}}/><Tooltip content={<ChartTooltip/>}/><Area type="monotone" dataKey={chartMode==="Tushum"?"revenue":chartMode==="Foyda"?"profit":"sales"} name={chartMode} stroke="#5278ed" strokeWidth={2.5} fill="url(#salesFill)"/></AreaChart></ResponsiveContainer></div>
+        <div className="main-chart"><ResponsiveContainer width="100%" height="100%">
+          <AreaChart data={series} margin={{top:8,right:8,bottom:0,left:-16}}>
+            <defs><linearGradient id="salesFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#0a9d87" stopOpacity={0.26}/><stop offset="100%" stopColor="#0a9d87" stopOpacity={0.01}/></linearGradient></defs>
+            <CartesianGrid stroke="var(--border)" vertical={false} strokeDasharray="4 4"/>
+            <XAxis dataKey="day" minTickGap={22} axisLine={false} tickLine={false} tick={{fontSize:11,fill:"var(--muted)"}}/>
+            <YAxis tickFormatter={value => field === "units" ? number(value) : number(value / 1e6)} axisLine={false} tickLine={false} tick={{fontSize:11,fill:"var(--muted)"}}/>
+            <Tooltip contentStyle={{background:"var(--surface)",borderColor:"var(--border)",borderRadius:12,fontSize:12}} formatter={value => number(value) + (field === "units" ? " dona" : " so‘m")}/>
+            <Area dataKey="previous" name="Oldingi davr" stroke="#dca13c" strokeDasharray="4 5" strokeWidth={2} fill="none" isAnimationActive={false}/>
+            <Area dataKey="current" name={chartMode} stroke="#0b9b86" strokeWidth={2.5} fill="url(#salesFill)" isAnimationActive={false}/>
+          </AreaChart>
+        </ResponsiveContainer></div>
       </section>
       <section className="panel source-panel">
-        <div className="panel-heading"><div><h2>Sotuv kanallari</h2><p>Buyurtmalar taqsimoti</p></div><button className="icon-button"><ArrowUpRight size={17}/></button></div>
-        <div className="donut-wrap"><div className="donut-chart-css"/><div className="donut-center"><strong>842</strong><span>buyurtma</span></div></div>
-        <div className="channel-legend">{[["FBO","72.8%","blue"],["FBS","21.5%","green"],["DBS","5.7%","amber"]].map(([n,v,c])=><div key={n}><span><i className={c}/>{n}</span><b>{v}</b></div>)}</div>
+        <div className="panel-heading"><div><h2>Sotuv kanallari</h2><p>Buyurtmalar taqsimoti</p></div><Link to="/dashboard/orders" className="icon-button" aria-label="Buyurtmalarni ochish"><ArrowUpRight size={17}/></Link></div>
+        <div className="donut-wrap"><div className="donut-chart-css"/><div className="donut-center"><strong>{number(summary.orders)}</strong><span>buyurtma</span></div></div>
+        <div className="channel-legend">{[["FBO","72,8%","blue"],["FBS","21,5%","green"],["DBS","5,7%","amber"]].map(([n,v,c])=><div key={n}><span><i className={c}/>{n}</span><b>{v}</b></div>)}</div>
       </section>
     </div>
     <div className="dashboard-grid-lower">
       <section className="panel">
-        <div className="panel-heading"><div><h2>Eng ko‘p sotilgan mahsulotlar</h2><p>Oxirgi 30 kun</p></div><Link className="subtle-link" to="/dashboard/products">Barchasi <ArrowRight size={14}/></Link></div>
-        <div className="top-products">{[
-          ["CS","Charm sumka Classic","SKU-1048","28.45 mln","68 dona"],
-          ["SA","Sport krossovka Air","SKU-0921","25.68 mln","54 dona"],
-          ["SW","Smart Watch Pro","SKU-1184","21.15 mln","31 dona"],
-          ["P50","Parfyum 50 ml","SKU-0782","10.07 mln","46 dona"]
-        ].map(([code,name,sku,revenue,qty],i)=><div className="top-product" key={sku}><span className="product-thumb">{code}</span><div className="top-product-main"><strong>{name}</strong><small>{sku} · {qty}</small></div><b>{revenue}</b><span className="rank">{i+1}</span></div>)}</div>
+        <div className="panel-heading"><div><h2>Tushum bo‘yicha yetakchilar</h2><p>{period} · mln so‘m</p></div><Link className="subtle-link" to="/dashboard/products">Barchasi <ArrowRight size={14}/></Link></div>
+        <div className="top-products">{data.top_products.map((item,i) => <div className="top-product" key={item.title}>
+          <span className="product-thumb">{item.title.slice(0,2).toUpperCase()}</span>
+          <div className="top-product-main"><strong>{item.title}</strong><small>{number(item.sold_units)} dona</small></div>
+          <b>{millions(item.revenue_uzs)}</b><span className="rank">{i+1}</span>
+        </div>)}</div>
       </section>
       <section className="panel alerts-panel">
         <div className="panel-heading"><div><h2>E’tibor talab qiladi</h2><p>Bugungi nazorat ro‘yxati</p></div><span className="alert-count">4</span></div>
         {[
-          [ShieldAlert,"Tugagan qoldiq","1 ta SKU · qayta buyurtma qiling","red","/dashboard/business/control"],
-          [Boxes,"Kam qolgan mahsulot","2 ta SKU · 5 donadan kam","amber","/dashboard/products"],
-          [Wallet,"Tannarx kiritilmagan","3 ta SKU · foyda hisoblanmaydi","violet","/dashboard/products"],
+          [ShieldAlert,"Tugagan qoldiq","1 ta SKU · zaxira rejasini ko‘ring","red","/dashboard/ai"],
+          [Boxes,"Kam qolgan mahsulot","2 ta SKU · 7 kun yoki kamroq","amber","/dashboard/products"],
+          [Wallet,"Tannarx kiritilmagan","1 ta SKU · tannarxni tekshiring","violet","/dashboard/products"],
           [MessageCircle,"Javobsiz sharhlar","5 ta sharh · mijoz kutmoqda","blue","/dashboard/reviews"]
         ].map(([Icon,title,desc,tone,to])=><Link to={to} className="alert-row" key={title}><span className={`alert-icon ${tone}`}><Icon size={17}/></span><span><b>{title}</b><small>{desc}</small></span><ChevronDown className="alert-arrow" size={16}/></Link>)}
       </section>
@@ -224,7 +159,6 @@ export function DataPage({config}) {
   };
   return <div className="page-stack">
     <PageTitle title={config.title} description={config.description} action={config.action} onAction={handleMainAction}/>
-    <DemoNotice/>
     {config.metrics?.length>0 && <div className="metric-grid">{config.metrics.map(([label,value,change],i)=><MetricCard key={label} label={label} value={value} change={change} icon={[Activity,Wallet,Boxes,TrendingUp][i%4]} tone={["blue","green","violet","amber"][i%4]}/>)}</div>}
     {config.tabs?.length>0 && <div className="tab-bar">{config.tabs.map((item)=><button key={item} className={tab===item?"active":""} onClick={()=>setTab(item)}>{item}</button>)}</div>}
     <section className="panel data-panel">
@@ -260,7 +194,6 @@ export function ChatPage() {
   const send=()=>{if(!message.trim())return;setThreads(prev=>prev.map(t=>t.id===active?{...t,messages:[...t.messages,{from:"me",text:message.trim()}],unread:false}:t));setMessage("");};
   return <div className="page-stack">
     <PageTitle title="Xaridor chatlari" description="Xaridorlar bilan yozishmalarni bitta joyda boshqaring." action="Uzum’dan yangilash" onAction={()=>notify("Demo chatlar yangilandi")}/>
-    <DemoNotice/>
     <div className="chat-layout panel">
       <aside className="chat-list"><div className="chat-list-head"><strong>Dialoglar</strong><span>3 ta</span></div><div className="chat-filters"><button className="active">Barchasi</button><button>Javobsiz</button></div>
         {threads.map(thread=><button key={thread.id} className={`chat-thread ${active===thread.id?"active":""}`} onClick={()=>{setActive(thread.id);setThreads(prev=>prev.map(t=>t.id===thread.id?{...t,unread:false}:t));}}><span className="chat-avatar">{thread.name.split(" ")[1]?.slice(0,2)||"X"}</span><span className="chat-thread-main"><b>{thread.name}</b><small>{thread.product}</small><em>{thread.messages.at(-1)?.text}</em></span><span className="chat-thread-meta"><small>{thread.time}</small>{thread.unread&&<i/>}</span></button>)}
@@ -383,7 +316,7 @@ function UzumConnectModal({ onClose, onConnected }) {
   return <Modal title="Uzum Market’ni ulash" onClose={onClose}>
     <form className="record-form" onSubmit={discovered ? connect : discover}>
       <label>Uzum Seller API kaliti
-        <input type="password" value={apiToken} onChange={(event) => { setApiToken(event.target.value); setDiscovered(false); setShops([]); setShopId(""); }} placeholder="API kalitini kiriting" autoComplete="off" required minLength={20}/>
+        <input type="password" value={apiToken} disabled={busy} onChange={(event) => { setApiToken(event.target.value); setDiscovered(false); setShops([]); setShopId(""); }} placeholder="API kalitini kiriting" autoComplete="off" required minLength={20}/>
       </label>
       <small className="form-hint">Faqat o‘zingizga tegishli API kalitidan foydalaning. SavdoPilot faqat o‘qish so‘rovlarini yuboradi; kalit brauzer xotirasida saqlanmaydi.</small>
       {!discovered
@@ -501,8 +434,7 @@ export function IntegrationsPage() {
   }[value] || "Noma’lum");
   const statusTone = (value) => value === "connected" ? "green" : value === "error" ? "red" : "amber";
   const otherItems=[
-    ["MoySklad","Ombor / ERP","Tovar qoldig‘i va ombor sinxronizatsiyasi.","M","violet"],
-    ["ChatGPT","AI yordamchi","Matn va analitika bo‘yicha AI tavsiyalari.","AI","green"]
+    ["MoySklad","Ombor / ERP","Tovar qoldig‘i va ombor sinxronizatsiyasi.","M","violet"]
   ];
 
   return <div className="page-stack">
@@ -543,21 +475,6 @@ export function IntegrationsPage() {
     {status === "connected" && connections.length === 0 && <div className="panel security-note"><ShieldAlert size={20}/><div><b>Uzum do‘koni hali ulanmagan</b><p>Avval API kalitini tekshiring va unga tegishli do‘konni tanlang. Kalit browser storage’da saqlanmaydi.</p></div></div>}
     {guideOpen && <UzumConnectGuideModal onClose={() => setGuideOpen(false)} onContinue={() => { setGuideOpen(false); setConnectOpen(true); }}/>}
     {connectOpen && <UzumConnectModal onClose={() => setConnectOpen(false)} onConnected={refresh}/>}
-  </div>;
-}
-
-export function AIPage() {
-  return <div className="page-stack">
-    <PageTitle title="AI yordamchi" description="Uzum savdo ko‘rsatkichlarini Google Gemini orqali tahlil qiling."/>
-    <section className="panel security-note">
-      <Sparkles size={21}/>
-      <div>
-        <b>SavdoPilot Gemini AI Analyst</b>
-        <p>Haqiqiy AI tahlili Analytics markazida mavjud. U faqat backend orqali ishlaydi, workspace egasining alohida roziligini talab qiladi va Gemini server sozlamalari yoqilmaguncha o‘chiq turadi.</p>
-        <small>Maxfiy yoki tijoriy sir bo‘lgan ma’lumotlarni bepul Gemini API’ga yubormang.</small>
-      </div>
-      <Link className="primary-button" to="/dashboard/analytics"><Sparkles size={16}/>Analytics AI Analyst’ni ochish <ArrowRight size={15}/></Link>
-    </section>
   </div>;
 }
 

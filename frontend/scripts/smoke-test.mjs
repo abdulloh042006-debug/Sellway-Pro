@@ -51,7 +51,7 @@ const routes = [
   ["/dashboard/chats","Xaridor chatlari"],
   ["/dashboard/reports","Hisobotlar"],
   ["/dashboard/integrations","Integratsiyalar"],
-  ["/dashboard/ai","AI yordamchi"],
+  ["/dashboard/ai","Savdo yordamchisi"],
   ["/dashboard/settings","Sozlamalar"],
   ["/dashboard/support","Yordam markazi"]
 ];
@@ -198,7 +198,7 @@ if (!searchVisible || !productSafety) failures.push("Live products search contro
 // Product records are intentionally read-only; smoke tests must not attempt to create
 // or mutate seller inventory through the marketplace integration.
 await page.goto("http://127.0.0.1:4173/dashboard/orders");
-await page.getByText("Buyurtmalar", { exact: false }).first().waitFor({ state: "visible", timeout: 5000 });
+await page.getByRole("heading", { name: "Buyurtmalar", level: 1 }).waitFor({ state: "visible", timeout: 5000 });
 const financeOrdersNotice = (await page.locator("body").innerText()).includes("finance order-item");
 results.push({ interaction: "Buyurtma manbasi va read-only ogohlantirish", ok: financeOrdersNotice });
 if (!financeOrdersNotice) failures.push("Orders page did not disclose its read-only finance source");

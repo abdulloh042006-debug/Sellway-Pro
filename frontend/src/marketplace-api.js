@@ -1,10 +1,16 @@
+import { withDeadline } from "./request-deadline";
+import { apiBase } from "./auth-api";
 const apiConfig = () => ({
-  baseUrl: (import.meta.env.VITE_API_BASE_URL || "").replace(/\/+$/, ""),
+  baseUrl: apiBase(),
   token: sessionStorage.getItem("sellway_access_token") || "",
   workspaceId: sessionStorage.getItem("sellway_workspace_id") || ""
 });
 
-async function request(path, { method = "GET", body, signal } = {}) {
+function request(path, options = {}) {
+  return withDeadline(options.signal, signal => fetchMarketplace(path, { ...options, signal }), 40000);
+}
+
+async function fetchMarketplace(path, { method = "GET", body, signal } = {}) {
   const config = apiConfig();
   if (!config.baseUrl || !config.token || !config.workspaceId) {
     const error = new Error("Backend manzili, login sessiyasi yoki workspace tanlanmagan.");
@@ -37,9 +43,12 @@ async function request(path, { method = "GET", body, signal } = {}) {
   });
   const contentType = response.headers.get("content-type") || "";
   const payload = contentType.includes("application/json")
-    ? await response.json().catch(() => ({}))
-    : {};
+    ? await response.json().catch(error => { if (signal.aborted) throw error; return null; })
+    : null;
 
+  if (!payload || typeof payload !== "object") {
+    throw new Error("So‘rov natijasini tasdiqlab bo‘lmadi. Avval ma’lumotlarni yangilang.");
+  }
   if (!response.ok) {
     const validation = payload.errors ? Object.values(payload.errors).flat()[0] : null;
     const error = new Error(validation || payload.message || ("Server xatosi: " + response.status));

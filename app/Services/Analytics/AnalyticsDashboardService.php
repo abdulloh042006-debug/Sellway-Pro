@@ -8,6 +8,7 @@ use App\Models\AnalyticsProductSnapshot;
 use App\Models\Workspace;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class AnalyticsDashboardService
@@ -56,11 +57,13 @@ class AnalyticsDashboardService
 
         $trend = (clone $orders)
             ->selectRaw("event_date as day, SUM({$soldExpression}) as units, SUM({$revenueExpression}) as revenue, SUM(seller_profit) as profit")
+            ->selectRaw("COUNT(DISTINCT CASE WHEN NULLIF(TRIM(order_id), '') IS NOT NULL THEN order_id END) as daily_orders")
             ->groupBy('event_date')
             ->orderBy('event_date')
             ->get()
             ->map(fn ($row) => [
                 'date' => (string) $row->day,
+                'orders' => (int) $row->daily_orders,
                 'units' => (int) $row->units,
                 'revenue_uzs' => (int) $row->revenue,
                 'seller_profit_uzs' => (int) $row->profit,
@@ -93,22 +96,26 @@ class AnalyticsDashboardService
             ->selectRaw('COUNT(DISTINCT product_id) as products, SUM(quantity_active) as active_stock, SUM(quantity_fbs) as fbs_stock')
             ->first();
 
-        $stockAlertRows = (clone $snapshotQuery)
-            ->where('average_daily_sales', '>', 0)
-            ->limit(500)
-            ->get([
-                'product_id', 'sku_id', 'product_title', 'sku_title',
-                'quantity_active', 'quantity_fbs', 'average_daily_sales',
-            ]);
-
-        $buildStockAlerts = function (callable $stockFor) use ($stockAlertRows) {
-            return $stockAlertRows
-                ->map(function ($item) use ($stockFor) {
-                    $stock = max(0, (int) $stockFor($item));
+        $buildStockAlerts = function (string $stockExpression) use ($snapshotQuery): Collection {
+            return (clone $snapshotQuery)
+                ->where('average_daily_sales', '>', 0)
+                ->whereRaw("({$stockExpression}) <= average_daily_sales * ?", [7])
+                ->orderByRaw("1.0 * ({$stockExpression}) / NULLIF(average_daily_sales, 0)")
+                ->orderBy('id')
+                ->limit(20)
+                ->select([
+                    'marketplace_connection_id', 'snapshot_date', 'product_id', 'sku_id', 'product_title',
+                    'sku_title', 'quantity_active', 'quantity_fbs', 'average_daily_sales',
+                ])
+                ->selectRaw("({$stockExpression}) AS stock_units")
+                ->get()
+                ->map(function (AnalyticsProductSnapshot $item): array {
+                    $stock = max(0, (int) $item->stock_units);
                     $dailySales = (float) $item->average_daily_sales;
-                    $daysCover = $dailySales > 0 ? round($stock / $dailySales, 1) : null;
 
                     return [
+                        'connection_id' => (int) $item->marketplace_connection_id,
+                        'snapshot_date' => $item->snapshot_date->toDateString(),
                         'product_id' => (string) $item->product_id,
                         'sku_id' => (string) $item->sku_id,
                         'product_title' => $item->product_title,
@@ -119,19 +126,15 @@ class AnalyticsDashboardService
                         'fbs_stock' => (int) $item->quantity_fbs,
                         'stock' => $stock,
                         'average_daily_sales' => $dailySales,
-                        'days_cover' => $daysCover,
-                        'status' => $stock === 0 ? 'out_of_stock' : ($daysCover !== null && $daysCover <= 7 ? 'low_stock' : 'healthy'),
+                        'days_cover' => round($stock / $dailySales, 1),
+                        'status' => $stock === 0 ? 'out_of_stock' : 'low_stock',
                     ];
-                })
-                ->filter(fn ($item) => in_array($item['status'], ['out_of_stock', 'low_stock'], true))
-                ->sortBy('days_cover')
-                ->take(20)
-                ->values();
+                });
         };
 
-        $stockAlerts = $buildStockAlerts(fn ($item) => (int) $item->quantity_active + (int) $item->quantity_fbs);
-        $stockAlertsFbo = $buildStockAlerts(fn ($item) => (int) $item->quantity_active);
-        $stockAlertsFbs = $buildStockAlerts(fn ($item) => (int) $item->quantity_fbs);
+        $stockAlerts = $buildStockAlerts('quantity_active + quantity_fbs');
+        $stockAlertsFbo = $buildStockAlerts('quantity_active');
+        $stockAlertsFbs = $buildStockAlerts('quantity_fbs');
 
         $slowStock = (clone $snapshotQuery)
             ->where('average_daily_sales', '>', 0)
@@ -249,11 +252,11 @@ class AnalyticsDashboardService
         ?string $status = null,
     ): Builder {
         return $this->ordersQuery($workspace, $from, $to, $connectionId)
-            ->when($search, fn (Builder $query) => $query->where(function (Builder $nested) use ($search) {
-                $nested->where('order_id', 'like', '%'.$search.'%')
-                    ->orWhere('product_title', 'like', '%'.$search.'%')
-                    ->orWhere('seller_sku_code', 'like', '%'.$search.'%')
-                    ->orWhere('sku_title', 'like', '%'.$search.'%');
+            ->when(filled($search), fn (Builder $query) => $query->where(function (Builder $nested) use ($search) {
+                $nested->whereLike('order_id', '%'.$search.'%')
+                    ->orWhereLike('product_title', '%'.$search.'%')
+                    ->orWhereLike('seller_sku_code', '%'.$search.'%')
+                    ->orWhereLike('sku_title', '%'.$search.'%');
             }))
             ->when($status, fn (Builder $query) => $query->where('status', $status));
     }
@@ -263,18 +266,27 @@ class AnalyticsDashboardService
         ?int $connectionId = null,
         ?string $search = null,
     ) {
-        return $this->latestSnapshotsQuery($workspace, $connectionId)
-            ->when($search, fn (Builder $query) => $query->where(function (Builder $nested) use ($search) {
-                $nested->where('product_title', 'like', '%'.$search.'%')
-                    ->orWhere('sku_title', 'like', '%'.$search.'%');
-            }))
+        return $this->productItemsQuery($workspace, $connectionId, $search)
             ->orderByDesc('turnover')
+            ->orderBy('id')
             ->paginate(25);
     }
 
-    public function productExportQuery(Workspace $workspace, ?int $connectionId = null): Builder
+    private function productItemsQuery(Workspace $workspace, ?int $connectionId, ?string $search): Builder
     {
-        return $this->latestSnapshotsQuery($workspace, $connectionId)->orderBy('id');
+        return $this->latestSnapshotsQuery($workspace, $connectionId)
+            ->when(filled($search), fn (Builder $query) => $query->where(function (Builder $nested) use ($search) {
+                $pattern = '%'.$search.'%';
+                $nested->whereLike('product_title', $pattern)
+                    ->orWhereLike('sku_title', $pattern)
+                    ->orWhereLike('sku_id', $pattern)
+                    ->orWhereLike('product_id', $pattern);
+            }));
+    }
+
+    public function productExportQuery(Workspace $workspace, ?int $connectionId = null, ?string $search = null): Builder
+    {
+        return $this->productItemsQuery($workspace, $connectionId, $search)->orderBy('id');
     }
 
     public function orderExportQuery(
@@ -282,8 +294,9 @@ class AnalyticsDashboardService
         Carbon $from,
         Carbon $to,
         ?int $connectionId = null,
+        ?string $search = null,
     ): Builder {
-        return $this->ordersQuery($workspace, $from, $to, $connectionId)->orderBy('id');
+        return $this->orderItemsQuery($workspace, $from, $to, $connectionId, $search)->orderBy('id');
     }
 
     public function expenseItemsQuery(
@@ -310,8 +323,9 @@ class AnalyticsDashboardService
         Carbon $from,
         Carbon $to,
         ?int $connectionId = null,
+        ?string $paymentType = null,
     ): Builder {
-        return $this->expenseItemsQuery($workspace, $from, $to, $connectionId)
+        return $this->expenseItemsQuery($workspace, $from, $to, $connectionId, paymentType: $paymentType)
             ->reorder('id');
     }
 
@@ -346,25 +360,21 @@ class AnalyticsDashboardService
             ->get();
 
         $periodDays = max(1, (int) $from->copy()->startOfDay()->diffInDays($to->copy()->startOfDay()) + 1);
-        $products = $dailyRows->groupBy('product_id')->map(function ($rows, $productId) use ($periodDays, $from) {
-            $dailyUnits = $rows->keyBy(fn ($row) => Carbon::parse($row->event_date)->toDateString())
-                ->map(fn ($row) => (float) $row->sold_units);
-            $dailyValues = [];
-
-            for ($offset = 0; $offset < $periodDays; $offset++) {
-                $date = $from->copy()->startOfDay()->addDays($offset)->toDateString();
-                $dailyValues[] = (float) ($dailyUnits[$date] ?? 0);
-            }
-
-            $mean = array_sum($dailyValues) / $periodDays;
-            $variance = array_sum(array_map(fn ($value) => ($value - $mean) ** 2, $dailyValues)) / $periodDays;
+        $products = $dailyRows->groupBy('product_id')->map(function ($rows, $productId) use ($periodDays) {
+            // SQL already returns one row per active day. Include the zero-sales
+            // days in the variance without building a calendar for each product.
+            $soldUnits = (int) $rows->sum('sold_units');
+            $mean = $soldUnits / $periodDays;
+            $inactiveDays = max(0, $periodDays - $rows->count());
+            $variance = ($rows->sum(fn ($row) => ($row->sold_units - $mean) ** 2)
+                + $inactiveDays * $mean ** 2) / $periodDays;
             $coefficient = $mean > 0 ? sqrt($variance) / $mean : null;
 
             return [
                 'product_id' => (string) $productId,
                 'title' => $rows->first()->product_title,
                 'revenue_uzs' => (int) $rows->sum('revenue_uzs'),
-                'sold_units' => (int) $dailyUnits->sum(),
+                'sold_units' => $soldUnits,
                 'xyz_cv' => $coefficient !== null ? round($coefficient, 3) : null,
                 'xyz' => $coefficient === null ? 'N' : ($coefficient <= 0.5 ? 'X' : ($coefficient <= 1 ? 'Y' : 'Z')),
             ];

@@ -1,3 +1,4 @@
+import { withDeadline } from "./request-deadline";
 import { apiBase } from "./auth-api";
 
 const apiConfig = () => ({
@@ -12,7 +13,10 @@ const buildQuery = (params = {}) => {
   });
   return query.toString();
 };
-async function request(path, { method = "GET", body, signal } = {}) {
+function request(path, { signal, csv = false } = {}) {
+  return withDeadline(signal, active => fetchReport(path, active, csv), csv ? 90000 : 25000);
+}
+async function fetchReport(path, signal, csv) {
   const config = apiConfig();
   if (!config.baseUrl || !config.token || !config.workspaceId) {
     const error = new Error("API ulanishi hali sozlanmagan.");
@@ -20,14 +24,12 @@ async function request(path, { method = "GET", body, signal } = {}) {
     throw error;
   }
   const response = await fetch(`${config.baseUrl}/api${path}`, {
-    method, signal,
+    signal,
     headers: {
       Accept: "application/json",
       Authorization: `Bearer ${config.token}`,
-      "X-Workspace-ID": config.workspaceId,
-      ...(body ? { "Content-Type": "application/json" } : {})
-    },
-    ...(body ? { body: JSON.stringify(body) } : {})
+      "X-Workspace-ID": config.workspaceId
+    }
   });
   const contentType = response.headers.get("content-type") || "";
   if (!response.ok) {
@@ -38,8 +40,12 @@ async function request(path, { method = "GET", body, signal } = {}) {
     error.payload = payload;
     throw error;
   }
-  if (contentType.includes("text/csv")) return response.blob();
-  return response.json();
+  if (csv && contentType.includes("text/csv")) return response.blob();
+  if (!csv && contentType.includes("application/json")) {
+    const payload = await response.json();
+    if (payload?.data != null) return payload;
+  }
+  throw new Error("Server kutilgan hisobotni qaytarmadi. Qayta urinib ko‘ring.");
 }
 export const analyticsApi = {
   isConfigured() {
@@ -59,14 +65,8 @@ export const analyticsApi = {
   expenses(params, signal) { return request(`/analytics/expenses?${buildQuery(params)}`, { signal }); },
   products(params, signal) { return request(`/analytics/products?${buildQuery(params)}`, { signal }); },
   stock(params, signal) { return request(`/analytics/stock?${buildQuery(params)}`, { signal }); },
-  aiConsent(signal) { return request("/analytics/ai-consent", { signal }); },
-  acceptAiConsent() {
-    return request("/analytics/ai-consent", { method: "POST", body: { accepted: true, non_confidential_data_confirmed: true, adult_user_confirmed: true } });
-  },
-  revokeAiConsent() { return request("/analytics/ai-consent", { method: "DELETE" }); },
-  ask(question, params) { return request("/analytics/ai", { method: "POST", body: { question, ...params } }); },
   async exportCsv(type, params = {}) {
-    const blob = await request(`/analytics/export?${buildQuery({ type, ...params })}`);
+    const blob = await request(`/analytics/export?${buildQuery({ ...params, type })}`, { csv: true });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
