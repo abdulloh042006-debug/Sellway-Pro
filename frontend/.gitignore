@@ -1,0 +1,8 @@
+node_modules/
+browser-profile/
+evidence/private/
+.env
+*.har
+
+.env.local
+dist/

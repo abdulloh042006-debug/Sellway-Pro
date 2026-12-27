@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'google' => [
+        'client_id' => env('GOOGLE_CLIENT_ID'),
+    ],
     'postmark' => ['token' => env('POSTMARK_TOKEN')],
     'resend' => ['key' => env('RESEND_KEY')],
     'ses' => [
@@ -15,8 +18,10 @@ return [
         'base_url' => env('UZUM_SELLER_BASE_URL', 'https://api-seller.uzum.uz/api/seller-openapi'),
         'page_size' => (int) env('UZUM_PAGE_SIZE', 50),
         'max_pages_per_run' => (int) env('UZUM_MAX_PAGES_PER_RUN', 500),
+        'sync_min_interval_minutes' => (int) env('UZUM_SYNC_MIN_INTERVAL_MINUTES', 60),
     ],
     'telegram' => [
+        'client_id' => env('TELEGRAM_CLIENT_ID'),
         'bot_token' => env('TELEGRAM_BOT_TOKEN'),
         'bot_username' => env('TELEGRAM_BOT_USERNAME'),
         'webhook_secret' => env('TELEGRAM_WEBHOOK_SECRET'),

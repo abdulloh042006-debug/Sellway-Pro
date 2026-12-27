@@ -40,7 +40,7 @@ class TelegramBotTest extends TestCase
         ]);
     }
 
-    public function test_registration_includes_a_one_time_telegram_deep_link_when_configured(): void
+    public function test_one_time_telegram_deep_link_is_created_for_an_authenticated_user(): void
     {
         config([
             'services.telegram.bot_username' => 'SellwayProTestBot',
@@ -48,25 +48,16 @@ class TelegramBotTest extends TestCase
             'services.telegram.link_ttl_minutes' => 15,
         ]);
 
-        $this->fakeTelegramApi();
+        $user = User::factory()->create(['email_verified_at' => now()]);
+        $link = app(TelegramLinkService::class)->createFor($user);
+        $this->assertTrue($link['configured']);
 
-        $response = $this->postJson('/api/auth/register', [
-            'name' => 'Telegram Owner',
-            'workspace_name' => 'Telegram Workspace',
-            'email' => 'telegram-owner@example.test',
-            'password' => 'StrongPass12345!',
-            'password_confirmation' => 'StrongPass12345!',
-            'device_name' => 'telegram-test',
-        ])->assertCreated()
-            ->assertJsonPath('telegram.configured', true)
-            ->assertJsonPath('telegram.verified', false);
-
-        $deepLink = $response->json('telegram.deep_link');
+        $deepLink = $link['deep_link'];
         $this->assertStringStartsWith('https://t.me/SellwayProTestBot?start=', $deepLink);
 
         parse_str((string) parse_url($deepLink, PHP_URL_QUERY), $query);
         $plainToken = $query['start'] ?? '';
-        $storedHash = TelegramLinkToken::where('user_id', $response->json('user.id'))->value('token_hash');
+        $storedHash = TelegramLinkToken::where('user_id', $user->id)->value('token_hash');
 
         $this->assertSame(64, strlen($plainToken));
         $this->assertSame(hash('sha256', $plainToken), $storedHash);

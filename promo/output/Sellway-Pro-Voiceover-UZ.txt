@@ -1,0 +1,13 @@
+Onlayn savdoda natija — faqat mahsulotga bog‘liq emas. Muhimi, do‘koningizdagi jarayonlarni vaqtida ko‘rish va to‘g‘ri qaror qabul qilish.
+
+Sellway Pro — Uzum Market sotuvchilari uchun boshqaruv va tahlil platformasi.
+
+Dashboard va analitika orqali asosiy ko‘rsatkichlarni bir joyda kuzating. Mahsulotlar hamda qoldiqlarni nazorat qiling. Buyurtmalar holati, tushum va xarajatlarni tahlil qiling.
+
+Uzum do‘konini ulash jarayoni ham sodda: Seller kabinetida API kalit yarating, kerakli do‘konni tanlang va faqat o‘qish ruxsatidan foydalaning. Tizim kalitga ruxsat berilgan do‘konlar ro‘yxatini aniqlaydi.
+
+Xavfsizlik muhim. API kaliti serverda shifrlangan holda saqlanadi. Integratsiya faqat o‘qish rejimida ishlaydi — Sellway Pro do‘koningizdagi mahsulot yoki buyurtmalarni o‘zgartirmaydi.
+
+Telegram orqali hisobni bog‘lash va tasdiqlash jarayonini ham bajaring.
+
+Sellway Pro. Savdo ma’lumotlari — bir markazda. Nazorat — sizning qo‘lingizda.

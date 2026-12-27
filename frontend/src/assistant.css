@@ -1,0 +1,69 @@
+.assistant-layout{display:grid;grid-template-columns:minmax(0,1.68fr) minmax(280px,1fr);align-items:start;gap:18px}
+.assistant-layout.compact{display:block}
+.assistant-layout .panel{padding:clamp(18px,2vw,26px)}
+.assistant-layout .panel-heading h2,.local-tag,.assist-note,.rule-actions,.replenishment label{display:flex;align-items:center;gap:9px}
+.assistant-layout .panel-heading h2 svg,.task-entry>svg,.assist-note svg{color:var(--accent);flex-shrink:0}
+.local-tag,.assistant-checks .panel-heading>b{color:var(--accent);background:var(--accent-soft);border-radius:18px;font-size:11px;font-weight:700;padding:7px 10px;gap:5px}
+.assistant-ask form{display:flex;align-items:center;padding:6px;border-radius:14px;border:1px solid var(--border);margin:20px 0 13px;gap:6px}
+.assistant-ask form:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.assistant-ask form input{background:transparent;border:0;font-size:15px;color:var(--text);min-width:0;flex:1;padding:10px;outline:none}
+.assistant-ask form .primary-button{padding:0;width:42px;min-height:42px;border-radius:10px}
+.question-list{display:flex;flex-wrap:wrap;gap:7px}
+.question-list button{padding:9px 12px;border:1px solid var(--border);background:var(--surface);border-radius:18px;font-size:12px;font-weight:500;text-align:left;color:var(--text)}
+.question-list button:hover,.question-list button[aria-pressed=true]{color:var(--accent);background:var(--accent-soft);border-color:var(--accent-soft)}
+.question-list .show-topics{font-weight:700;color:var(--accent);border-color:transparent}
+.rule-result{border:1px solid var(--border);background:var(--surface-2);border-radius:15px;margin:20px 0 13px;padding:18px;overflow-wrap:anywhere}
+.rule-result>span{font-size:11px;color:var(--accent);font-weight:700}
+.rule-result h3{font-size:17px;letter-spacing:-.3px;margin:10px 0 6px}
+.assistant-layout p,.rule-result li{font-size:14px;color:var(--text);line-height:1.65;margin:0}
+.rule-result ul{margin:10px 0;padding-left:18px}
+.rule-result li{font-size:13px;padding:3px 0}
+.rule-result li::marker{color:var(--accent)}
+.rule-actions{margin-top:15px;flex-wrap:wrap;justify-content:space-between}
+.rule-actions textarea{flex-basis:100%;min-height:95px}
+.assistant-layout .rule-actions button{font-size:12px;min-height:34px;padding:7px 11px;flex-shrink:0}
+.assistant-layout small,.assist-note{font-size:12px;color:var(--muted);line-height:1.5;display:block}
+.assistant-ask>.subtle-link{margin-top:15px}
+.task-entry{width:100%;color:var(--text);padding:16px 0;display:flex;align-items:center;gap:13px;border:0;border-bottom:1px solid var(--border);background:none;text-align:left}
+.task-entry>span{min-width:0;overflow-wrap:anywhere;flex:1}
+.task-entry:hover b{color:var(--accent)}
+.task-entry b{display:block;font-size:14px;margin-bottom:4px}
+.task-entry i{width:8px;height:8px;border-radius:50%;flex:none;margin-left:4px;background:#4d99b2;box-shadow:0 0 0 4px #5d95ab18}
+.task-entry.warning i{background:#e29b32;box-shadow:0 0 0 4px #eba13c1a}
+.task-entry.success i{background:#15957b;box-shadow:0 0 0 4px #14957a14}
+.assist-note{display:flex;align-items:start;padding-top:17px;gap:9px}
+.assistant-checks p,.replenishment>p{margin-top:16px;color:var(--muted)}
+.replenishment{grid-column:1/-1}
+.replenishment label{font-size:13px;color:var(--muted)}
+.replenishment select{padding:9px 14px;background:var(--surface-2);color:var(--text);border:1px solid var(--border);border-radius:9px;font-size:14px}
+.replenishment .table-wrap{margin-top:18px}
+.replenishment td b,.replenishment td strong{font-size:13px;color:var(--text)}
+.replenishment td strong{color:var(--accent)}
+.replenishment td small{font-size:11px;margin-top:3px}
+.replenishment .rule-actions small{max-width:680px}
+@media(max-width:840px){
+ .assistant-layout{grid-template-columns:minmax(0,1fr);gap:14px}
+ .assistant-ask form input{font-size:16px}
+ .assistant-layout .panel-heading{align-items:start;flex-wrap:wrap}
+ .assistant-layout .local-tag{font-size:10px}
+ .assistant-ask form{margin-top:15px}
+ .assistant-layout .panel{padding:16px}
+ .rule-result{padding:14px;margin-top:15px}
+ .question-list button{font-size:12px}
+}
+@media(max-width:480px){
+ .assistant-layout .local-tag{display:none}
+ .assistant-ask form input::placeholder{font-size:12px}
+ .replenishment :is(table,tbody,td){display:block;white-space:normal}
+ .replenishment thead{display:none}
+ .replenishment tr{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--border);padding:10px 0;row-gap:8px}
+ .dashboard-shell .replenishment .table-wrap td{padding:5px;border:0;font-size:13px;overflow-wrap:anywhere}
+ .replenishment td:first-child,.replenishment td:last-child{grid-column:1/-1}
+ .replenishment td:last-child{border-radius:6px;background:var(--accent-soft)}
+ .replenishment td::before{display:block;color:var(--muted);font-size:10px;margin-bottom:4px}
+ .replenishment td:nth-child(2)::before{content:"FBO"}
+ .replenishment td:nth-child(3)::before{content:"FBS"}
+ .replenishment td:nth-child(4)::before{content:"Sotuv / kun"}
+ .replenishment td:nth-child(5)::before{content:"Yetadi"}
+ .replenishment td:last-child::before{content:"Yana kerak";display:inline-block;margin:0 10px 0 4px;font-size:12px;color:var(--accent)}
+}

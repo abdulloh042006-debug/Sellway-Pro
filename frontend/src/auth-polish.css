@@ -1,0 +1,30 @@
+/* Keep interactive login content first on narrow screens. Closed drawer links
+   should not be focusable when the drawer is off screen. */
+@media(max-width:720px){
+  .auth-login .login-form-wrap{grid-column:1;grid-row:1}
+  .auth-login .login-aside{grid-column:1;grid-row:2}
+  .sidebar:not(.mobile-open){visibility:hidden}
+}
+@media(prefers-reduced-motion:reduce){
+  .sidebar,.icon-button,.nav-link,.nav-group-button,.nav-group-button>svg,
+  .primary-button,.secondary-button,.outline-button,.feature-card{transition:none}
+  .toast{animation:none}
+}
+
+/* Match provider/control widths and group the two ways of signing in. */
+.login-page .login-form-wrap{background:linear-gradient(150deg,#f1f6ff,#f8f9fc 62%,#eef8f5)}
+.login-page .login-card{width:min(460px,100%);padding:clamp(20px,3vw,34px);border:1px solid #e3ebf4;border-radius:22px;background:#fff;box-shadow:0 16px 40px #25344b0e}
+.login-page .login-card h2{font-size:clamp(24px,3vw,32px);line-height:1.15;margin:8px 0 10px}
+.login-page .login-card>p{font-size:12px;line-height:1.5;color:#53657b;margin:0 0 4px}
+.login-page .login-divider{font-size:12px;color:#526075;margin:4px 0 11px}
+.login-page .identity-options{margin:6px 0 12px}
+.login-page .identity-options button,.login-page .email-auth button{min-height:44px;font-size:14px}
+.login-page #sellway-google-button>div{max-width:100%}
+.login-page .email-auth input{min-height:44px;font-size:16px}
+.login-page .auth-security-note,.login-page .auth-feedback,.login-page .auth-links{font-size:12px}
+.login-page .auth-feedback{margin-top:5px}
+.login-page :is(button,a,input):focus-visible{outline:2px solid #265fca;outline-offset:2px}
+@media(max-width:720px){
+  .login-page .login-form-wrap{padding:20px 14px}
+  .login-page .login-card{border-radius:16px;padding:20px}
+}

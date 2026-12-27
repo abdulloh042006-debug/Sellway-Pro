@@ -20,13 +20,27 @@ class TelegramBotClient
         return $token;
     }
 
-    public function sendMessage(string $chatId, string $text): void
-    {
-        $this->request('sendMessage', [
+    public function sendMessage(
+        string $chatId,
+        string $text,
+        ?string $parseMode = null,
+        ?array $replyMarkup = null,
+    ): void {
+        $payload = [
             'chat_id' => $chatId,
             'text' => $text,
             'disable_web_page_preview' => true,
-        ]);
+        ];
+
+        if ($parseMode !== null) {
+            $payload['parse_mode'] = $parseMode;
+        }
+
+        if ($replyMarkup !== null) {
+            $payload['reply_markup'] = $replyMarkup;
+        }
+
+        $this->request('sendMessage', $payload);
     }
 
     public function setWebhook(string $url, string $secret): array

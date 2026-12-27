@@ -3,8 +3,8 @@
 namespace App\Services\Uzum;
 
 /**
- * Maps only collection envelopes defined by the current Uzum Seller OpenAPI.
- * Unknown or malformed structures return has_more=null and stop pagination.
+ * Maps only documented collection envelopes. Unknown or malformed structures
+ * stop pagination instead of guessing a response shape.
  */
 class UzumPageInspector
 {
@@ -20,8 +20,12 @@ class UzumPageInspector
                 $total = $body['totalProductsAmount'] ?? null;
                 break;
             case 'orders':
+            case 'fbs_orders':
                 $items = data_get($body, 'payload.orders');
                 $total = data_get($body, 'payload.totalAmount');
+                break;
+            case 'fbo_invoices':
+                $items = array_is_list($body) ? $body : data_get($body, 'payload.invoices');
                 break;
             case 'finance_orders':
                 $items = $body['orderItems'] ?? null;
@@ -47,8 +51,8 @@ class UzumPageInspector
             ];
         }
 
-        // Finance expenses and FBS/DBS stocks expose arrays without total counts.
-        // A full page indicates that another zero-indexed page may exist.
+        // FBO invoices, finance expenses and FBS stocks expose arrays without
+        // total counts. A full page indicates another page may exist.
         return [
             'item_count' => $count,
             'has_more' => $count === $pageSize,

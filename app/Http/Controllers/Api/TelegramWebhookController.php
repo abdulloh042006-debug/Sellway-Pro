@@ -79,7 +79,7 @@ class TelegramWebhookController extends Controller
             $plainToken = $matches[1] ?? null;
 
             if (! $plainToken) {
-                return 'Assalomu alaykum! Sellway Pro hisobingizni Telegram orqali tasdiqlash uchun saytdagi Profil → Telegram bo‘limidan bir martalik havola oling va shu botga qayting.';
+                return 'Assalomu alaykum! SavdoPilot hisobingizni Telegram orqali tasdiqlash uchun saytdagi Profil → Telegram bo‘limidan bir martalik havola oling va shu botga qayting.';
             }
 
             $result = $links->consume(
@@ -92,11 +92,11 @@ class TelegramWebhookController extends Controller
             );
 
             return match ($result) {
-                'linked' => '✅ Telegram hisobingiz Sellway Pro bilan muvaffaqiyatli bog‘landi. Endi saytga qaytishingiz mumkin.',
-                'already_linked' => '✅ Bu Telegram hisobi allaqachon Sellway Pro hisobingizga bog‘langan.',
+                'linked' => '✅ Telegram hisobingiz SavdoPilot bilan muvaffaqiyatli bog‘landi. Endi saytga qaytishingiz mumkin.',
+                'already_linked' => '✅ Bu Telegram hisobi allaqachon SavdoPilot hisobingizga bog‘langan.',
                 'expired' => 'Bu tasdiqlash havolasining muddati tugagan. Saytdan yangi havola oling.',
-                'linked_elsewhere' => 'Sellway Pro hisobingiz boshqa Telegram hisobiga bog‘langan. Avval saytdagi Profil → Telegram bo‘limidan uni uzing.',
-                'account_conflict' => 'Bu Telegram hisobi boshqa Sellway Pro foydalanuvchisiga bog‘langan. Yordam xizmatiga murojaat qiling.',
+                'linked_elsewhere' => 'SavdoPilot hisobingiz boshqa Telegram hisobiga bog‘langan. Avval saytdagi Profil → Telegram bo‘limidan uni uzing.',
+                'account_conflict' => 'Bu Telegram hisobi boshqa SavdoPilot foydalanuvchisiga bog‘langan. Yordam xizmatiga murojaat qiling.',
                 default => 'Tasdiqlash havolasi yaroqsiz yoki ishlatib bo‘lingan. Saytdan yangi havola oling.',
             };
         }
@@ -105,14 +105,14 @@ class TelegramWebhookController extends Controller
             $account = $links->statusForChat((string) $chatId, (string) $from['id']);
 
             return $account
-                ? "✅ Telegram tasdiqlangan. Sellway Pro hisobi: {$account->user->name}."
-                : 'Bu Telegram hali Sellway Pro hisobiga bog‘lanmagan. Saytdan tasdiqlash havolasini oling.';
+                ? "✅ Telegram tasdiqlangan. SavdoPilot hisobi: {$account->user->name}."
+                : 'Bu Telegram hali SavdoPilot hisobiga bog‘lanmagan. Saytdan tasdiqlash havolasini oling.';
         }
 
         if (preg_match('/^\/help(?:@[A-Za-z0-9_]+)?$/u', $text) === 1) {
-            return "Sellway Pro tasdiqlash botiga xush kelibsiz.\n\n/start — bir martalik havola orqali Telegramni bog‘lash\n/status — bog‘lanish holatini tekshirish\n/help — yordam";
+            return "SavdoPilot tasdiqlash botiga xush kelibsiz.\n\n/start — bir martalik havola orqali Telegramni bog‘lash\n/status — bog‘lanish holatini tekshirish\n/help — yordam";
         }
 
-        return 'Men Sellway Pro hisobini tasdiqlash botiman. Buyruqlar uchun /help ni yuboring.';
+        return 'Men SavdoPilot hisobini tasdiqlash botiman. Buyruqlar uchun /help ni yuboring.';
     }
 }

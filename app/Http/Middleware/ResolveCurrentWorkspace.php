@@ -14,7 +14,7 @@ class ResolveCurrentWorkspace
         abort_unless($user, 401);
 
         $workspaceId = $request->header('X-Workspace-ID');
-        if (! $workspaceId) {
+        if (! filter_var($workspaceId, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]])) {
             return response()->json([
                 'message' => 'X-Workspace-ID header is required for workspace-scoped endpoints.',
                 'code' => 'workspace_required',
