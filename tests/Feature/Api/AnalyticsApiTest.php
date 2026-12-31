@@ -271,6 +271,53 @@ class AnalyticsApiTest extends TestCase
             ->assertJsonPath('data.abc_xyz.0.xyz', 'Z');
     }
 
+    public function test_empty_finance_sync_is_scoped_to_resource_shop_and_window(): void
+    {
+        $user = User::factory()->create(['email_verified_at' => now()]);
+        $workspace = $this->workspaceFor($user);
+        $connection = $this->connectionFor($workspace, $user);
+        $otherConnection = $this->connectionFor($workspace, $user, '23456');
+        WorkspaceSubscription::create([
+            'workspace_id' => $workspace->id,
+            'plan_code' => 'business',
+            'analytics_addon' => true,
+            'status' => 'active',
+        ]);
+
+
+        $day = now('Asia/Tashkent')->subDay()->startOfDay();
+        $date = $day->toDateString();
+        $url = "/api/analytics/overview?from={$date}&to={$date}";
+        $shop = $url.'&connection_id='.$connection->id;
+        $this->actingAs($user, 'sanctum')->withHeaders($this->workspaceHeaders($workspace));
+        $this->getJson($shop)->assertOk()->assertJsonPath('data.data_status.finance_orders', 'awaiting_sync');
+        Http::fakeSequence()
+            ->push(['orderItems' => [], 'totalElements' => 0])
+            ->push(['payload' => ['payments' => []]]);
+
+        foreach (['finance_orders', 'finance_expenses'] as $resource) {
+            $run = SyncRun::create([
+                'workspace_id' => $workspace->id,
+                'marketplace_connection_id' => $connection->id,
+                'resource' => $resource,
+                'idempotency_key' => $resource,
+            ]);
+            \App\Jobs\SyncUzumResourceJob::dispatchSync(
+                $run->id, $connection->id, $resource, 0, $day->valueOf(), $day->copy()->endOfDay()->valueOf()
+            );
+            $this->assertSame('succeeded', $run->refresh()->status);
+            $this->getJson($shop)->assertOk()
+                ->assertJsonPath('data.summary.orders', 0)
+                ->assertJsonPath('data.data_status.finance_orders', 'available')
+                ->assertJsonPath('data.data_status.finance_expenses', $resource === 'finance_orders' ? 'awaiting_sync' : 'available');
+        }
+        foreach ([$url, $url.'&connection_id='.$otherConnection->id, str_replace($date, $day->copy()->subDay()->toDateString(), $shop)] as $unknown) {
+            $this->getJson($unknown)->assertOk()
+                ->assertJsonPath('data.data_status.finance_orders', 'awaiting_sync')
+                ->assertJsonPath('data.data_status.finance_expenses', 'awaiting_sync');
+        }
+    }
+
     public function test_finance_order_status_uses_scoped_item_availability_not_identified_orders(): void
     {
         $user = User::factory()->create(['email_verified_at' => now()]);

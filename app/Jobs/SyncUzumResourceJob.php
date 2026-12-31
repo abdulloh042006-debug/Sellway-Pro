@@ -58,7 +58,7 @@ class SyncUzumResourceJob implements ShouldQueue
         $run = SyncRun::query()->find($this->syncRunId);
         $connection = MarketplaceConnection::query()->find($this->connectionId);
 
-        if (! $run || ! $connection || $run->marketplace_connection_id !== $connection->id
+        if (! $run || $run->resource !== $this->resource || ! $connection || $run->marketplace_connection_id !== $connection->id
             || $run->workspace_id !== $connection->workspace_id) {
             return;
         }
@@ -156,7 +156,16 @@ class SyncUzumResourceJob implements ShouldQueue
                 'status' => 'connected',
             ])->save();
 
-            $run->forceFill(['status' => 'succeeded', 'completed_at' => now()])->save();
+            // Only an empty first and final page proves a zero for the requested window.
+            $empty = $this->page === 0 && $pageInfo['item_count'] === 0
+                && in_array($this->resource, ['finance_orders', 'finance_expenses'], true)
+                && ($this->resource !== 'finance_orders' || in_array($body['totalElements'] ?? 0, [0, '0'], true));
+            $run->forceFill([
+                'status' => 'succeeded',
+                'completed_at' => now(),
+                'empty_from_ms' => $empty ? $this->dateFromMs : null,
+                'empty_to_ms' => $empty ? $this->dateToMs : null,
+            ])->save();
         } catch (UzumApiException $exception) {
             if ($exception->httpStatus === 429) {
                 $this->release(max(5, min($exception->retryAfterSeconds ?? 60, 3600)));

@@ -15,6 +15,28 @@ class AnalyticsDashboardService
 {
     private const int SLOW_STOCK_DAYS = 90;
 
+    private function hasEmptyWindow(Workspace $workspace, Carbon $from, Carbon $to, ?int $connectionId, string $resource): bool
+    {
+        $shops = $workspace->connections()->when($connectionId, fn (Builder $query) => $query->whereKey($connectionId))->pluck('id');
+        if ($shops->isEmpty()) {
+            return false;
+        }
+
+        // Today's figures are as of the last successful sync. Past days need full coverage.
+        $through = $to->isToday() ? $to->copy()->startOfDay() : $to->copy()->endOfDay();
+
+        return $workspace->syncRuns()
+            ->whereIn('marketplace_connection_id', $shops)
+            ->where('resource', $resource)
+            ->where('status', 'succeeded')
+            ->whereNotNull('completed_at')
+            ->where('pages_processed', 1)
+            ->where('records_processed', 0)
+            ->where('empty_from_ms', '<=', $from->copy()->startOfDay()->valueOf())
+            ->where('empty_to_ms', '>=', $through->valueOf())
+            ->distinct()->count('marketplace_connection_id') === $shops->count();
+    }
+
     public function overview(
         Workspace $workspace,
         Carbon $from,
@@ -221,8 +243,10 @@ class AnalyticsDashboardService
             'slow_stock' => $slowStock,
             'slow_stock_days_threshold' => self::SLOW_STOCK_DAYS,
             'data_status' => [
-                'finance_orders' => (clone $orders)->exists() ? 'available' : 'awaiting_sync',
-                'finance_expenses' => (int) ($paymentTotals->total_count ?? 0) > 0 ? 'available' : 'awaiting_sync',
+                'finance_orders' => (clone $orders)->exists()
+                    || $this->hasEmptyWindow($workspace, $from, $to, $connectionId, 'finance_orders') ? 'available' : 'awaiting_sync',
+                'finance_expenses' => (int) ($paymentTotals->total_count ?? 0) > 0
+                    || $this->hasEmptyWindow($workspace, $from, $to, $connectionId, 'finance_expenses') ? 'available' : 'awaiting_sync',
                 'product_snapshots' => $latestSnapshotDate ? 'available' : 'awaiting_sync',
                 'product_snapshot_date' => $latestSnapshotDate,
                 'market_data' => 'not_connected',
